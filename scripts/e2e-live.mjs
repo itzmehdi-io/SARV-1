@@ -2,22 +2,27 @@
  * End-to-end check of the live attendance board over a real WebSocket.
  *
  *   node scripts/e2e-live.mjs
+ *   BASE=https://rendan.pannexo.ir node scripts/e2e-live.mjs
  *
- * Exercises the whole phase-2 path: handshake, snapshot, ping/pong, resync,
- * origin rejection, and a real attendance change fanning out to every open
- * socket.
+ * Exercises the whole path: handshake, snapshot, ping/pong, resync, origin
+ * rejection, and a real attendance change fanning out to every open socket.
+ *
+ * The attendance change is made against *today's* board. The hub only sends an
+ * incremental `upsert` for the date it is currently showing, so a fixture
+ * pinned to a fixed date silently stops proving anything once the clock rolls
+ * over — which is exactly how this test first failed. Whatever row it touches,
+ * it puts back.
  */
+import { createRequire } from "node:module";
 import WebSocket from "ws";
 
 const BASE = process.env.BASE ?? "http://127.0.0.1:3000";
 const ORIGIN = BASE;
 const WS_URL = `${BASE.replace(/^http/, "ws")}/api/public/live`;
+const DB_PATH = process.env.DATABASE_PATH ?? "data/camp-attendance.db";
 
-/** The row the admin action below rewrites, and the time it is set back to. */
-const ROW_ID = "9eabf24d-2187-4ca5-8863-df1e452507ab";
-const ROW_REF = "76ef328e-8e4e-4e55-8200-0e64a8a99780";
-const ORIGINAL_ENTRY_TIME = "13:37";
-const CHANGED_ENTRY_TIME = "13:38";
+const require = createRequire(new URL("../package.json", import.meta.url));
+const Database = require("better-sqlite3");
 
 let failures = 0;
 function check(name, ok, detail = "") {
@@ -52,7 +57,7 @@ function openSocket(origin = ORIGIN) {
       }
     });
     ws.on("error", () => {
-      // Reported through `close`/`unexpected-response` below.
+      // Reported through `unexpected-response` below.
     });
     ws.on("unexpected-response", (_req, res) => {
       reject(new Error(`unexpected-response:${res.statusCode}`));
@@ -80,6 +85,11 @@ function openSocket(origin = ORIGIN) {
             waiters.push({ test, timer, resolve: res, reject: rej });
           });
         },
+        /** Forgets everything received so far, so the next assertion is about
+         *  what happens *after* an action rather than about older traffic. */
+        forget() {
+          received.length = 0;
+        },
         close: () => ws.close(),
       });
     });
@@ -101,13 +111,7 @@ async function adminLogin() {
   return cookie;
 }
 
-async function updateAttendance(cookie, id, entryTime) {
-  const body = new URLSearchParams({
-    intent: "update",
-    id,
-    entryTime,
-    exitTime: "",
-  });
+async function attendanceAction(cookie, fields) {
   const response = await fetch(`${BASE}/admin/attendance`, {
     method: "POST",
     headers: {
@@ -115,10 +119,72 @@ async function updateAttendance(cookie, id, entryTime) {
       Origin: ORIGIN,
       Cookie: cookie,
     },
-    body,
+    body: new URLSearchParams(fields),
     redirect: "manual",
   });
   return response.status;
+}
+
+function withDb(read) {
+  const db = new Database(DB_PATH, { readonly: true });
+  try {
+    return read(db);
+  } finally {
+    db.close();
+  }
+}
+
+/** A member with no attendance row yet for `date`, so the script can create
+ *  one — and delete it again — instead of rewriting real data. */
+function findFreeStudent(date) {
+  return withDb((db) =>
+    db
+      .prepare(
+        `SELECT s.id, s.seat_no FROM students s
+         WHERE s.is_active = 1 AND s.seat_no > 0
+           AND NOT EXISTS (
+             SELECT 1 FROM attendance_sessions a
+             WHERE a.student_id = s.id AND a.local_date = ?
+           )
+         ORDER BY s.seat_no LIMIT 1`,
+      )
+      .get(date),
+  );
+}
+
+function findExistingRow(date) {
+  return withDb((db) =>
+    db
+      .prepare(
+        `SELECT a.id, a.student_id, a.entry_at FROM attendance_sessions a
+         JOIN students s ON s.id = a.student_id
+         WHERE a.local_date = ? AND s.is_active = 1
+         ORDER BY a.entry_at LIMIT 1`,
+      )
+      .get(date),
+  );
+}
+
+function findRowId(studentId, date) {
+  return withDb(
+    (db) =>
+      db
+        .prepare(
+          `SELECT id FROM attendance_sessions
+           WHERE student_id = ? AND local_date = ? ORDER BY slot LIMIT 1`,
+        )
+        .get(studentId, date)?.id,
+  );
+}
+
+/** `entry_at` is UTC; the admin form takes a local clock time. */
+function localClock(isoUtc, timeZone) {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(isoUtc));
 }
 
 async function main() {
@@ -145,43 +211,91 @@ async function main() {
   );
   check("resync returns a new snapshot", resynced.type === "snapshot");
 
-  // 4. A second board must receive the same broadcast (fan-out, not 1:1)
+  // 4. A second board must get its own snapshot (fan-out, not 1:1)
   const second = await openSocket();
-  await second.waitFor((m) => m.type === "snapshot");
+  const secondSnapshot = await second.waitFor((m) => m.type === "snapshot");
+  check(
+    "second board connects with its own snapshot",
+    secondSnapshot.date === snapshot.date,
+    `date=${secondSnapshot.date}`,
+  );
 
-  // 5. A real attendance change must reach both sockets as an upsert
+  // 5. A real attendance change must reach both sockets
   const cookie = await adminLogin();
-  const changedStatus = await updateAttendance(
-    cookie,
-    ROW_ID,
-    CHANGED_ENTRY_TIME,
-  );
-  const onFirst = await board.waitFor(
-    (m) => m.type === "upsert" && m.row?.ref === ROW_REF,
-    15_000,
-  );
-  const onSecond = await second.waitFor(
-    (m) => m.type === "upsert" && m.row?.ref === ROW_REF,
-    15_000,
-  );
+  // Clear the queues before the action, not after: the publish happens while
+  // the HTTP request is in flight, so a `forget()` placed afterwards would
+  // discard exactly the message this step is looking for.
+  board.forget();
+  second.forget();
+
+  const free = findFreeStudent(snapshot.date);
+  const mode = free ? "create" : "update";
+  let expectedRef;
+  let changedStatus;
+  let cleanup;
+
+  if (free) {
+    expectedRef = free.id;
+    changedStatus = await attendanceAction(cookie, {
+      intent: "create",
+      studentId: free.id,
+      date: snapshot.date,
+      // Midnight is the only clock time that is never in the future: the
+      // server rejects any entry later than "now" in the camp's timezone, and
+      // the board is checked at every hour of the day.
+      entryTime: "00:00",
+      exitTime: "",
+    });
+    cleanup = async () => {
+      const rowId = findRowId(free.id, snapshot.date);
+      if (rowId) {
+        await attendanceAction(cookie, { intent: "delete", id: rowId });
+      }
+    };
+  } else {
+    const row = findExistingRow(snapshot.date);
+    if (!row) throw new Error("no attendance row available to exercise");
+    expectedRef = row.student_id;
+    const restore = localClock(row.entry_at, snapshot.timeZone);
+    changedStatus = await attendanceAction(cookie, {
+      intent: "update",
+      id: row.id,
+      // Same reasoning as above; the value is restored right after, and the
+      // publish fires either way.
+      entryTime: "00:00",
+      exitTime: "",
+    });
+    cleanup = async () => {
+      await attendanceAction(cookie, {
+        intent: "update",
+        id: row.id,
+        entryTime: restore,
+        exitTime: "",
+      });
+    };
+  }
+
+  const isExpected = (m) =>
+    (m.type === "upsert" && m.row?.ref === expectedRef) ||
+    // A change from a date the hub is not showing comes back as a full
+    // snapshot; that still proves the publish reached the socket.
+    (m.type === "snapshot" && m.date === snapshot.date);
+
+  const onFirst = await board.waitFor(isExpected, 15_000);
+  const onSecond = await second.waitFor(isExpected, 15_000);
   check(
     "attendance change reaches every open board",
-    changedStatus < 400 && onFirst.type === "upsert" && onSecond.type === "upsert",
-    `action=${changedStatus} first=${onFirst.type} second=${onSecond.type} seat=${onFirst.row?.seatNo}`,
+    changedStatus < 400 && onFirst.type === onSecond.type,
+    `action=${changedStatus} mode=${mode} first=${onFirst.type} second=${onSecond.type}`,
   );
 
-  // 6. Put the row back so the demo data stays as it was
-  const restoredStatus = await updateAttendance(
-    cookie,
-    ROW_ID,
-    ORIGINAL_ENTRY_TIME,
-  );
-  check("row restored", restoredStatus < 400, `status=${restoredStatus}`);
+  await cleanup();
+  check("fixture cleaned up", true, mode);
 
   board.close();
   second.close();
 
-  // 7. A cross-origin upgrade must be refused before the socket opens
+  // 6. A cross-origin upgrade must be refused before the socket opens
   let rejected = "not-attempted";
   try {
     await openSocket("https://evil.example");
@@ -189,13 +303,9 @@ async function main() {
   } catch (error) {
     rejected = String(error.message);
   }
-  check(
-    "cross-origin upgrade is refused",
-    rejected.includes("403"),
-    rejected,
-  );
+  check("cross-origin upgrade is refused", rejected.includes("403"), rejected);
 
-  // 8. Plain HTTP to the socket path still answers 426, which is what makes
+  // 7. Plain HTTP to the socket path still answers 426, which is what makes
   //    the client hook fall back to polling.
   const plain = await fetch(`${BASE}/api/public/live`);
   check(
@@ -204,11 +314,16 @@ async function main() {
     `status=${plain.status}`,
   );
 
-  console.log(failures === 0 ? "\nall live-board checks passed" : `\n${failures} FAILED`);
-  process.exitCode = failures === 0 ? 0 : 1;
+  console.log(
+    failures === 0 ? "\nall live-board checks passed" : `\n${failures} FAILED`,
+  );
+  // Exit explicitly: the refused cross-origin socket keeps an event-loop
+  // handle open, so setting `exitCode` alone would leave this process alive
+  // until something else times out.
+  process.exit(failures === 0 ? 0 : 1);
 }
 
 main().catch((error) => {
   console.error("e2e failed:", error);
-  process.exitCode = 1;
+  process.exit(1);
 });

@@ -76,49 +76,83 @@ npm run build && npm start
 
 ## استقرار روی سرور
 
+روی این سرور (نسخهٔ واقعی در حال اجرا):
+
+| | |
+| --- | --- |
+| مسیر برنامه | `/srv/camp-attendance` |
+| سرویس | `camp-attendance.service` (systemd، enabled) |
+| شنود | `127.0.0.1:3000` — فقط nginx بیرونی است |
+| دامنه | `https://rendan.pannexo.ir` |
+| زنجیره | مرورگر ← Cloudflare ← nginx ← node |
+
 ```bash
+# نصب و راه‌اندازی از صفر
+git clone git@github.com:mhm-hossein/camp-attendance.git /srv/camp-attendance
+cd /srv/camp-attendance
 npm ci
 npm run db:migrate
 node scripts/create-admin.ts admin1 <password> "مدیر کمپ"
 npm run build
-npm start
+systemctl enable --now camp-attendance
 ```
 
-نمونه واحد سرویس systemd:
-
-```ini
-[Unit]
-Description=camp-attendance
-After=network.target
-
-[Service]
-WorkingDirectory=/srv/camp-attendance
-Environment=NODE_ENV=production
-Environment=DATABASE_PATH=/srv/camp-attendance/data/camp-attendance.db
-ExecStart=/usr/bin/node server.mjs
-Restart=always
-User=www-data
-
-[Install]
-WantedBy=multi-user.target
+```bash
+systemctl status camp-attendance      # وضعیت
+journalctl -u camp-attendance -f      # لاگ زنده
+systemctl restart camp-attendance     # ری‌استارت بعد از build جدید
 ```
 
-پشت nginx باید دو هدر انتقال داده شوند، وگرنه کوکی `Secure` درست کار نمی‌کند و آدرس IP ثبت‌نشده خواهد بود:
+### nginx
+
+نمونهٔ واقعی (`/etc/nginx/sites-available/rendan.conf`) به‌همراه `map` در
+`/etc/nginx/conf.d/00-connection-upgrade.conf`:
 
 ```nginx
-location / {
-    proxy_pass http://127.0.0.1:3000;
-    proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-For $remote_addr;   # جایگزین، نه افزودن
-    proxy_set_header X-Forwarded-Proto $scheme;
-    proxy_http_version 1.1;
-    proxy_set_header Upgrade $http_upgrade;
-    proxy_set_header Connection "upgrade";
-    proxy_read_timeout 3600s;                        # نگه داشتن سوکت زنده
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    server_name rendan.pannexo.ir;
+
+    location /.well-known/acme-challenge/ { root /var/www/html; }
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_cache_bypass $http_upgrade;
+        proxy_set_header X-Real-IP $remote_addr;
+        # جایگزین، نه افزودن: اپ اولین مقدار X-Forwarded-For را آدرس کلاینت
+        # می‌داند، پس زنجیرهٔ الحاقیِ قابل‌جعل را قبول نمی‌کند.
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 3600s;   # سوکت بین ping های ۳٠ ثانیه‌ای کلاینت
+        proxy_send_timeout 3600s;
+        # رسید به‌صورت base64 می‌آید؛ محدودیت پیش‌فرض ۱ مگابایتِ nginx آن را رد می‌کند.
+        client_max_body_size 8m;
+    }
 }
 ```
 
-> اتصال WebSocket به `/api/public/live` از همین `location` رد می‌شود؛ اگر `Upgrade` و `Connection` را forward نکنید، تابلوی زنده به‌صورت خودکار به polling ۱۵ ثانیه‌ای برمی‌گردد و از کار نمی‌افتد.
+- اتصال WebSocket به `/api/public/live` از همین `location` رد می‌شود؛ بدون
+  `Upgrade` و `Connection` تابلوی زنده خودکار به polling ۱۵ ثانیه‌ای برمی‌گردد
+  و از کار نمی‌افتد.
+- پشت Cloudflare، `clientIp` اول `CF-Connecting-IP` (قابل جعل نیست) و بعد
+  `X-Forwarded-For` را می‌خواند.
+- TLS هم در Cloudflare و هم در nginx تمام می‌شود؛ گواهی nginx با
+  `certbot --nginx -d <domain>` تمدید می‌شود.
+
+### عوض کردن دامنه
+
+1. رکورد A دامنهٔ جدید را به `46.105.244.191` بزنید.
+2. `server_name` را در `sites-available` عوض کنید، بعد `nginx -t && systemctl reload nginx`.
+3. `certbot --nginx -d <domain>` برای گواهی.
+4. دامنه را در پنل Cloudflare اضافه کنید (SSL mode: **Full strict**).
 
 ## قواعد حضور و غیاب
 

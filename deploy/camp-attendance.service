@@ -1,0 +1,29 @@
+# Canonical copy of /etc/systemd/system/camp-attendance.service.
+# After changing it: systemctl daemon-reload && systemctl restart camp-attendance
+[Unit]
+Description=camp-attendance - campus attendance system
+Documentation=https://github.com/mhm-hossein/camp-attendance
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/srv/camp-attendance
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=3000
+Environment=DATABASE_PATH=/srv/camp-attendance/data/camp-attendance.db
+ExecStart=/usr/local/bin/node server.mjs
+Restart=always
+RestartSec=3
+LimitNOFILE=65535
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=camp-attendance
+
+# Listens on 127.0.0.1:3000 only; nginx is the single public entry point.
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
