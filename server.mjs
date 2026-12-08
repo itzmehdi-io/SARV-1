@@ -5,6 +5,7 @@ import { extname, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { createRequestHandler } from "react-router";
+import { WebSocketServer } from "ws";
 
 /**
  * Self-hosted entry point for the camp attendance app.
@@ -139,21 +140,130 @@ async function serveStatic(req, res, pathname) {
   return true;
 }
 
-async function handleUpgrade(req, res) {
-  // Phase 2 attaches the live-board hub here; until then answer the way the
-  // route does so the client starts polling instead of hanging.
-  res.writeHead(426, {
-    "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "no-store",
-    Connection: "close",
-  });
-  res.end(
-    JSON.stringify({
+/** HTTP reason phrases Node will not fill in for a hand-written response. */
+const REASON = {
+  400: "Bad Request",
+  403: "Forbidden",
+  404: "Not Found",
+  429: "Too Many Requests",
+  500: "Internal Server Error",
+  503: "Service Unavailable",
+};
+
+function rejectUpgrade(socket, status, extraHeaders, payload) {
+  const body = JSON.stringify(payload);
+  const lines = [
+    `HTTP/1.1 ${status} ${REASON[status] ?? "Error"}`,
+    "Connection: close",
+    "Content-Type: application/json; charset=utf-8",
+    `Content-Length: ${Buffer.byteLength(body)}`,
+    "Cache-Control: no-store",
+  ];
+  for (const [name, value] of Object.entries(extraHeaders ?? {})) {
+    lines.push(`${name}: ${value}`);
+  }
+  socket.write(`${lines.join("\r\n")}\r\n\r\n${body}`);
+  socket.destroy();
+}
+
+function headerOf(req, name) {
+  const value = req.headers[name];
+  if (Array.isArray(value)) return value[0] ?? null;
+  return value ?? null;
+}
+
+/** Same precedence the app uses for `clientIp`: CF, then XFF, then socket. */
+function clientIpOf(req) {
+  const cf = headerOf(req, "cf-connecting-ip");
+  if (cf) return cf.split(",")[0].trim();
+  const forwarded = headerOf(req, "x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0].trim();
+  return req.socket.remoteAddress ?? "local";
+}
+
+/**
+ * Accepts `/api/public/live` upgrades and hands the socket to the live hub.
+ * The hub lives inside the React Router bundle (it needs the database and the
+ * settings table), so it reaches it through the state the bundle installs on
+ * `globalThis` — one process, no shared import between this file and the app.
+ */
+async function handleUpgrade(req, socket, head) {
+  const host = headerOf(req, "host") ?? `localhost:${PORT}`;
+  let pathname;
+  try {
+    pathname = new URL(req.url ?? "/", `http://${host}`).pathname;
+  } catch {
+    rejectUpgrade(socket, 400, {}, { ok: false, error: "Bad request." });
+    return;
+  }
+
+  if (pathname !== "/api/public/live") {
+    rejectUpgrade(socket, 404, {}, { ok: false, error: "Not found." });
+    return;
+  }
+
+  // `state()` stores `{ hub, bridge }`; the Node side only ever needs the
+  // bridge, and never imports the app to get it.
+  const bridge = globalThis.__campLiveState?.bridge;
+  if (!bridge) {
+    // The server bundle has not installed the hub; the client falls back to
+    // polling `/api/public/attendance` as soon as this socket closes.
+    rejectUpgrade(socket, 503, {}, {
       ok: false,
       error: "اتصال WebSocket در دسترس نیست.",
-    }),
-  );
-  req.destroy();
+    });
+    return;
+  }
+
+  let verdict;
+  try {
+    verdict = await bridge.authorize({
+      origin: headerOf(req, "origin"),
+      host: headerOf(req, "host"),
+      ip: clientIpOf(req),
+    });
+  } catch (error) {
+    console.error("live authorize failed", error);
+    rejectUpgrade(socket, 500, {}, { ok: false, error: "Internal error." });
+    return;
+  }
+
+  if (!verdict.ok) {
+    const extra = verdict.retryAfterSeconds
+      ? { "Retry-After": String(verdict.retryAfterSeconds) }
+      : {};
+    rejectUpgrade(socket, verdict.status, extra, {
+      ok: false,
+      error: verdict.message,
+    });
+    return;
+  }
+
+  wss.handleUpgrade(req, socket, head, (ws) => {
+    ws.on("error", () => {
+      // The close handler unregisters the socket; nothing else to do.
+    });
+    bridge.attach({
+      send: (payload) => {
+        if (ws.readyState === ws.OPEN) ws.send(payload);
+      },
+      close: (code, reason) => {
+        try {
+          ws.close(code, reason);
+        } catch {
+          // already closed
+        }
+      },
+      onMessage: (handler) => {
+        ws.on("message", (data, isBinary) => {
+          if (!isBinary) handler(String(data));
+        });
+      },
+      onClose: (handler) => {
+        ws.on("close", () => handler());
+      },
+    });
+  });
 }
 
 const server = createServer(async (req, res) => {
@@ -168,13 +278,9 @@ const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", `${isHttps ? "https" : "http"}://${host}`);
     const pathname = url.pathname;
 
-    if (
-      String(req.headers.upgrade ?? "").toLowerCase() === "websocket" &&
-      pathname === "/api/public/live"
-    ) {
-      await handleUpgrade(req, res);
-      return;
-    }
+    // Upgrades never reach this handler: registering `server.on("upgrade")`
+    // below routes them there instead, so `/api/public/live` is handled by
+    // the hub and this path only serves documents and assets.
 
     if (await serveStatic(req, res, pathname)) return;
 
@@ -219,6 +325,15 @@ const server = createServer(async (req, res) => {
     }
     res.end("Internal Server Error");
   }
+});
+
+const wss = new WebSocketServer({ noServer: true });
+
+server.on("upgrade", (req, socket, head) => {
+  void handleUpgrade(req, socket, head).catch((error) => {
+    console.error("upgrade failed", error);
+    if (!socket.destroyed) socket.destroy();
+  });
 });
 
 server.listen(PORT, HOST, () => {
