@@ -1,6 +1,6 @@
 import type { Route } from "./+types/admin.audit";
 import { Link, useSearchParams } from "react-router";
-import { env } from "cloudflare:workers";
+import { env } from "~/.server/env";
 import { requireAdmin, getParam, getIntParam } from "~/.server/guards";
 import { AUDIT_ACTION_LABELS } from "~/shared/constants";
 import { toPersianDigits } from "~/shared/persian";

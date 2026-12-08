@@ -1,3 +1,5 @@
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
 import Database from "better-sqlite3";
 import type { Database as SqliteDatabase } from "better-sqlite3";
 
@@ -71,11 +73,23 @@ function coerce(value: unknown): SqliteValue {
 }
 
 class Statement implements D1PreparedStatement {
+  // Declared and assigned in the constructor rather than as parameter
+  // properties: Node strips TypeScript types without transforming them, and
+  // parameter properties need real code emission, which `node script.ts`
+  // (used by the db scripts) does not do.
+  readonly sql: string;
+  private readonly db: SqliteDatabase;
+  private readonly params: readonly unknown[];
+
   constructor(
-    private readonly db: SqliteDatabase,
-    readonly sql: string,
-    private readonly params: readonly unknown[] = [],
-  ) {}
+    db: SqliteDatabase,
+    sql: string,
+    params: readonly unknown[] = [],
+  ) {
+    this.db = db;
+    this.sql = sql;
+    this.params = params;
+  }
 
   bind(...params: unknown[]): D1PreparedStatement {
     return new Statement(this.db, this.sql, params);
@@ -120,7 +134,11 @@ class Statement implements D1PreparedStatement {
 }
 
 export class SqliteDatabaseCompat implements D1DatabaseCompat {
-  constructor(private readonly db: SqliteDatabase) {}
+  private readonly db: SqliteDatabase;
+
+  constructor(db: SqliteDatabase) {
+    this.db = db;
+  }
 
   prepare(sql: string): D1PreparedStatement {
     return new Statement(this.db, sql);
@@ -173,6 +191,11 @@ export type OpenOptions = {
  */
 export function openSqlite(options: OpenOptions = {}): SqliteDatabaseCompat {
   const { path = ":memory:", wal = true, busyTimeoutMs = 5_000 } = options;
+  if (path !== ":memory:") {
+    // The file may not exist yet and neither may its parent directory — a
+    // fresh checkout running `db:migrate` must not have to `mkdir` first.
+    mkdirSync(dirname(path), { recursive: true });
+  }
   const db = new Database(path);
   db.pragma("foreign_keys = ON");
   db.pragma(`busy_timeout = ${Math.max(0, Math.floor(busyTimeoutMs))}`);

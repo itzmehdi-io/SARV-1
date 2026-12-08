@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { env } from "~/.server/env";
 import { buildSortKey, normalizeName } from "~/shared/persian";
 import type {
   AdminSessionUser,

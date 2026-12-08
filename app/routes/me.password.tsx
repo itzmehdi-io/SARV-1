@@ -1,6 +1,6 @@
 import type { Route } from "./+types/me.password";
 import { requireStudent, mutationGuard, fail, readJson, zodFieldErrors } from "~/.server/guards";
-import { env } from "cloudflare:workers";
+import { env } from "~/.server/env";
 import { hashPassword, verifyPassword } from "~/.server/password";
 import { clientIp, revokeSessionsFor } from "~/.server/session";
 import { consumeRateLimit } from "~/.server/realtime/rate-limit";

@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { env } from "~/.server/env";
 import type { AdminSessionUser } from "~/shared/types";
 import { localDateString } from "~/shared/date";
 import { getSettings } from "./settings";

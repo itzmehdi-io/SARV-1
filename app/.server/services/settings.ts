@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { env } from "~/.server/env";
 import {
   DEFAULT_CAMP_NAME,
   DEFAULT_GRADES,

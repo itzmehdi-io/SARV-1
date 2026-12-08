@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { env } from "~/.server/env";
 import { SESSION_COOKIE } from "~/shared/constants";
 import type { SessionUser } from "~/shared/types";
 import { getSettings } from "./services/settings";

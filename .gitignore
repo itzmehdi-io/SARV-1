@@ -6,6 +6,7 @@ build
 .env.*
 !.env.example
 backups
+data
 *.log
 .DS_Store
 worker-configuration.d.ts

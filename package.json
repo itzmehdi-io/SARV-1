@@ -5,12 +5,11 @@
   "scripts": {
     "dev": "react-router dev",
     "build": "react-router build",
-    "preview": "react-router build && vite preview",
-    "deploy": "npm run build && wrangler deploy",
+    "preview": "npm run build && npm start",
+    "start": "node server.mjs",
     "cf-typegen": "wrangler types",
     "typecheck": "wrangler types && react-router typegen && tsc -b",
-    "db:migrate:local": "wrangler d1 migrations apply camp_attendance --local",
-    "db:migrate:remote": "wrangler d1 migrations apply camp_attendance --remote",
+    "db:migrate": "node scripts/migrate.ts",
     "db:backup": "node scripts/backup-d1.ts",
     "admin:create": "node scripts/create-admin.ts",
     "test": "vitest run"

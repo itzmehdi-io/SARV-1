@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import { env } from "~/.server/env";
 import { minutesBetween } from "~/shared/date";
 import { buildState, type SlotRow } from "~/shared/attendance";
 import type { AttendanceState, StudentSummaryRow } from "~/shared/types";
