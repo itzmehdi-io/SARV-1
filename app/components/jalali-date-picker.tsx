@@ -1,8 +1,6 @@
-import {
-  jalaaliMonthLength,
-  toGregorian,
-  toJalaali,
-} from "jalaali-js";
+import jalaali from "jalaali-js";
+
+const { jalaaliMonthLength, toGregorian, toJalaali } = jalaali;
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {

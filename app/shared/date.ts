@@ -1,4 +1,6 @@
-import { jalaaliMonthLength, toGregorian, toJalaali } from "jalaali-js";
+import jalaali from "jalaali-js";
+
+const { jalaaliMonthLength, toGregorian, toJalaali } = jalaali;
 import { toAsciiDigits, toPersianDigits } from "./persian";
 import { MINUTES_PER_DAY, clockToMinutes } from "./time";
 
