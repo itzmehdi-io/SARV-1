@@ -8,7 +8,11 @@ import { clientIp } from "~/.server/session";
 import { consumeRateLimit } from "~/.server/realtime/rate-limit";
 import { mutationGuard, readJson } from "~/.server/guards";
 import { punchSchema } from "~/shared/schemas";
-import { ACTION_LABELS } from "~/shared/attendance";
+import {
+  ACTION_LABELS,
+  isWithinWorkHours,
+} from "~/shared/attendance";
+import { clockToMinutes } from "~/shared/time";
 import { formatJalali, localTimeString } from "~/shared/date";
 import { membershipState, membershipStatusText } from "~/shared/membership";
 import { toPersianDigits } from "~/shared/persian";
@@ -149,6 +153,9 @@ export default function PassPage({ loaderData }: Route.ComponentProps) {
     text: string;
   } | null>(null);
   const sending = fetcher.state !== "idle";
+  const nowTime = currentTimeInZone(today.timeZone);
+  const currentTimeAllowed =
+    today.workDay.enabled && isWithinWorkHours(today.workDay, nowTime);
 
   useEffect(() => {
     const data = fetcher.data;
@@ -181,8 +188,8 @@ export default function PassPage({ loaderData }: Route.ComponentProps) {
   function openPunch(action: PunchAction) {
     setMessage(null);
     setError(null);
-    setManual(false);
-    setManualTime(currentTimeInZone(today.timeZone));
+    setManual(!currentTimeAllowed);
+    setManualTime(nowTime);
     setModalAction(action);
   }
 
@@ -193,29 +200,41 @@ export default function PassPage({ loaderData }: Route.ComponentProps) {
   }
 
   function validatePunch(action: PunchAction, chosen: string): string | null {
-    if (manual && chosen > currentTimeInZone(today.timeZone)) {
+    const label = action.startsWith("entry") ? "ورود" : "خروج";
+    if (!manual) {
+      if (!today.workDay.enabled) {
+        return "ثبت با زمان فعلی در این روز فعال نیست؛ از «ورود دستی زمان» استفاده کنید.";
+      }
+      if (!isWithinWorkHours(today.workDay, chosen)) {
+        return `زمان ${label} با زمان فعلی باید داخل بازه ساعت کاری (${toPersianDigits(today.workDay.start)} تا ${toPersianDigits(today.workDay.end)}) باشد؛ برای ثبت خارج از این بازه از «ورود دستی زمان» استفاده کنید.`;
+      }
+    } else if (
+      clockToMinutes(chosen) > clockToMinutes(currentTimeInZone(today.timeZone))
+    ) {
       return "زمان دستی نمی‌تواند بعد از زمان فعلی باشد.";
     }
-    if (
-      action === "exit1" &&
-      state.entry1 &&
-      chosen <= localTimeString(state.entry1, today.timeZone)
-    ) {
-      return "ساعت خروج باید بعد از ساعت ورود باشد.";
+
+    const chosenMinutes = clockToMinutes(chosen);
+    const compareWith = (value: string | null, message: string) => {
+      if (
+        value &&
+        chosenMinutes <= clockToMinutes(localTimeString(value, today.timeZone))
+      ) {
+        return message;
+      }
+      return null;
+    };
+    if (action === "exit1" && state.entry1) {
+      return compareWith(state.entry1, "ساعت خروج باید بعد از ساعت ورود باشد.");
     }
-    if (
-      action === "entry2" &&
-      state.exit1 &&
-      chosen <= localTimeString(state.exit1, today.timeZone)
-    ) {
-      return "ساعت ورود مجدد باید بعد از خروج قبلی باشد.";
+    if (action === "entry2" && state.exit1) {
+      return compareWith(
+        state.exit1,
+        "ساعت ورود مجدد باید بعد از خروج قبلی باشد.",
+      );
     }
-    if (
-      action === "exit2" &&
-      state.entry2 &&
-      chosen <= localTimeString(state.entry2, today.timeZone)
-    ) {
-      return "ساعت خروج باید بعد از ساعت ورود باشد.";
+    if (action === "exit2" && state.entry2) {
+      return compareWith(state.entry2, "ساعت خروج باید بعد از ساعت ورود باشد.");
     }
     return null;
   }
@@ -267,20 +286,54 @@ export default function PassPage({ loaderData }: Route.ComponentProps) {
         }
       >
         <div className="space-y-4">
-          {error ? <Alert tone="error">{error}</Alert> : null}
+          {today.workDay.enabled ? (
+            <Alert tone="info">
+              ثبت با «زمان فعلی» فقط بین ساعت {toPersianDigits(today.workDay.start)}{" "}
+              تا {toPersianDigits(today.workDay.end)} ممکن است. ثبت دستی زمان در
+              هر ساعتی از امروز — حتی خارج از این بازه یا در روز غیرفعال — ممکن
+              است؛ فقط نباید بعد از زمان فعلی باشد.
+            </Alert>
+          ) : (
+            <Alert tone="info">
+              امروز روز فعال نیست و ثبت با «زمان فعلی» بسته است. با «ورود دستی
+              زمان» می‌توانید ورود یا خروج امروز را ثبت کنید؛ زمان انتخابی نباید
+              بعد از زمان فعلی باشد.
+            </Alert>
+          )}
+
+          {error ? (
+            <Toast key={error} tone="error" position="bottom-left" autoHideMs={7000}>
+              {error}
+            </Toast>
+          ) : null}
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => { setManual(false); setError(null); }}
+              onClick={() => {
+                if (!currentTimeAllowed) return;
+                setManual(false);
+                setError(null);
+              }}
+              disabled={!currentTimeAllowed}
+              title={
+                currentTimeAllowed
+                  ? undefined
+                  : "زمان فعلی خارج از بازه مجاز است؛ از ثبت دستی زمان استفاده کنید."
+              }
               aria-pressed={!manual}
               className={!manual
-                ? "rounded-xl border-2 border-brand-500 bg-brand-50 px-3 py-3 text-center"
-                : "rounded-xl border border-ink-200 bg-white px-3 py-3 text-center hover:border-brand-300"}
+                ? "rounded-xl border-2 border-brand-500 bg-brand-50 px-3 py-3 text-center disabled:cursor-not-allowed disabled:opacity-50"
+                : "rounded-xl border border-ink-200 bg-white px-3 py-3 text-center hover:border-brand-300 disabled:cursor-not-allowed disabled:opacity-50"}
             >
               <span className="block text-xs font-bold text-ink-800">زمان فعلی</span>
               <span className="mt-1 block text-sm font-extrabold text-brand-700 tabular">
-                {toPersianDigits(currentTimeInZone(today.timeZone))}
+                {toPersianDigits(nowTime)}
               </span>
+              {!currentTimeAllowed ? (
+                <span className="mt-0.5 block text-[10px] text-rose-500">
+                  خارج از بازه مجاز
+                </span>
+              ) : null}
             </button>
             <button
               type="button"
@@ -377,13 +430,14 @@ export default function PassPage({ loaderData }: Route.ComponentProps) {
             ) : null}
 
             {message ? (
-              message.tone === "success" ? (
-                <Toast key={message.text} tone="success">{message.text}</Toast>
-              ) : (
-                <Alert tone="error" dismissible>
-                  {message.text}
-                </Alert>
-              )
+              <Toast
+                key={message.text}
+                tone={message.tone === "success" ? "success" : "error"}
+                position="bottom-left"
+                autoHideMs={message.tone === "success" ? 4500 : 7000}
+              >
+                {message.text}
+              </Toast>
             ) : null}
 
             {state.pendingAction ? (

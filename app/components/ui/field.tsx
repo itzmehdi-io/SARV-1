@@ -1,0 +1,149 @@
+import {
+  cloneElement,
+  forwardRef,
+  isValidElement,
+  useId,
+  type InputHTMLAttributes,
+  type ReactElement,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from "react";
+import { cn } from "./cn";
+
+export function Field({
+  label,
+  htmlFor,
+  error,
+  hint,
+  required,
+  children,
+  className,
+}: {
+  label: string;
+  htmlFor?: string;
+  error?: string;
+  hint?: string;
+  required?: boolean;
+  children: ReactNode;
+  className?: string;
+}) {
+  const autoId = useId();
+  const errorId = `${htmlFor ?? autoId}-error`;
+  const hintId = `${htmlFor ?? autoId}-hint`;
+  const describedBy = error ? errorId : hint ? hintId : undefined;
+
+  // Wire the label, help text and error to the control without requiring every
+  // call site to remember the ARIA attributes. Our Input/Select/Textarea and
+  // composite controls forward `id`, so an auto id also works for them.
+  const hasControl = isValidElement(children);
+  let control = children;
+  if (hasControl) {
+    const childProps = children.props as Record<string, unknown>;
+    const patch: Record<string, unknown> = {};
+    if (htmlFor) {
+      patch["aria-describedby"] = childProps["aria-describedby"] ?? describedBy;
+      if (error) patch["aria-invalid"] = true;
+    } else if (!childProps.id) {
+      patch.id = autoId;
+    }
+    if (Object.keys(patch).length > 0) {
+      control = cloneElement(
+        children as ReactElement<Record<string, unknown>>,
+        patch,
+      );
+    }
+  }
+
+  return (
+    <div className={cn("space-y-1.5", className)}>
+      <label
+        htmlFor={htmlFor ?? (hasControl ? autoId : undefined)}
+        className="flex items-center gap-1 text-xs font-semibold text-ink-700"
+      >
+        {label}
+        {required ? (
+          <>
+            <span aria-hidden="true" className="text-rose-500">
+              *
+            </span>
+            <span className="sr-only">(الزامی)</span>
+          </>
+        ) : null}
+      </label>
+      {control}
+      {error ? (
+        <p id={errorId} role="alert" className="text-[11px] font-medium text-danger-600">
+          {error}
+        </p>
+      ) : hint ? (
+        <p id={hintId} className="text-[11px] text-ink-400">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export const controlClass =
+  "w-full rounded-xl border border-ink-300 bg-white px-3.5 py-2.5 text-sm text-ink-900 placeholder:text-ink-400 transition focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/10 disabled:cursor-not-allowed disabled:bg-ink-100 disabled:text-ink-500";
+
+export const Input = forwardRef<
+  HTMLInputElement,
+  InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }
+>(function Input({ className, invalid, ...props }, ref) {
+  return (
+    <input
+      ref={ref}
+      className={cn(
+        controlClass,
+        invalid &&
+          "border-rose-400 focus:border-rose-500 focus:ring-rose-500/10",
+        className,
+      )}
+      aria-invalid={invalid || undefined}
+      {...props}
+    />
+  );
+});
+
+export const Select = forwardRef<
+  HTMLSelectElement,
+  SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }
+>(function Select({ className, invalid, children, ...props }, ref) {
+  return (
+    <select
+      ref={ref}
+      className={cn(
+        controlClass,
+        // Logical inline-end padding keeps the chevron clear in both RTL and
+        // LTR contexts; the whole app is RTL, so the arrow sits on the left.
+        "appearance-none bg-[length:16px] bg-[left_0.9rem_center] bg-no-repeat pe-9",
+        invalid && "border-rose-400",
+        className,
+      )}
+      style={{
+        backgroundImage:
+          "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E\")",
+      }}
+      aria-invalid={invalid || undefined}
+      {...props}
+    >
+      {children}
+    </select>
+  );
+});
+
+export const Textarea = forwardRef<
+  HTMLTextAreaElement,
+  TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean }
+>(function Textarea({ className, invalid, ...props }, ref) {
+  return (
+    <textarea
+      ref={ref}
+      className={cn(controlClass, "min-h-24 resize-y", invalid && "border-rose-400", className)}
+      aria-invalid={invalid || undefined}
+      {...props}
+    />
+  );
+});

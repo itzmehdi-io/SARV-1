@@ -142,7 +142,9 @@ export function OnboardingProvider({
     if (mode === "main") markWelcomeSeen(role, userId);
     clearProgress(role, userId, tourKey);
     setPhase("idle");
-    if (homePath) navigate(homePath);
+    // The one-off follow-up tour (e.g. first punch) belongs to the page it
+    // runs on, so it must not send the member back to the dashboard.
+    if (mode === "main" && homePath) navigate(homePath);
   }, [role, userId, mode, tourKey, homePath, navigate]);
 
   const next = useCallback(() => {

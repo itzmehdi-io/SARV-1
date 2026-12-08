@@ -15,6 +15,7 @@ import { createPayment, getStudentPayments } from "~/.server/services/payments";
 import { getSettings } from "~/.server/services/settings";
 import {
   ensureCardToken,
+  regenerateCardToken,
   updateStudentMembership,
 } from "~/.server/services/registrations";
 import {
@@ -198,6 +199,18 @@ export async function action({ request, params }: Route.ActionArgs) {
       : { ...fail(result.error), intent };
   }
 
+  if (intent === "regenerate-card") {
+    const result = await regenerateCardToken(id, admin);
+    return result.ok
+      ? {
+          ok: true as const,
+          message:
+            "توکن جدید کارت صادر شد؛ کارت چاپ‌شده و لینک قبلی دیگر معتبر نیستند.",
+          intent,
+        }
+      : { ...fail(result.error), intent };
+  }
+
   return fail("درخواست نامعتبر است.");
 }
 
@@ -221,7 +234,9 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
     passUrl,
   } = loaderData;
   const [codeType, setCodeType] = useCardCodeType();
-  const [confirm, setConfirm] = useState<null | "toggle" | "reset" | "delete">(null);
+  const [confirm, setConfirm] = useState<
+    null | "toggle" | "reset" | "delete" | "card-token"
+  >(null);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [membershipOpen, setMembershipOpen] = useState(false);
   const [punchOpen, setPunchOpen] = useState(false);
@@ -240,7 +255,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
     phone: student.phone ?? "",
     grade: student.grade ?? "",
     school: student.school ?? "",
-    seatNo: String(student.seatNo),
+    seatNo: student.seatNo > 0 ? String(student.seatNo) : "",
   };
 
   const todayState = buildState(
@@ -319,9 +334,9 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
         <Toast key={`${actionSeq}-${actionMessage}`} tone="success">{actionMessage}</Toast>
       ) : null}
       {actionError ? (
-        <Alert tone="error" className="mb-4">
+        <Toast key={actionError} tone="error" position="bottom-left" autoHideMs={7000}>
           {actionError}
-        </Alert>
+        </Toast>
       ) : null}
 
       <div className="mb-4 grid gap-4 md:grid-cols-[1.6fr_1fr]">
@@ -428,7 +443,16 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
           }
         />
         {history.length === 0 ? (
-          <EmptyState title="سابقه‌ای ثبت نشده" icon="calendar" />
+          <EmptyState
+            title="سابقهای ثبت نشده"
+            description="با ثبت حضور، سوابق این عضو در این بخش نمایش داده میشود."
+            icon="calendar"
+            action={
+              <Button type="button" size="sm" variant="outline" icon="clock" onClick={() => setPunchOpen(true)}>
+                ثبت حضور
+              </Button>
+            }
+          />
         ) : (
           <ul className="divide-y divide-ink-100">
             {history.slice(0, 6).map((row) => (
@@ -480,7 +504,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
                 codeType={codeType}
               />
             </div>
-            <div className="mt-3 flex justify-center">
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
               <LinkButton
                 to={`/admin/students/${student.id}/card`}
                 variant="outline"
@@ -489,7 +513,19 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
               >
                 چاپ کارت
               </LinkButton>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                icon="refresh"
+                onClick={() => setConfirm("card-token")}
+              >
+                بازتولید توکن کارت
+              </Button>
             </div>
+            <p className="mt-2 text-center text-[10px] leading-5 text-ink-400">
+              با بازتولید توکن، کارت و لینک ثبت سریع قبلی فوراً باطل می‌شوند.
+            </p>
           </div>
         </Card>
       ) : (
@@ -497,8 +533,13 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
           <CardHeader title="کارت عضویت" icon="card" />
           <EmptyState
             title="کارت عضویت صادر نشده"
-            description="پس از تعیین صندلی، کارت عضویت قابل چاپ است."
+            description="برای صدور کارت، ابتدا شماره صندلی را در بخش «ویرایش اطلاعات» ثبت کنید، سپس اعتبار عضویت را تعیین کنید."
             icon="card"
+          action={
+            <Button type="button" size="sm" variant="outline" icon="seat" onClick={() => setMembershipOpen(true)}>
+              تعیین اعتبار عضویت
+            </Button>
+          }
           />
         </Card>
       )}
@@ -550,7 +591,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
         </div>
       </Card>
 
-      <Card className="mb-4 overflow-hidden">
+      <Card className="mb-4 overflow-hidden" id="student-edit">
         <CardHeader title="ویرایش اطلاعات" icon="edit" />
         <div className="p-4 sm:p-5">
           <StudentForm
@@ -578,7 +619,16 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
           }
         />
         {payments.length === 0 ? (
-          <EmptyState title="پرداختی ثبت نشده" description="برای ثبت اولین پرداخت از دکمه بالا استفاده کنید." icon="card" />
+          <EmptyState
+            title="پرداختی ثبت نشده"
+            description="برای ثبت اولین پرداخت از دکمه بالا استفاده کنید."
+            icon="card"
+            action={
+              <Button type="button" size="sm" variant="outline" icon="plus" onClick={() => setPaymentOpen(true)}>
+                ثبت پرداخت
+              </Button>
+            }
+          />
         ) : (
           <ul className="divide-y divide-ink-100">
             {payments.slice(0, 6).map((payment) => (
@@ -605,13 +655,15 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
         open={confirm !== null}
         onClose={() => setConfirm(null)}
         title={
-          confirm === "reset"
-            ? "بازنشانی رمز عبور"
-            : confirm === "delete"
-              ? "حذف کاربر"
-              : student.isActive
-                ? "غیرفعال‌سازی عضو"
-                : "فعال‌سازی عضو"
+          confirm === "card-token"
+            ? "بازتولید توکن کارت عضویت"
+            : confirm === "reset"
+              ? "بازنشانی رمز عبور"
+              : confirm === "delete"
+                ? "حذف کاربر"
+                : student.isActive
+                  ? "غیرفعال‌سازی عضو"
+                  : "فعال‌سازی عضو"
         }
         description={`${student.firstName} ${student.lastName}`}
         footer={
@@ -622,7 +674,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
             <Button
               type="button"
               variant={
-                confirm === "reset"
+                confirm === "reset" || confirm === "card-token"
                   ? "primary"
                   : confirm === "delete"
                     ? "danger"
@@ -638,9 +690,11 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
                     intent:
                       confirm === "reset"
                         ? "reset-password"
-                        : confirm === "delete"
-                          ? "delete"
-                          : "toggle",
+                        : confirm === "card-token"
+                          ? "regenerate-card"
+                          : confirm === "delete"
+                            ? "delete"
+                            : "toggle",
                     active: String(!student.isActive),
                   },
                   { method: "post" },
@@ -648,19 +702,25 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
                 setConfirm(null);
               }}
             >
-              {confirm === "delete" ? "حذف قطعی" : "تأیید"}
+              {confirm === "delete"
+                ? "حذف قطعی"
+                : confirm === "card-token"
+                  ? "بازتولید توکن"
+                  : "تأیید"}
             </Button>
           </>
         }
       >
         <Alert tone="warning">
-          {confirm === "reset"
-            ? "رمز عبور به کد ملی بازنشانی می‌شود و نشست‌های فعال بسته می‌شود."
-            : confirm === "delete"
-              ? "این عضو همراه با تمام سوابق حضور و پرداخت‌هایش برای همیشه حذف می‌شود. این عملیات قابل بازگشت نیست."
-              : student.isActive
-                ? "عضو غیرفعال نمی‌تواند وارد شود و از فهرست حضور حذف می‌شود."
-                : "عضو دوباره می‌تواند وارد شود. شماره صندلی باید آزاد باشد."}
+          {confirm === "card-token"
+            ? "توکن فعلی کارت و لینک ثبت سریع آن فوراً باطل می‌شوند. کارت‌های چاپ‌شده و لینک‌های قبلی دیگر کار نمی‌کنند و باید کارت جدید چاپ شود. این عملیات در گزارش رویدادها ثبت می‌شود."
+            : confirm === "reset"
+              ? "رمز عبور به کد ملی بازنشانی می‌شود و نشست‌های فعال بسته می‌شود."
+              : confirm === "delete"
+                ? "این عضو همراه با تمام سوابق حضور و پرداخت‌هایش برای همیشه حذف می‌شود. این عملیات قابل بازگشت نیست."
+                : student.isActive
+                  ? "عضو غیرفعال نمی‌تواند وارد شود و از فهرست حضور حذف می‌شود."
+                  : "عضو دوباره می‌تواند وارد شود. شماره صندلی باید آزاد باشد."}
         </Alert>
       </Modal>
 
@@ -770,7 +830,9 @@ function AddPaymentModal({
           <Textarea id="note" name="note" placeholder="اختیاری" />
         </Field>
         {fetcher.data && !fetcher.data.ok ? (
-          <Alert tone="error">{fetcher.data.error}</Alert>
+          <Toast key={fetcher.data.error} tone="error" position="bottom-left" autoHideMs={7000}>
+            {fetcher.data.error}
+          </Toast>
         ) : null}
       </fetcher.Form>
     </Modal>
@@ -853,7 +915,9 @@ function MembershipModal({
     >
       <div className="space-y-3">
         {fetcher.data && !fetcher.data.ok ? (
-          <Alert tone="error">{fetcher.data.error}</Alert>
+          <Toast key={fetcher.data.error} tone="error" position="bottom-left" autoHideMs={7000}>
+            {fetcher.data.error}
+          </Toast>
         ) : null}
         <p className="text-[11px] leading-5 text-ink-500">
           با انتخاب روز شروع، بازه ۳۰ روزه به‌صورت خودکار تنظیم می‌شود. برای بازه

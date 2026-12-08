@@ -1,14 +1,14 @@
 import { env } from "cloudflare:workers";
 import {
+  isFutureLocalDateTime,
   localDateString,
   localTimeString,
   minutesBetween,
   persianWeekdayIndex,
   zonedDateTimeToUtcIso,
 } from "~/shared/date";
-import {
-  WORK_DAYS,
-} from "~/shared/constants";
+import { WORK_DAYS } from "~/shared/constants";
+import { clockToMinutes } from "~/shared/time";
 import type {
   AdminAttendanceRow,
   AttendanceHistoryRow,
@@ -355,43 +355,49 @@ export async function punchStudent(
 
   const workDay = workDayFor(settings, date);
   const currentTime = localTimeString(now, settings.timezone);
-  const chosenTime = timeInput || currentTime;
+  // A submitted time is a manual correction: it may be outside working hours
+  // or even on a disabled day, but it must never point to the future.
+  const manual = Boolean(timeInput);
+  const chosenTime = manual ? timeInput! : currentTime;
 
-  if (!workDay.enabled) {
-    return {
-      ok: false,
-      error: "کمپ مطالعاتی در این روز فعال نیست.",
-      state: before,
-      date,
-    };
-  }
-  if (chosenTime < workDay.start) {
-    return {
-      ok: false,
-      error: "ساعت کاری امروز هنوز شروع نشده است.",
-      state: before,
-      date,
-    };
-  }
-  if (chosenTime >= workDay.end) {
-    return {
-      ok: false,
-      error: "ساعت کاری امروز به اتمام رسیده است.",
-      state: before,
-      date,
-    };
-  }
-
-  if (timeInput && chosenTime > currentTime) {
-    return {
-      ok: false,
-      error: "زمان دستی نمی‌تواند بعد از زمان فعلی باشد.",
-      state: before,
-      date,
-    };
+  if (!manual) {
+    if (!workDay.enabled) {
+      return {
+        ok: false,
+        error: "کمپ مطالعاتی در این روز فعال نیست.",
+        state: before,
+        date,
+      };
+    }
+    const nowMinutes = clockToMinutes(currentTime);
+    if (nowMinutes < clockToMinutes(workDay.start)) {
+      return {
+        ok: false,
+        error: "ساعت کاری امروز هنوز شروع نشده است.",
+        state: before,
+        date,
+      };
+    }
+    if (nowMinutes >= clockToMinutes(workDay.end)) {
+      return {
+        ok: false,
+        error: "ساعت کاری امروز به اتمام رسیده است.",
+        state: before,
+        date,
+      };
+    }
   }
 
-  const chosenIso = timeInput
+  if (manual && isFutureLocalDateTime(date, chosenTime, settings.timezone, now)) {
+    return {
+      ok: false,
+      error: "زمان ثبت نمی‌تواند بعد از زمان فعلی باشد.",
+      state: before,
+      date,
+    };
+  }
+
+  const chosenIso = manual
     ? zonedDateTimeToUtcIso(date, chosenTime, settings.timezone)
     : nowIso;
 
@@ -620,6 +626,7 @@ export async function adminCreateAttendance(
     }
   }
 
+  const now = new Date();
   const entryIso = zonedDateTimeToUtcIso(
     input.date,
     input.entryTime,
@@ -628,6 +635,19 @@ export async function adminCreateAttendance(
   const exitIso = input.exitTime
     ? zonedDateTimeToUtcIso(input.date, input.exitTime, settings.timezone)
     : null;
+
+  // Admin entries can be recorded for any day and outside working hours, but a
+  // timestamp later than the server clock would poison present/minutes stats.
+  if (
+    isFutureLocalDateTime(input.date, input.entryTime, settings.timezone, now) ||
+    (input.exitTime &&
+      isFutureLocalDateTime(input.date, input.exitTime, settings.timezone, now))
+  ) {
+    return {
+      ok: false,
+      error: "زمان ثبت نمی‌تواند بعد از زمان فعلی باشد.",
+    };
+  }
 
   if (exitIso && exitIso <= entryIso) {
     return { ok: false, error: "ساعت خروج باید بعد از ساعت ورود باشد." };
@@ -659,7 +679,7 @@ export async function adminCreateAttendance(
   }
 
   const id = crypto.randomUUID();
-  const nowIso = new Date().toISOString();
+  const nowIso = now.toISOString();
   await env.DB.prepare(
     `INSERT INTO attendance_sessions
      (id, student_id, local_date, slot, entry_at, exit_at, entry_source, exit_source, created_by, updated_by, created_at, updated_at)
@@ -711,6 +731,7 @@ export async function adminUpdateAttendance(
     }>();
   if (!row) return { ok: false, error: "رکورد پیدا نشد." };
 
+  const now = new Date();
   const entryIso = zonedDateTimeToUtcIso(
     row.local_date,
     input.entryTime,
@@ -719,6 +740,29 @@ export async function adminUpdateAttendance(
   const exitIso = input.exitTime
     ? zonedDateTimeToUtcIso(row.local_date, input.exitTime, settings.timezone)
     : null;
+
+  // Historical records are already in the past and stay editable; only the
+  // timestamps that would move into the future are rejected.
+  if (
+    isFutureLocalDateTime(
+      row.local_date,
+      input.entryTime,
+      settings.timezone,
+      now,
+    ) ||
+    (input.exitTime &&
+      isFutureLocalDateTime(
+        row.local_date,
+        input.exitTime,
+        settings.timezone,
+        now,
+      ))
+  ) {
+    return {
+      ok: false,
+      error: "زمان ثبت نمی‌تواند بعد از زمان فعلی باشد.",
+    };
+  }
 
   if (exitIso && exitIso <= entryIso) {
     return { ok: false, error: "ساعت خروج باید بعد از ساعت ورود باشد." };
@@ -755,7 +799,7 @@ export async function adminUpdateAttendance(
     }
   }
 
-  const nowIso = new Date().toISOString();
+  const nowIso = now.toISOString();
   await env.DB.prepare(
     `UPDATE attendance_sessions
      SET entry_at = ?, exit_at = ?, exit_source = ?,

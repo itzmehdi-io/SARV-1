@@ -1,0 +1,40 @@
+import type { Route } from "./+types/apply";
+import { redirect } from "react-router";
+import { membershipState } from "~/shared/membership";
+import {
+  MembershipPage,
+  action,
+  loader as membershipLoader,
+} from "./me.membership";
+
+// The seat/receipt step shares its data and mutation logic with the renewal
+// screen; only the surrounding layout and status banner differ.
+export { action };
+
+type MembershipLoaderArgs = Parameters<typeof membershipLoader>[0];
+
+export async function loader(args: Route.LoaderArgs) {
+  const data = await membershipLoader(args as unknown as MembershipLoaderArgs);
+  // Approved members belong in the panel; /apply is only the pending step.
+  if (
+    !data.pending &&
+    data.membership &&
+    membershipState(data.membership.start, data.membership.end, data.today)
+      .state === "active"
+  ) {
+    throw redirect("/me");
+  }
+  return data;
+}
+
+export function meta() {
+  return [
+    {
+      title: "انتخاب صندلی و رسید | سامانه هوشمند حضور و غیاب",
+    },
+  ];
+}
+
+export default function ApplyPage(props: Route.ComponentProps) {
+  return <MembershipPage loaderData={props.loaderData} standalone />;
+}

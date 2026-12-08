@@ -28,10 +28,36 @@ const FEATURES: Array<{ icon: IconName; title: string; text: string }> = [
 export function AuthLayout({
   children,
   wide = false,
+  aside = true,
 }: {
   children: ReactNode;
   wide?: boolean;
+  aside?: boolean;
 }) {
+  // Focused flow (seat + receipt): no marketing panel, the form uses the full
+  // available width.
+  if (!aside) {
+    return (
+      <main className="min-h-screen bg-ink-100 px-4 py-8 sm:px-8">
+        <div className="mx-auto w-full max-w-[96rem]">
+          <div className="mb-5 flex items-center justify-between">
+            <BrandLogo />
+            <Link
+              to="/"
+              className="text-[11px] font-semibold text-brand-700 hover:underline"
+            >
+              صفحه اصلی
+            </Link>
+          </div>
+
+          <div className="rounded-2xl border border-ink-200 bg-white p-5 shadow-sm shadow-ink-900/[0.04] sm:p-6">
+            {children}
+          </div>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <div
       className={`min-h-screen bg-ink-100 lg:grid ${
@@ -83,7 +109,7 @@ export function AuthLayout({
         </p>
       </aside>
 
-      <div className="flex min-h-screen flex-col items-center justify-center px-4 py-8 sm:px-8">
+      <main className="flex min-h-screen flex-col items-center justify-center px-4 py-8 sm:px-8">
         <div className={`w-full ${wide ? "max-w-[36rem]" : "max-w-[27rem]"}`}>
           <div className="mb-5 flex items-center justify-between lg:hidden">
             <BrandLogo />
@@ -103,7 +129,7 @@ export function AuthLayout({
             ورود مدیران نیز از همین صفحه و با نام کاربری مدیریتی انجام می‌شود.
           </p>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

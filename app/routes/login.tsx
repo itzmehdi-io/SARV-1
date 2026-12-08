@@ -21,7 +21,7 @@ import {
 } from "~/.server/guards";
 import type { ActionResult } from "~/shared/types";
 import { AuthLayout } from "~/components/auth-layout";
-import { Alert, Button, Field, Input } from "~/components/ui";
+import { Alert, Button, Field, Input, Toast } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { useJsonFetcher } from "~/lib/use-json";
 import { useState } from "react";
@@ -207,7 +207,7 @@ export default function LoginPage({ loaderData }: Route.ComponentProps) {
       </div>
 
       <div className="mb-5">
-        <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-brand-600 text-white">
+        <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-brand-700 text-white">
           <Icon name="lock" className="h-5 w-5" />
         </span>
         <h1 className="text-xl font-black text-ink-900">ورود به حساب کاربری</h1>
@@ -224,9 +224,9 @@ export default function LoginPage({ loaderData }: Route.ComponentProps) {
       ) : null}
 
       {result && !result.ok ? (
-        <Alert tone="error" className="mb-4">
+        <Toast key={result.error} tone="error" position="bottom-left" autoHideMs={7000}>
           {result.error}
-        </Alert>
+        </Toast>
       ) : null}
 
       <form onSubmit={onSubmit} className="space-y-4" noValidate>

@@ -1,9 +1,11 @@
 import type { Route } from "./+types/me";
 import { useMemo } from "react";
+import { redirect } from "react-router";
 import { Outlet } from "react-router";
 import { requireStudent } from "~/.server/guards";
 import { getSettings } from "~/.server/services/settings";
 import { countStudentAttendance } from "~/.server/services/attendance";
+import { hasPendingRegistration } from "~/.server/services/registrations";
 import { todayLocalDate } from "~/shared/date";
 import { membershipState } from "~/shared/membership";
 import { PortalShell, type NavItem } from "~/components/shell";
@@ -30,6 +32,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   const membershipActive =
     membershipState(user.membershipStart, user.membershipEnd, date).state ===
     "active";
+  // A pending registration/renewal request keeps the member out of the panel:
+  // they stay on the registration-style page until an admin decides.
+  const pendingRequest = await hasPendingRegistration(user.studentId);
+  if (!membershipActive || pendingRequest) throw redirect("/apply");
   const attendanceCount = membershipActive
     ? await countStudentAttendance(user.studentId)
     : 0;
@@ -47,7 +53,7 @@ const NAV: NavItem[] = [
   { to: "/me/attendance", label: "ثبت حضور", icon: "clock" },
   { to: "/me/history", label: "سوابق", icon: "calendar" },
   { to: "/me/payments", label: "پرداخت‌ها", icon: "card" },
-  { to: "/me/membership", label: "ثبت نام / تمدید", icon: "ticket" },
+  { to: "/me/membership", label: "تمدید عضویت", icon: "ticket" },
   { to: "/me/card", label: "کارت عضویت", icon: "card" },
   { to: "/me/profile", label: "پروفایل", icon: "user" },
 ];
@@ -75,6 +81,7 @@ export default function MeLayout({ loaderData }: Route.ComponentProps) {
       steps={MEMBER_STEPS}
       slides={MEMBER_SLIDES}
       secondary={secondary}
+      homePath="/me"
     >
       <PortalShell user={user} nav={NAV} campName={campName} date={date}>
         {user.isDefaultPassword ? (

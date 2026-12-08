@@ -36,6 +36,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
         />
         <meta name="theme-color" content="#0f766e" />
         <meta name="color-scheme" content="light" />
+        <meta
+          name="description"
+          content="سامانه هوشمند حضور و غیاب کمپ مطالعاتی دبیرستان شهید دستغیب ۱"
+        />
         <script src="/theme-init.js" />
         <Meta />
         <Links />
@@ -73,7 +77,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-ink-100 px-4">
+    <main className="flex min-h-screen items-center justify-center bg-ink-100 px-4">
       <div className="w-full max-w-md rounded-3xl border border-ink-200 bg-white p-8 text-center shadow-sm">
         <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-100 text-3xl">
           ⚠️
@@ -85,11 +89,11 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
         <p className="mt-3 text-sm leading-7 text-ink-500">{message}</p>
         <Link
           to="/"
-          className="mt-6 inline-flex items-center justify-center rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700"
+          className="mt-6 inline-flex items-center justify-center rounded-xl bg-brand-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-800"
         >
           بازگشت به صفحه اصلی
         </Link>
       </div>
-    </div>
+    </main>
   );
 }

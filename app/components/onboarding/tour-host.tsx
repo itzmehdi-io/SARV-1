@@ -383,7 +383,7 @@ export function TourHost({
               <button
                 type="button"
                 onClick={onNext}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-600 px-3 text-xs font-bold text-white transition hover:bg-brand-700"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-700 px-3 text-xs font-bold text-white transition hover:bg-brand-800"
               >
                 {isLast ? "پایان تور" : "مرحله بعد"}
                 <Icon name="chevron-left" className="h-3.5 w-3.5" />
@@ -428,7 +428,7 @@ export function TourHost({
                 <Icon name={step.icon ?? "info"} className="h-4.5 w-4.5" />
               </span>
               <div className="min-w-0">
-                <p className="text-[10px] font-bold text-brand-600 dark:text-brand-300">
+                <p className="text-[10px] font-bold text-brand-700 dark:text-brand-300">
                   مرحله {toPersianDigits(index + 1)} از {toPersianDigits(total)}
                 </p>
                 <p className="truncate text-[10px] text-ink-400">
@@ -488,7 +488,7 @@ export function TourHost({
               <button
                 type="button"
                 onClick={onNext}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-600 px-3.5 text-[11px] font-bold text-white shadow-sm shadow-brand-600/20 transition hover:bg-brand-700"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-700 px-3.5 text-[11px] font-bold text-white shadow-sm shadow-brand-600/20 transition hover:bg-brand-800"
               >
                 {isLast ? "پایان تور" : "بعدی"}
                 <Icon

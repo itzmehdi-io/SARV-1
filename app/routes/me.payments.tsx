@@ -3,7 +3,7 @@ import { requireStudent } from "~/.server/guards";
 import { getStudentPayments } from "~/.server/services/payments";
 import { formatJalali } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
-import { Badge, Card, CardHeader, EmptyState, PageHeader, Stat } from "~/components/ui";
+import { Badge, Card, CardHeader, EmptyState, LinkButton, PageHeader, Stat } from "~/components/ui";
 import { formatToman } from "~/lib/format";
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -43,7 +43,11 @@ export default function StudentPayments({ loaderData }: Route.ComponentProps) {
             title="پرداختی ثبت نشده است"
             description="در صورت پرداخت، مدیر کمپ آن را در این بخش ثبت می‌کند."
             icon="card"
-          />
+          action={
+            <LinkButton to="/me/membership" size="sm" variant="outline" icon="ticket">
+              وضعیت عضویت من
+            </LinkButton>
+          }          />
         ) : (
           <ul className="divide-y divide-ink-100">
             {payments.map((payment) => (

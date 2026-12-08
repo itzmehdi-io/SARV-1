@@ -1,7 +1,9 @@
 import type { Route } from "./+types/register";
+import { useEffect, useState } from "react";
 import { Link, redirect } from "react-router";
 import { registerSchema } from "~/shared/schemas";
 import { DEFAULT_CAMP_NAME } from "~/shared/constants";
+import { toPersianDigits } from "~/shared/persian";
 import { selfRegisterStudent } from "~/.server/services/students";
 import { getSettings } from "~/.server/services/settings";
 import {
@@ -18,7 +20,7 @@ import {
 } from "~/.server/guards";
 import type { ActionResult } from "~/shared/types";
 import { AuthLayout } from "~/components/auth-layout";
-import { Alert, Button, Field, Input, Select } from "~/components/ui";
+import { Button, ConfirmDialog, Field, Input, Select, Steps, Toast } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { SchoolInput } from "~/components/school-input";
 import { useJsonFetcher } from "~/lib/use-json";
@@ -72,7 +74,7 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   const session = await createSession("student", result.data.id, request);
-  return redirect("/me/membership?welcome=1", {
+  return redirect("/apply?welcome=1", {
     headers: { "Set-Cookie": session.cookie },
   });
 }
@@ -86,20 +88,95 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
   const { fetcher, submit } = useJsonFetcher<ActionResult>();
   const busy = fetcher.state !== "idle";
   const result = fetcher.data;
-  const fieldError = (key: string) =>
-    result && !result.ok ? result.fieldErrors?.[key] : undefined;
+  const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
+  const [review, setReview] = useState<RegisterValues | null>(null);
+
+  type RegisterValues = {
+    nationalId: string;
+    firstName: string;
+    lastName: string;
+    phone: string;
+    grade: string;
+    school: string;
+  };
+
+  // The browser uses the very same schema as the server, plus the configured
+  // grade list, so early feedback never disagrees with the final validation.
+  function validate(values: RegisterValues) {
+    const errors: Record<string, string> = {};
+    const parsed = registerSchema.safeParse(values);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        const key = String(issue.path[0] ?? "");
+        if (key && !errors[key]) errors[key] = issue.message;
+      }
+    }
+    if (values.grade && !grades.includes(values.grade)) {
+      errors.grade = "پایه تحصیلی را از لیست تنظیمات انتخاب کنید.";
+    }
+    return errors;
+  }
+
+  function readValues(form: HTMLFormElement): RegisterValues {
+    const data = new FormData(form);
+    return {
+      nationalId: String(data.get("nationalId") ?? ""),
+      firstName: String(data.get("firstName") ?? ""),
+      lastName: String(data.get("lastName") ?? ""),
+      phone: String(data.get("phone") ?? ""),
+      grade: String(data.get("grade") ?? ""),
+      school: String(data.get("school") ?? ""),
+    };
+  }
+
+  function clearErrorFor(name: string) {
+    setClientErrors((current) => {
+      if (!current[name]) return current;
+      const next = { ...current };
+      delete next[name];
+      return next;
+    });
+  }
+
+  function onBlurCapture(event: React.FocusEvent<HTMLFormElement>) {
+    const target = event.target as HTMLElement;
+    const name = target.getAttribute("name");
+    const form = target.closest("form");
+    if (!name || !form) return;
+    const errors = validate(readValues(form));
+    setClientErrors((current) => ({ ...current, [name]: errors[name] ?? "" }));
+  }
+
+  function onChangeCapture(event: React.ChangeEvent<HTMLFormElement>) {
+    const name = (event.target as HTMLElement).getAttribute("name");
+    if (name) clearErrorFor(name);
+  }
+
+  useEffect(() => {
+    if (result && !result.ok) setReview(null);
+  }, [result]);
 
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    submit({
-      nationalId: String(form.get("nationalId") ?? ""),
-      firstName: String(form.get("firstName") ?? ""),
-      lastName: String(form.get("lastName") ?? ""),
-      phone: String(form.get("phone") ?? ""),
-      grade: String(form.get("grade") ?? ""),
-      school: String(form.get("school") ?? ""),
-    });
+    if (busy || review) return;
+    const values = readValues(event.currentTarget);
+    const errors = validate(values);
+    setClientErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      const first = Object.keys(errors)[0];
+      event.currentTarget
+        .querySelector<HTMLElement>(`[name="${first}"]`)
+        ?.focus();
+      return;
+    }
+    // Keep the values for the review step; the form stays mounted underneath
+    // so nothing the user typed is lost while they confirm.
+    setReview(values);
+  }
+
+  function fieldError(key: string) {
+    const serverError = result && !result.ok ? result.fieldErrors?.[key] : undefined;
+    return serverError || clientErrors[key] || undefined;
   }
 
   return (
@@ -115,7 +192,7 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
       </div>
 
       <div className="mb-5 flex items-start gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-700 text-white">
           <Icon name="user" className="h-5 w-5" />
         </span>
         <div>
@@ -127,95 +204,144 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
         </div>
       </div>
 
+      <Steps
+        steps={["ساخت حساب", "انتخاب صندلی و رسید", "تایید مدیر"]}
+        current={0}
+        className="mb-5 rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-2.5"
+      />
+
       {result && !result.ok ? (
-        <Alert tone="error" className="mb-4">
+        <Toast key={result.error} tone="error" position="bottom-left" autoHideMs={7000}>
           {result.error}
-        </Alert>
+        </Toast>
       ) : null}
 
-      <form onSubmit={onSubmit} className="space-y-4" noValidate>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            label="نام"
-            htmlFor="firstName"
-            required
-            error={fieldError("firstName")}
-          >
-            <Input id="firstName" name="firstName" required autoComplete="given-name" autoFocus />
-          </Field>
-
-          <Field
-            label="نام خانوادگی"
-            htmlFor="lastName"
-            required
-            error={fieldError("lastName")}
-          >
-            <Input id="lastName" name="lastName" required autoComplete="family-name" />
-          </Field>
-
-          <Field
-            label="کد ملی"
-            htmlFor="nationalId"
-            required
-            error={fieldError("nationalId")}
-          >
-            <Input
-              id="nationalId"
-              name="nationalId"
-              dir="ltr"
-              className="text-left tabular"
-              placeholder="0012345678"
-              inputMode="numeric"
-              autoComplete="username"
-              maxLength={10}
+      <form
+        onSubmit={onSubmit}
+        onBlurCapture={onBlurCapture}
+        onChangeCapture={onChangeCapture}
+        className="space-y-5"
+        noValidate
+      >
+        <fieldset className="space-y-4">
+          <legend className="mb-3 flex w-full items-center gap-2 text-xs font-extrabold text-ink-800">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-brand-500" />
+            مشخصات فردی
+          </legend>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label="نام"
+              htmlFor="firstName"
               required
-            />
-          </Field>
-
-          <Field label="شماره تماس" htmlFor="phone" required error={fieldError("phone")}>
-            <Input
-              id="phone"
-              name="phone"
-              dir="ltr"
-              className="text-left tabular"
-              placeholder="09123456789"
-              inputMode="tel"
-              autoComplete="tel"
-              maxLength={11}
-              required
-              invalid={Boolean(fieldError("phone"))}
-            />
-          </Field>
-
-          <Field label="پایه تحصیلی" htmlFor="grade" required error={fieldError("grade")}>
-            <Select
-              id="grade"
-              name="grade"
-              defaultValue=""
-              required
-              invalid={Boolean(fieldError("grade"))}
+              error={fieldError("firstName")}
             >
-              <option value="">انتخاب کنید</option>
-              {grades.map((grade) => (
-                <option key={grade} value={grade}>
-                  {grade}
-                </option>
-              ))}
-            </Select>
-          </Field>
+              <Input
+                id="firstName"
+                name="firstName"
+                required
+                autoComplete="given-name"
+                autoFocus
+                invalid={Boolean(fieldError("firstName"))}
+              />
+            </Field>
 
-          <Field label="مدرسه" htmlFor="school" required error={fieldError("school")}>
-            <SchoolInput required invalid={Boolean(fieldError("school"))} />
-          </Field>
+            <Field
+              label="نام خانوادگی"
+              htmlFor="lastName"
+              required
+              error={fieldError("lastName")}
+            >
+              <Input
+                id="lastName"
+                name="lastName"
+                required
+                autoComplete="family-name"
+                invalid={Boolean(fieldError("lastName"))}
+              />
+            </Field>
 
-          <div className="rounded-lg border border-brand-200 bg-brand-50 px-3 py-2.5 text-[11px] leading-5 text-brand-800 sm:col-span-2">
-            <p className="font-bold">نام کاربری و رمز عبور شما</p>
-            <p className="mt-0.5">
-              پس از ثبت نام، کد ملی شما هم نام کاربری و هم رمز عبور پیش‌فرض حساب
-              خواهد بود. بعد از ورود می‌توانید رمز را تغییر دهید.
-            </p>
+            <Field
+              label="کد ملی"
+              htmlFor="nationalId"
+              required
+              error={fieldError("nationalId")}
+              hint="همین کد، نام کاربری و رمز عبور اولیه شما خواهد بود."
+            >
+              <Input
+                id="nationalId"
+                name="nationalId"
+                dir="ltr"
+                className="text-left tabular"
+                placeholder="0012345678"
+                inputMode="numeric"
+                autoComplete="username"
+                maxLength={10}
+                required
+                invalid={Boolean(fieldError("nationalId"))}
+              />
+            </Field>
+
+            <Field
+              label="شماره تماس"
+              htmlFor="phone"
+              required
+              error={fieldError("phone")}
+              hint="شماره موبایل ۱۱ رقمی، مثل ۰۹۱۲۳۴۵۶۷۸۹."
+            >
+              <Input
+                id="phone"
+                name="phone"
+                dir="ltr"
+                className="text-left tabular"
+                placeholder="09123456789"
+                inputMode="tel"
+                autoComplete="tel"
+                maxLength={11}
+                required
+                invalid={Boolean(fieldError("phone"))}
+              />
+            </Field>
           </div>
-        </div>
+        </fieldset>
+
+        <fieldset className="space-y-4 border-t border-ink-100 pt-5">
+          <legend className="mb-3 flex w-full items-center gap-2 text-xs font-extrabold text-ink-800">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-brand-500" />
+            اطلاعات تحصیلی
+          </legend>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label="پایه تحصیلی"
+              htmlFor="grade"
+              required
+              error={fieldError("grade")}
+            >
+              <Select
+                id="grade"
+                name="grade"
+                defaultValue=""
+                required
+                invalid={Boolean(fieldError("grade"))}
+              >
+                <option value="">انتخاب کنید</option>
+                {grades.map((grade) => (
+                  <option key={grade} value={grade}>
+                    {grade}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+
+            <Field
+              label="مدرسه"
+              htmlFor="school"
+              required
+              error={fieldError("school")}
+            >
+              <SchoolInput required invalid={Boolean(fieldError("school"))} />
+            </Field>
+          </div>
+        </fieldset>
 
         <div className="flex flex-col gap-2 border-t border-ink-100 pt-4 sm:flex-row sm:items-center">
           <Button type="submit" size="lg" loading={busy} icon="check">
@@ -230,6 +356,35 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
           </Link>
         </div>
       </form>
+
+      <ConfirmDialog
+        open={review !== null}
+        onClose={() => setReview(null)}
+        title="بازبینی اطلاعات ثبتنام"
+        description="با تایید، حساب شما ساخته میشود؛ فعالسازی عضویت بعداً توسط مدیر انجام میشود."
+        confirmLabel="ساخت حساب"
+        loading={busy}
+        onConfirm={() => {
+          if (review) submit(review);
+        }}
+      >
+        {review ? (
+          <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-ink-200 bg-ink-100 text-xs sm:grid-cols-2">
+            {[
+              ["نام و نام خانوادگی", `${review.firstName} ${review.lastName}`],
+              ["کد ملی", toPersianDigits(review.nationalId)],
+              ["شماره تماس", toPersianDigits(review.phone)],
+              ["پایه تحصیلی", review.grade],
+              ["مدرسه", review.school],
+            ].map(([label, value]) => (
+              <div key={label} className="bg-white px-3.5 py-2.5">
+                <dt className="text-[10px] text-ink-400">{label}</dt>
+                <dd className="mt-0.5 font-bold text-ink-800 tabular">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+      </ConfirmDialog>
 
       <p className="mt-4 text-center text-[10px] leading-5 text-ink-400">
         با ثبت نام، اطلاعات شما فقط برای مدیریت حضور و عضویت کمپ استفاده می‌شود.

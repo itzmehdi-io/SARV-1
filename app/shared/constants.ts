@@ -65,6 +65,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   "student.activate": "فعال‌سازی عضو",
   "student.reset_password": "بازنشانی رمز عضو",
   "student.change_national_id": "تغییر کد ملی عضو",
+  "student.card_token": "بازتولید توکن کارت عضویت",
   "student.membership": "تعیین اعتبار عضویت",
   "student.delete": "حذف عضو",
   "registration.create": "درخواست ثبت نام / تمدید",

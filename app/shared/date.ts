@@ -1,5 +1,6 @@
 import { jalaaliMonthLength, toGregorian, toJalaali } from "jalaali-js";
 import { toAsciiDigits, toPersianDigits } from "./persian";
+import { MINUTES_PER_DAY, clockToMinutes } from "./time";
 
 /** ساخت Intl.DateTimeFormat گران است؛ برای هر منطقه زمانی یک بار ساخته می‌شود. */
 const ZONE_FORMATTERS = new Map<string, Intl.DateTimeFormat>();
@@ -168,20 +169,47 @@ export function tzOffsetMs(utcMs: number, timeZone: string): number {
   return asUtc - utcMs + (utcMs % 1000);
 }
 
-/** Converts a camp-local wall clock date+time to a UTC ISO timestamp. */
+/**
+ * Converts a camp-local wall clock date+time to a UTC ISO timestamp.
+ * `24:00` rolls over to 00:00 of the following day instead of being treated as
+ * the midnight that starts the same day.
+ */
 export function zonedDateTimeToUtcIso(
   dateStr: string,
   timeStr: string,
   timeZone: string,
 ): string {
-  const { gy, gm, gd } = parseDateString(dateStr);
-  const [hh, mm] = timeStr.split(":").map(Number);
+  const minutes = clockToMinutes(timeStr);
+  if (!Number.isFinite(minutes)) {
+    throw new RangeError(`Invalid clock time: ${timeStr}`);
+  }
+  const rollsToNextDay = minutes >= MINUTES_PER_DAY;
+  const targetDate = rollsToNextDay
+    ? addDaysToDateString(dateStr, 1)
+    : dateStr;
+  const { gy, gm, gd } = parseDateString(targetDate);
+  const dayMinutes = minutes % MINUTES_PER_DAY;
+  const hh = Math.floor(dayMinutes / 60);
+  const mm = dayMinutes % 60;
   const guess = Date.UTC(gy, gm - 1, gd, hh, mm, 0, 0);
   const offset1 = tzOffsetMs(guess, timeZone);
   let actual = guess - offset1;
   const offset2 = tzOffsetMs(actual, timeZone);
   if (offset2 !== offset1) actual = guess - offset2;
   return new Date(actual).toISOString();
+}
+
+/** True when a camp-local date+time is after the supplied instant (default: now). */
+export function isFutureLocalDateTime(
+  dateStr: string,
+  timeStr: string,
+  timeZone: string,
+  now: Date = new Date(),
+): boolean {
+  return (
+    new Date(zonedDateTimeToUtcIso(dateStr, timeStr, timeZone)).getTime() >
+    now.getTime()
+  );
 }
 
 export function nextLocalMidnightUtc(

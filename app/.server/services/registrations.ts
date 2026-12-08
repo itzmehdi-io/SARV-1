@@ -117,6 +117,19 @@ export async function getPendingRequestCount(): Promise<number> {
   return row?.total ?? 0;
 }
 
+/** Whether this member already has a request waiting for admin review. */
+export async function hasPendingRegistration(
+  studentId: string,
+): Promise<boolean> {
+  const row = await env.DB.prepare(
+    `SELECT 1 AS found FROM registration_requests
+     WHERE student_id = ? AND status = 'pending' LIMIT 1`,
+  )
+    .bind(studentId)
+    .first<{ found: number }>();
+  return Boolean(row);
+}
+
 export async function listRegistrationRequests(
   filters: { status?: RegistrationRequestStatus | "all"; studentId?: string } = {},
 ): Promise<RegistrationRequestListItem[]> {
@@ -394,6 +407,64 @@ export async function ensureCardToken(
     .bind(studentId)
     .first<{ card_token: string | null }>();
   return after?.card_token ?? token;
+}
+
+/**
+ * Issues a brand-new card token for an admin. The old token is overwritten in
+ * the same row, so every previously printed card and `/pass/:token` link stops
+ * working immediately. `students.card_token` has a unique index; a very
+ * unlikely collision is retried with another random token.
+ */
+export async function regenerateCardToken(
+  studentId: string,
+  admin: AdminSessionUser,
+): Promise<{ ok: true; token: string } | { ok: false; error: string }> {
+  const row = await env.DB.prepare(
+    "SELECT seat_no, card_token FROM students WHERE id = ?",
+  )
+    .bind(studentId)
+    .first<{ seat_no: number; card_token: string | null }>();
+  if (!row) return { ok: false, error: "عضو پیدا نشد." };
+  if (row.seat_no <= 0) {
+    return {
+      ok: false,
+      error: "برای این عضو صندلی تعیین نشده است؛ ابتدا صندلی را مشخص کنید.",
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  let token: string | null = null;
+  for (let attempt = 0; attempt < 5 && !token; attempt += 1) {
+    const candidate = generateCardToken();
+    try {
+      const result = await env.DB.prepare(
+        "UPDATE students SET card_token = ?, updated_at = ? WHERE id = ?",
+      )
+        .bind(candidate, nowIso, studentId)
+        .run();
+      if ((result.meta?.changes ?? 0) > 0) token = candidate;
+    } catch (error) {
+      // The unique index can reject the (very unlikely) duplicate candidate.
+      console.warn("card token collision, retrying", error);
+    }
+  }
+
+  if (!token) {
+    return {
+      ok: false,
+      error: "تولید توکن جدید ناموفق بود؛ دوباره تلاش کنید.",
+    };
+  }
+
+  await logAudit({
+    actor: admin,
+    action: "student.card_token",
+    targetType: "student",
+    targetId: studentId,
+    before: { tokenSuffix: row.card_token?.slice(-4) ?? null },
+    after: { tokenSuffix: token.slice(-4) },
+  });
+  return { ok: true, token };
 }
 
 export type ActiveCardStudent = {

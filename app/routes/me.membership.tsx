@@ -1,6 +1,6 @@
 import type { Route } from "./+types/me.membership";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useFetcher } from "react-router";
+import { Link, useFetcher, useRevalidator } from "react-router";
 import { requireStudent, mutationGuard, zodFieldErrors } from "~/.server/guards";
 import { getSettings } from "~/.server/services/settings";
 import {
@@ -21,7 +21,7 @@ import {
   REQUEST_STATUS_META,
 } from "~/shared/registration";
 import { toPersianDigits } from "~/shared/persian";
-import { SEAT_SLOTS, hallForSeat } from "~/shared/seat-layout";
+import { SEAT_HALLS, SEAT_SLOTS, hallForSeat } from "~/shared/seat-layout";
 import { MAX_RECEIPT_BYTES, MAX_SEAT_NUMBER } from "~/shared/constants";
 import type {
   ActionResult,
@@ -34,12 +34,17 @@ import {
   Button,
   Card,
   CardHeader,
+  ConfirmDialog,
   EmptyState,
   Field,
   Input,
   PageHeader,
+  Steps,
   Toast,
+  cn,
 } from "~/components/ui";
+import { AuthLayout } from "~/components/auth-layout";
+import { Icon } from "~/components/icons";
 import { type SeatCell } from "~/components/seat-map";
 import { SeatBoard } from "~/components/seat-board";
 
@@ -50,6 +55,13 @@ import { SeatBoard } from "~/components/seat-board";
 const MEMBER_SEAT_NUMBERS = SEAT_SLOTS.filter(
   (slot) => hallForSeat(slot.seatNo) !== "olympiad",
 ).map((slot) => slot.seatNo);
+
+/** Shared copy for a hall whose reservation the admin has paused. */
+const DISABLED_HALL_MESSAGE =
+  "انتخاب صندلی در این سالن موقتاً توسط مدیر محدود شده است.";
+
+/** Shown inline when the typed seat is not part of the halls' seat map. */
+const SEAT_NOT_ALLOWED_MESSAGE = "شما مجاز به انتخاب این صندلی نیستید.";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireStudent(request);
@@ -69,6 +81,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     today,
     disabledHalls: settings.disabledSeatHalls,
     welcome: new URL(request.url).searchParams.get("welcome") === "1",
+    reapply: new URL(request.url).searchParams.get("reapply") === "1",
   };
 }
 
@@ -151,7 +164,7 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export function meta() {
-  return [{ title: "ثبت نام / تمدید عضویت | سامانه هوشمند حضور و غیاب" }];
+  return [{ title: "تمدید عضویت | سامانه هوشمند حضور و غیاب" }];
 }
 
 async function compressImage(file: File): Promise<File> {
@@ -182,11 +195,18 @@ async function compressImage(file: File): Promise<File> {
   }
 }
 
-export default function MembershipPage({ loaderData }: Route.ComponentProps) {
-  const { membership, takenSeats, requests, pending, today, disabledHalls, welcome } =
+export function MembershipPage({
+  loaderData,
+  standalone = false,
+}: {
+  loaderData: Route.ComponentProps["loaderData"];
+  standalone?: boolean;
+}) {
+  const { membership, takenSeats, requests, pending, today, disabledHalls, welcome, reapply } =
     loaderData;
   const fetcher = useFetcher<ActionResult>();
   const cancelFetcher = useFetcher<ActionResult>();
+  const revalidator = useRevalidator();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const handled = useRef<ActionResult | null>(null);
 
@@ -200,22 +220,35 @@ export default function MembershipPage({ loaderData }: Route.ComponentProps) {
   const [compressing, setCompressing] = useState(false);
   const [clientError, setClientError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [submitted, setSubmitted] = useState<{
+    seatNo: number;
+    hall: string | null;
+  } | null>(null);
 
   const busy = fetcher.state !== "idle";
   const data = fetcher.data;
+  const hallName = seatNo
+    ? SEAT_HALLS.find((hall) => hall.id === hallForSeat(seatNo))?.name ?? null
+    : null;
 
   useEffect(() => {
     if (!data || data === handled.current) return;
     handled.current = data;
+    setReviewOpen(false);
     if (data.ok) {
       setSuccess(data.message ?? "درخواست ثبت شد.");
+      if (seatNo) setSubmitted({ seatNo, hall: hallName });
       setNote("");
       setFile(null);
       setPreview(null);
       setClientError(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
+      void revalidator.revalidate();
     }
-  }, [data]);
+  }, [data, seatNo, hallName, revalidator]);
 
   useEffect(() => {
     return () => {
@@ -226,6 +259,10 @@ export default function MembershipPage({ loaderData }: Route.ComponentProps) {
   const membershipInfo = membership
     ? membershipState(membership.start, membership.end, today)
     : null;
+  const hasRejected = requests.some((row) => row.status === "rejected");
+  // A rejected member sees the history first. The form shows only after they
+  // explicitly ask for a new request, or when no request exists at all.
+  const formVisible = !pending && (!standalone || reapply || !hasRejected);
 
   const seats = useMemo(() => {
     const map = new Map<number, SeatCell>();
@@ -254,8 +291,7 @@ export default function MembershipPage({ loaderData }: Route.ComponentProps) {
     return map;
   }, [taken, membership?.seatNo]);
 
-  async function onFileChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const selected = event.target.files?.[0] ?? null;
+  async function processFile(selected: File | null) {
     setClientError(null);
     if (!selected) {
       setFile(null);
@@ -284,17 +320,46 @@ export default function MembershipPage({ loaderData }: Route.ComponentProps) {
     setPreview(URL.createObjectURL(compressed));
   }
 
+  function onFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+    void processFile(event.target.files?.[0] ?? null);
+  }
+
+  function onDrop(event: React.DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setDragging(false);
+    if (compressing || busy) return;
+    void processFile(event.dataTransfer.files?.[0] ?? null);
+  }
+
+  function clearFile() {
+    setFile(null);
+    setPreview(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
+
+  function isAllowedSeat(value: number) {
+    // Members may pick a real seat from the halls map. Their already assigned
+    // seat stays valid so renewals never fail because of an admin-only seat.
+    return MEMBER_SEAT_NUMBERS.includes(value) || value === membership?.seatNo;
+  }
+
+  function isDisabledHallSeat(value: number) {
+    const hall = hallForSeat(value);
+    return Boolean(
+      hall && disabledHalls.includes(hall) && value !== membership?.seatNo,
+    );
+  }
+
   function submitRequest(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy || compressing) return;
     setClientError(null);
-    if (!seatNo || seatNo < 1 || seatNo > MAX_SEAT_NUMBER) {
+    if (!seatNo || seatNo < 1) {
       setClientError("شماره صندلی را انتخاب یا وارد کنید.");
       return;
     }
-    if (!MEMBER_SEAT_NUMBERS.includes(seatNo) && seatNo !== membership?.seatNo) {
-      setClientError(
-        "فقط صندلی‌های موجود در سالن‌ها قابل انتخاب هستند. صندلی سالن المپیاد و شماره‌های خارج از نقشه را مدیر اختصاص میدهد.",
-      );
+    if (!isAllowedSeat(seatNo)) {
+      setClientError(SEAT_NOT_ALLOWED_MESSAGE);
       return;
     }
     const seatHall = hallForSeat(seatNo);
@@ -303,9 +368,7 @@ export default function MembershipPage({ loaderData }: Route.ComponentProps) {
       disabledHalls.includes(seatHall) &&
       seatNo !== membership?.seatNo
     ) {
-      setClientError(
-        "انتخاب صندلی در این سالن موقتاً توسط مدیر محدود شده است.",
-      );
+      setClientError(DISABLED_HALL_MESSAGE);
       return;
     }
     if (taken.has(seatNo)) {
@@ -314,6 +377,15 @@ export default function MembershipPage({ loaderData }: Route.ComponentProps) {
     }
     if (!file) {
       setClientError("تصویر رسید پرداخت را انتخاب کنید.");
+      return;
+    }
+    setReviewOpen(true);
+  }
+
+  function sendRequest() {
+    if (!file || !seatNo || busy) return;
+    if (!isAllowedSeat(seatNo) || isDisabledHallSeat(seatNo)) {
+      setReviewOpen(false);
       return;
     }
     const form = new FormData();
@@ -331,11 +403,92 @@ export default function MembershipPage({ loaderData }: Route.ComponentProps) {
       ? cancelFetcher.data.error
       : null);
 
-  return (
+  const selectedSeatDisabled = seatNo ? isDisabledHallSeat(seatNo) : false;
+  const selectedSeatInvalid = seatNo != null && !isAllowedSeat(seatNo);
+
+  const historyCard = (
+    <Card className="overflow-hidden">
+      <CardHeader
+        title="سوابق درخواست‌ها"
+        description="همه درخواست‌های ثبت نام و تمدید شما"
+        icon="list"
+      />
+      {requests.length === 0 ? (
+        <EmptyState
+          title="درخواستی ثبت نشده است"
+          description="با ارسال اولین درخواست، وضعیت آن در این بخش نمایش داده می‌شود."
+          icon="ticket"
+        />
+      ) : (
+        <ul className="divide-y divide-ink-100">
+          {requests.map((row) => (
+            <RequestRow
+              key={row.id}
+              request={row}
+              reapplyHref={
+                standalone
+                  ? "/apply?reapply=1#membership-form-card"
+                  : "#membership-form-card"
+              }
+            />
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+
+  const content = (
     <div>
+      {standalone ? (
+        pending ? (
+          <Alert
+            tone="warning"
+            title="عضویت شما هنوز تایید نشده است."
+            className="mb-4"
+          >
+            درخواست شما در صف بررسی مدیر است. پس از تایید، عضویت شما فعال
+            می‌شود.
+          </Alert>
+        ) : hasRejected ? (
+          <Alert
+            tone="error"
+            title="درخواست شما رد شده است."
+            className="mb-4"
+          >
+            <p>
+              برای ثبت درخواست جدید، روی «ثبت درخواست مجدد» بزنید. سابقه
+              درخواست قبلی در بخش «سوابق درخواست‌ها» باقی می‌ماند.
+            </p>
+            <Link
+              to="/apply?reapply=1#membership-form-card"
+              className="mt-2 inline-flex items-center gap-1 rounded-lg bg-danger-700 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-danger-800"
+            >
+              <Icon name="plus" className="h-3.5 w-3.5" />
+              ثبت درخواست مجدد
+            </Link>
+          </Alert>
+        ) : membershipInfo?.state === "expired" ? (
+          <Alert
+            tone="warning"
+            title="اعتبار عضویت شما به پایان رسیده است."
+            className="mb-4"
+          >
+            برای ادامه استفاده از پنل، صندلی و تصویر رسید پرداخت را ثبت کنید.
+          </Alert>
+        ) : (
+          <Alert
+            tone="info"
+            title="یک قدم تا فعال‌شدن عضویت"
+            className="mb-4"
+          >
+            صندلی خود را انتخاب کنید و تصویر رسید پرداخت را بارگذاری کنید. پس از
+            تایید مدیر وارد پنل عضو می‌شوید.
+          </Alert>
+        )
+      ) : null}
       <PageHeader
         title={membership && membership.seatNo > 0 ? "تمدید عضویت" : "ثبت نام در کمپ"}
-        description="صندلی خود را انتخاب کنید و تصویر رسید پرداخت را ارسال کنید. مدیر کمپ درخواست شما را بررسی می‌کند."
+        description="صندلی خود را انتخاب کنید و تصویر رسید پرداخت را ارسال کنید. مسئول کمپ درخواست شما را بررسی می‌کند."
         actions={
           membershipInfo ? (
             <Badge
@@ -358,6 +511,14 @@ export default function MembershipPage({ loaderData }: Route.ComponentProps) {
         }
       />
 
+      {standalone ? (
+        <Steps
+          steps={["ساخت حساب", "انتخاب صندلی و رسید", "تایید مدیر"]}
+          current={pending ? 2 : 1}
+          className="mb-4 rounded-xl border border-ink-200 bg-white px-3 py-2.5"
+        />
+      ) : null}
+
       {welcome ? (
         <Alert tone="success" className="mb-4" dismissible>
           حساب شما ساخته شد. نام کاربری و رمز عبور پیش‌فرض شما کد ملی‌تان است؛
@@ -367,16 +528,20 @@ export default function MembershipPage({ loaderData }: Route.ComponentProps) {
       ) : null}
 
       {success ? (
-        <Toast key={success} tone="success">{success}</Toast>
+        <Toast key={success} tone="success" position="bottom-left">
+          {success}
+        </Toast>
       ) : null}
 
-      {error ? (
-        <Alert tone="error" className="mb-4">
+      {error &&
+      error !== DISABLED_HALL_MESSAGE &&
+      error !== SEAT_NOT_ALLOWED_MESSAGE ? (
+        <Toast key={error} tone="error" position="bottom-left" autoHideMs={7000}>
           {error}
-        </Alert>
+        </Toast>
       ) : null}
 
-      {membership && membership.seatNo > 0 ? (
+      {!standalone && membership && membership.seatNo > 0 ? (
         <Card className="mb-4 overflow-hidden">
           <CardHeader title="وضعیت عضویت فعلی" icon="ticket" />
           <div className="grid gap-3 p-4 sm:grid-cols-3 sm:p-5">
@@ -406,7 +571,30 @@ export default function MembershipPage({ loaderData }: Route.ComponentProps) {
         </Card>
       ) : null}
 
-      {pending ? (
+      {submitted ? (
+        <Card className="mb-4 overflow-hidden" data-tour-id="membership-main">
+          <CardHeader
+            title="درخواست ثبت شد"
+            description="درخواست شما در صف بررسی مدیر قرار گرفت."
+            icon="check-circle"
+            action={<Badge tone="green" dot>ثبت شده</Badge>}
+          />
+          <div className="space-y-4 p-4 sm:p-5">
+            <div className="flex items-start gap-2.5 rounded-xl border border-success-200 bg-success-50 px-3.5 py-3 text-xs leading-6 text-success-800">
+              <Icon name="check-circle" className="mt-0.5 h-4 w-4 shrink-0" />
+              <p>
+                صندلی {toPersianDigits(submitted.seatNo)} — {submitted.hall ?? "سالن نامشخص"} برای بررسی به مدیر ارسال شد.
+              </p>
+            </div>
+            <MembershipTimeline />
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" icon="list" onClick={() => revalidator.revalidate()}>
+                به روزرسانی وضعیت
+              </Button>
+            </div>
+          </div>
+        </Card>
+      ) : pending ? (
         <Card className="mb-4 overflow-hidden" data-tour-id="membership-main">
           <CardHeader
             title="درخواست در انتظار بررسی"
@@ -414,45 +602,35 @@ export default function MembershipPage({ loaderData }: Route.ComponentProps) {
             icon="clock"
             action={<Badge tone="amber" dot>در انتظار</Badge>}
           />
-          <div className="space-y-3 p-4 sm:p-5">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <InfoItem label="صندلی درخواستی" value={toPersianDigits(pending.seatNo)} />
-              <InfoItem
-                label="نوع درخواست"
-                value={pending.kind === "renew" ? "تمدید عضویت" : "ثبت نام جدید"}
-              />
-              <InfoItem label="تاریخ ثبت" value={formatJalali(pending.createdAt.slice(0, 10))} />
-            </div>
-            {pending.note ? (
-              <p className="rounded-xl bg-ink-50 px-3 py-2 text-[11px] leading-5 text-ink-600">
-                توضیحات شما: {pending.note}
-              </p>
-            ) : null}
+          <div className="space-y-4 p-4 sm:p-5">
+            <MembershipTimeline />
             <Button
               type="button"
               variant="outline"
               size="sm"
               icon="x"
-              loading={cancelFetcher.state !== "idle"}
-              onClick={() =>
-                cancelFetcher.submit(
-                  { intent: "cancel", id: pending.id },
-                  { method: "post" },
-                )
-              }
+              disabled={cancelFetcher.state !== "idle"}
+              onClick={() => setCancelOpen(true)}
             >
               لغو درخواست
             </Button>
-          </div>
-        </Card>
-      ) : (
-        <Card className="mb-4 overflow-hidden" data-tour-id="membership-main">
+          </div>        </Card>
+      ) : formVisible ? (
+        <div className="mb-4 space-y-4">
+          <Card
+            id="membership-form-card"
+            className="overflow-hidden"
+            data-tour-id="membership-main"
+          >
           <CardHeader
             title="انتخاب صندلی و ارسال رسید"
-            description="فقط صندلی‌های موجود در سالن‌های ۱ تا ۳ قابل انتخاب هستند. صندلی سالن المپیاد و شماره خارج از نقشه فقط توسط مدیر ثبت می‌شود."
             icon="seat"
           />
-          <form onSubmit={submitRequest} className="space-y-4 p-4 sm:p-5">
+          <form
+            id="membership-form"
+            onSubmit={submitRequest}
+            className="space-y-4 p-4 sm:p-5"
+          >
             <div
               className="rounded-xl border border-ink-200 bg-white p-3 sm:p-4"
               data-tour-id="membership-seats"
@@ -462,6 +640,7 @@ export default function MembershipPage({ loaderData }: Route.ComponentProps) {
                 selected={seatNo}
                 hiddenHalls={["olympiad"]}
                 disabledHalls={disabledHalls}
+                fluid
                 onSelect={(value) => {
                   setSeatNo((current) => (current === value ? null : value));
                   setClientError(null);
@@ -479,8 +658,16 @@ export default function MembershipPage({ loaderData }: Route.ComponentProps) {
                 label="شماره صندلی"
                 htmlFor="seatNo"
                 required
-                error={data && !data.ok ? data.fieldErrors?.seatNo : undefined}
-                hint="فقط شماره‌های موجود در سالن‌های ۱ تا ۳ پذیرفته می‌شود."
+                error={
+                  (data && !data.ok ? data.fieldErrors?.seatNo : undefined) ??
+                  (selectedSeatInvalid ||
+                  clientError === SEAT_NOT_ALLOWED_MESSAGE
+                    ? SEAT_NOT_ALLOWED_MESSAGE
+                    : selectedSeatDisabled ||
+                        clientError === DISABLED_HALL_MESSAGE
+                      ? DISABLED_HALL_MESSAGE
+                      : undefined)
+                }
               >
                 <Input
                   id="seatNo"
@@ -526,15 +713,47 @@ export default function MembershipPage({ loaderData }: Route.ComponentProps) {
                 }
                 hint="JPG، PNG یا WebP — حداکثر ۱ مگابایت (تصویرهای بزرگ در مرورگر فشرده می‌شوند)"
               >
-                <input
-                  ref={fileInputRef}
-                  id="receipt"
-                  name="receipt"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={onFileChange}
-                  className="block w-full cursor-pointer rounded-xl border border-dashed border-ink-300 bg-ink-50/60 px-3 py-3 text-[11px] text-ink-600 file:me-3 file:rounded-lg file:border-0 file:bg-brand-600 file:px-3 file:py-2 file:text-xs file:font-bold file:text-white hover:file:bg-brand-700"
-                />
+                <div
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    if (!compressing && !busy) setDragging(true);
+                  }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={onDrop}
+                  className={`rounded-xl border border-dashed p-2 transition ${
+                    dragging
+                      ? "border-brand-500 bg-brand-50"
+                      : "border-ink-300 bg-ink-50/60"
+                  }`}
+                >
+                  <input
+                    ref={fileInputRef}
+                    id="receipt"
+                    name="receipt"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={onFileChange}
+                    className="sr-only"
+                  />
+                  {!preview ? (
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={compressing || busy}
+                      className="flex w-full flex-col items-center gap-1.5 rounded-lg px-3 py-4 text-center transition hover:bg-white/70 disabled:opacity-60"
+                    >
+                      <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-100 text-brand-700">
+                        <Icon name="clipboard" className="h-4.5 w-4.5" />
+                      </span>
+                      <span className="text-xs font-bold text-ink-700">
+                        انتخاب تصویر رسید
+                      </span>
+                      <span className="text-[10px] text-ink-400">
+                        برای انتخاب کلیک کنید یا فایل را اینجا رها کنید.
+                      </span>
+                    </button>
+                  ) : null}
+                </div>
               </Field>
             </div>
 
@@ -556,65 +775,153 @@ export default function MembershipPage({ loaderData }: Route.ComponentProps) {
                   <p className="mt-1 tabular">
                     {toPersianDigits(Math.ceil((file?.size ?? 0) / 1024))} کیلوبایت
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFile(null);
-                      setPreview(null);
-                      if (fileInputRef.current) fileInputRef.current.value = "";
-                    }}
-                    className="mt-2 text-[10px] font-bold text-rose-600 hover:underline"
-                  >
-                    حذف تصویر
-                  </button>
+                  <div className="mt-2 flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={compressing || busy}
+                      className="text-[10px] font-bold text-brand-700 hover:underline disabled:opacity-50"
+                    >
+                      جایگزینی رسید
+                    </button>
+                    <button
+                      type="button"
+                      onClick={clearFile}
+                      disabled={compressing || busy}
+                      className="text-[10px] font-bold text-rose-600 hover:underline disabled:opacity-50"
+                    >
+                      حذف رسید
+                    </button>
+                  </div>
                 </div>
               </div>
             ) : null}
 
-            <div
-              className="flex flex-wrap items-center gap-2 border-t border-ink-100 pt-4"
-              data-tour-id="membership-submit"
-            >
-              <Button
-                type="submit"
-                size="lg"
-                loading={busy || compressing}
-                disabled={compressing}
-                icon="check"
-              >
-                ارسال درخواست برای بررسی
-              </Button>
-              <p className="text-[10px] leading-5 text-ink-400">
-                پس از تایید مدیر، صندلی شما فعال و کارت عضویت صادر می‌شود.
-              </p>
-            </div>
+            <p className="text-[10px] leading-5 text-ink-400">
+              پس از تایید مدیر، صندلی شما فعال و کارت عضویت صادر می‌شود.
+            </p>
           </form>
         </Card>
-      )}
 
-      <Card className="overflow-hidden">
-        <CardHeader
-          title="سوابق درخواست‌ها"
-          description="همه درخواست‌های ثبت نام و تمدید شما"
-          icon="list"
-        />
-        {requests.length === 0 ? (
-          <EmptyState
-            title="درخواستی ثبت نشده است"
-            description="با ارسال اولین درخواست، وضعیت آن در این بخش نمایش داده می‌شود."
-            icon="ticket"
-          />
-        ) : (
-          <ul className="divide-y divide-ink-100">
-            {requests.map((row) => (
-              <RequestRow key={row.id} request={row} />
-            ))}
-          </ul>
-        )}
-      </Card>
+        <Card className="overflow-hidden">
+          <CardHeader title="خلاصه درخواست" icon="clipboard" />
+          <div className="space-y-3 p-4 sm:p-5">
+            <InfoItem
+              label="صندلی انتخابی"
+              value={seatNo ? toPersianDigits(seatNo) : "انتخاب نشده"}
+            />
+            <InfoItem label="سالن" value={hallName ?? "—"} />
+            <InfoItem
+              label="رسید پرداخت"
+              value={file ? "پیوست شده" : "پیوست نشده"}
+            />
+            <Button
+              type="submit"
+              form="membership-form"
+              size="lg"
+              className="w-full"
+              loading={busy || compressing}
+              disabled={
+                compressing ||
+                !file ||
+                !seatNo ||
+                selectedSeatDisabled ||
+                selectedSeatInvalid
+              }
+              icon="check"
+            >
+              ارسال درخواست برای بررسی
+            </Button>
+            <p className="text-[10px] leading-5 text-ink-400">
+              با ارسال، مدیر کمپ درخواست شما را بررسی میکند.
+            </p>
+          </div>
+        </Card>
+      </div>
+    ) : null}
+
+      {standalone && requests.length > 0 ? (
+        <div className="mb-4">{historyCard}</div>
+      ) : null}
+
+      {!standalone ? historyCard : null}
+
+      <ConfirmDialog
+        open={reviewOpen}
+        onClose={() => {
+          if (!busy) setReviewOpen(false);
+        }}
+        title="بازبینی درخواست"
+        description="پیش از ارسال، صندلی و رسید پرداخت را یک بار بررسی کنید."
+        confirmLabel="ارسال برای بررسی"
+        onConfirm={sendRequest}
+        loading={busy}
+      >
+        <div className="space-y-3">
+          <div className="grid gap-2 sm:grid-cols-2">
+            <InfoItem
+              label="صندلی درخواستی"
+              value={seatNo ? toPersianDigits(seatNo) : "—"}
+            />
+            <InfoItem label="سالن" value={hallName ?? "—"} />
+          </div>
+          {note ? (
+            <p className="rounded-xl bg-ink-50 px-3 py-2 text-[11px] leading-5 text-ink-600">
+              توضیحات شما: {note}
+            </p>
+          ) : null}
+          {preview ? (
+            <div className="flex items-center gap-3 rounded-xl border border-ink-200 bg-white p-2.5">
+              <img
+                src={preview}
+                alt="پیش‌نمایش رسید پرداخت"
+                className="h-16 w-16 rounded-lg object-cover ring-1 ring-ink-200"
+              />
+              <p className="text-[11px] leading-5 text-ink-600">
+                تصویر رسید پرداخت پیوست شده است.
+              </p>
+            </div>
+          ) : null}
+          <p className="rounded-xl border border-warning-200 bg-warning-50 px-3 py-2.5 text-[11px] leading-6 text-warning-800">
+            پس از ارسال، درخواست در وضعیت «در انتظار بررسی» قرار می‌گیرد و تا
+            تایید مدیر، عضویت فعال و صندلی قابل استفاده نمی‌شود.
+          </p>
+        </div>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={cancelOpen}
+        onClose={() => setCancelOpen(false)}
+        title="لغو درخواست عضویت"
+        description="درخواست در انتظار بررسی حذف می‌شود و می‌توانید بعداً درخواست تازه‌ای ثبت کنید."
+        confirmLabel="لغو درخواست"
+        tone="danger"
+        loading={cancelFetcher.state !== "idle"}
+        onConfirm={() => {
+          if (!pending) return;
+          cancelFetcher.submit(
+            { intent: "cancel", id: pending.id },
+            { method: "post" },
+          );
+          setCancelOpen(false);
+        }}
+      >
+        <p className="rounded-xl border border-danger-200 bg-danger-50 px-3 py-2.5 text-[11px] leading-6 text-danger-800">
+          پس از لغو، این درخواست در سوابق با وضعیت «لغوشده» می‌ماند و صندلی
+          درخواستی آزاد می‌شود.
+        </p>
+      </ConfirmDialog>
     </div>
   );
+
+  return standalone ? (
+    <AuthLayout aside={false}>{content}</AuthLayout>
+  ) : (
+    content
+  );
 }
+
+export default MembershipPage;
 
 function InfoItem({ label, value }: { label: string; value: string }) {
   return (
@@ -625,7 +932,13 @@ function InfoItem({ label, value }: { label: string; value: string }) {
   );
 }
 
-function RequestRow({ request }: { request: RegistrationRequestListItem }) {
+function RequestRow({
+  request,
+  reapplyHref,
+}: {
+  request: RegistrationRequestListItem;
+  reapplyHref: string;
+}) {
   const meta = REQUEST_STATUS_META[request.status];
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
@@ -645,10 +958,56 @@ function RequestRow({ request }: { request: RegistrationRequestListItem }) {
             یادداشت مدیر: {request.adminNote}
           </p>
         ) : null}
+        {request.status === "rejected" ? (
+          <Link
+            to={reapplyHref}
+            className="mt-2 inline-flex text-[10px] font-bold text-brand-700 hover:underline"
+          >
+            ثبت درخواست مجدد
+          </Link>
+        ) : null}
       </div>
       <Badge tone={meta.tone} dot>
         {meta.label}
       </Badge>
     </li>
+  );
+}
+
+function MembershipTimeline() {
+  const steps = [
+    { label: "ثبت درخواست", state: "done" },
+    { label: "بررسی توسط مدیر", state: "current" },
+    { label: "فعالسازی صندلی و صدور کارت", state: "upcoming" },
+  ] as const;
+  return (
+    <ol className="space-y-3">
+      {steps.map((step, index) => (
+        <li key={step.label} className="flex items-start gap-3">
+          <span className={cn(
+            "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ring-1 ring-inset",
+            step.state === "done"
+              ? "bg-success-700 text-white ring-success-700"
+              : step.state === "current"
+                ? "bg-warning-100 text-warning-800 ring-warning-300"
+                : "bg-ink-50 text-ink-400 ring-ink-200",
+          )}>
+            <span aria-hidden="true">{index + 1}</span>
+          </span>
+          <div className="min-w-0">
+            <p className={cn("text-xs font-bold", step.state === "upcoming" ? "text-ink-400" : "text-ink-800")}>
+              {step.label}
+            </p>
+            <p className="mt-0.5 text-[11px] leading-5 text-ink-500">
+              {step.state === "done"
+                ? "درخواست شما با موفقیت ثبت شد."
+                : step.state === "current"
+                  ? "قدم بعدی: منتظر بمانید تا مدیر درخواست شما را بررسی کند."
+                  : "پس از تایید، صندلی و کارت عضویت شما فعال میشود."}
+            </p>
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 }

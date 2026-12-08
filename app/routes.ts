@@ -4,6 +4,7 @@ export default [
   index("routes/home.tsx"),
   route("login", "routes/login.tsx"),
   route("register", "routes/register.tsx"),
+  route("apply", "routes/apply.tsx"),
   route("logout", "routes/logout.tsx"),
   route("pass/:token", "routes/pass.$token.tsx"),
 

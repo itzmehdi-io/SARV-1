@@ -9,6 +9,7 @@ import {
   Field,
   Input,
   Select,
+  Toast,
   buttonClass,
 } from "~/components/ui";
 
@@ -39,7 +40,11 @@ export function StudentForm({
 }) {
   return (
     <Form method="post" className="space-y-4">
-      {error ? <Alert tone="error">{error}</Alert> : null}
+      {error ? (
+        <Toast key={error} tone="error" position="bottom-left" autoHideMs={7000}>
+          {error}
+        </Toast>
+      ) : null}
 
       <Card className="overflow-hidden">
         <CardHeader
@@ -141,7 +146,7 @@ export function StudentForm({
             <Input
               id="seatNo"
               name="seatNo"
-              defaultValue={values.seatNo}
+              defaultValue={values.seatNo === "0" ? "" : values.seatNo}
               placeholder="12"
               dir="ltr"
               type="number"

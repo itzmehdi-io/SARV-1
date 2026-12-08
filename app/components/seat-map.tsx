@@ -48,6 +48,7 @@ export function SeatMapGrid({
   highlightSeat = null,
   seatHref,
   printMode = false,
+  fluid = false,
   ariaLabel = "چیدمان صندلی‌ها",
 }: {
   seats: Map<number, SeatCell>;
@@ -62,6 +63,8 @@ export function SeatMapGrid({
   seatHref?: (seatNo: number) => string | null;
   /** Print-sized cells (mm) so a whole hall fits on one A4 page. */
   printMode?: boolean;
+  /** Let desktop cells shrink slightly on narrow screens so a hall fits whole. */
+  fluid?: boolean;
 }) {
   const layout = getHall(hall);
   const occupiedRows = new Set([
@@ -99,7 +102,9 @@ export function SeatMapGrid({
         ? "22mm"
         : compact
           ? "2.75rem"
-          : "10rem"
+          : fluid
+            ? "clamp(8.5rem, 10.4vw, 10rem)"
+            : "10rem"
       : printMode
         ? "1mm"
         : compact
@@ -168,7 +173,7 @@ export function SeatMapGrid({
                 compact
                   ? "h-4 min-w-4 px-0.5 text-[9px]"
                   : "h-6 min-w-6 px-1 text-[11px] sm:h-7 sm:min-w-7 sm:text-xs",
-                isSelected ? "bg-brand-600 text-white" : badgeTone[cell.tone],
+                isSelected ? "bg-brand-700 text-white" : badgeTone[cell.tone],
               )}
             >
               {toPersianDigits(slot.seatNo)}
@@ -208,7 +213,7 @@ export function SeatMapGrid({
               onClick={() => interactive && onSelect(slot.seatNo)}
               disabled={disabled}
               aria-pressed={isSelected}
-              aria-label={`صندلی ${slot.seatNo}${cell.title ? ` — ${cell.title}` : ""}`}
+              aria-label={`صندلی ${toPersianDigits(slot.seatNo)} — ${cell.title ?? (cell.tone === "empty" ? "خالی" : "رزرو")}`}
             >
               {body}
             </button>
@@ -282,7 +287,7 @@ export function SeatHallTabs({
                   ? "border-rose-500 bg-rose-500 text-white"
                   : "border-rose-200 bg-rose-50/70 text-rose-700 hover:border-rose-300 hover:bg-rose-50"
                 : selected
-                  ? "border-brand-600 bg-brand-600 text-white"
+                  ? "border-brand-600 bg-brand-700 text-white"
                   : "border-ink-200 bg-white text-ink-600 hover:border-brand-300 hover:text-brand-700",
             )}
           >
@@ -320,6 +325,7 @@ export function SeatMapExplorer({
   hiddenHalls = [],
   disabledHalls = [],
   seatHref,
+  fluid = false,
 }: {
   seats: Map<number, SeatCell>;
   onSelect?: (seatNo: number) => void;
@@ -335,6 +341,8 @@ export function SeatMapExplorer({
   /** Visible halls whose seats are temporarily locked by the admin. */
   disabledHalls?: HallId[];
   seatHref?: (seatNo: number) => string | null;
+  /** Shrink desktop cells a little on narrow screens so a hall fits whole. */
+  fluid?: boolean;
 }) {
   const hallFor = (seat: number | null | undefined) => {
     const found = seat ? hallForSeat(seat) : null;
@@ -398,11 +406,12 @@ export function SeatMapExplorer({
             hall={active}
             seatHref={seatHref}
             highlightSeat={highlightSeat}
+            fluid={fluid}
             ariaLabel={ariaLabel ?? `چیدمان صندلی‌های ${getHall(active).name}`}
           />
         </div>
         {hallLocked ? (
-          <div className="absolute inset-0 z-10 flex items-start justify-center p-3 pt-6 sm:pt-10">
+          <div className="absolute inset-0 z-10 flex items-center justify-center p-3">
             <div className="flex max-w-sm flex-col items-center gap-2.5 rounded-2xl border border-rose-200/80 bg-white/95 px-5 py-4 text-center shadow-xl backdrop-blur-md dark:border-rose-500/30 dark:bg-slate-900/95">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/30">
                 <Icon name="lock" className="h-5 w-5" />
@@ -428,7 +437,7 @@ export function SeatLegend({
     reserved: "bg-amber-400",
     present: "bg-emerald-500",
     pending: "bg-sky-500",
-    selected: "bg-brand-600",
+    selected: "bg-brand-700",
   };
   return (
     <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">

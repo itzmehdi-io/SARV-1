@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Link, NavLink, useLocation } from "react-router";
+import { Link, NavLink, useLocation, useNavigation } from "react-router";
 import type { SessionUser } from "~/shared/types";
 import { formatJalali } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
@@ -81,10 +81,20 @@ export function PortalShell({
 }) {
   const isAdmin = user.role === "admin";
   const { pathname } = useLocation();
+  const navigation = useNavigation();
   const onboarding = useOnboarding();
   const showDate = Boolean(date) && pathname === "/me/profile";
   return (
     <div className="min-h-screen bg-ink-100">
+      {navigation.state !== "idle" ? (
+        <div
+          role="progressbar"
+          aria-label="در حال بارگذاری صفحه"
+          className="fixed inset-x-0 top-0 z-[60] h-0.5 overflow-hidden bg-brand-100"
+        >
+          <div className="route-progress h-full w-1/2 bg-brand-700" />
+        </div>
+      ) : null}
       <header className="no-print sticky top-0 z-30 border-b border-ink-200 bg-white">
         <div className="mx-auto flex min-w-0 flex-nowrap items-center gap-2 px-3 py-2.5 sm:max-w-7xl sm:gap-3 sm:px-4" data-tour-id="header-bar">
           <Link to="/" className="shrink-0" aria-label="صفحه اصلی" prefetch="intent">
@@ -109,7 +119,7 @@ export function PortalShell({
 
           <div className="flex shrink-0 items-center gap-2">
             <span className="hidden items-center gap-2 rounded-full bg-ink-100 py-1 pe-3 ps-1 text-[11px] font-semibold text-ink-700 sm:flex" data-tour-id="header-user">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-600 text-[10px] font-bold text-white">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-700 text-[10px] font-bold text-white">
                 {user.role === "admin"
                   ? user.displayName.charAt(0)
                   : `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`}
@@ -167,7 +177,7 @@ export function PortalShell({
                   cn(
                     "flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-semibold transition sm:text-xs",
                     isActive
-                      ? "bg-brand-600 text-white"
+                      ? "bg-brand-700 text-white"
                       : "text-ink-500 hover:bg-ink-100 hover:text-ink-800",
                   )
                 }

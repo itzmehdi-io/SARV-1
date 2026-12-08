@@ -39,23 +39,34 @@ export class LiveAttendanceDO extends DurableObject<Env> {
   }
 
   async publish(event: LiveEvent): Promise<void> {
-    const currentDate = await this.ctx.storage.get<string>(DATE_KEY);
-    if (!currentDate || currentDate !== event.date) {
-      this.broadcast(await this.snapshot());
-      return;
-    }
-    if (event.kind === "upsert") {
-      this.broadcast({
-        type: "upsert",
-        date: event.date,
-        row: event.row,
-      });
-    } else {
-      this.broadcast({
-        type: "remove",
-        date: event.date,
-        ref: event.ref,
-      });
+    try {
+      const currentDate = await this.ctx.storage.get<string>(DATE_KEY);
+      if (!currentDate || currentDate !== event.date) {
+        this.broadcast(await this.snapshot());
+        return;
+      }
+      if (event.kind === "upsert") {
+        this.broadcast({
+          type: "upsert",
+          date: event.date,
+          row: event.row,
+        });
+      } else {
+        this.broadcast({
+          type: "remove",
+          date: event.date,
+          ref: event.ref,
+        });
+      }
+    } catch (error) {
+      // A failed incremental publish must not leave every open board stale:
+      // fall back to a full snapshot on the next successful attempt.
+      console.error("live publish failed, sending snapshot", error);
+      try {
+        this.broadcast(await this.snapshot());
+      } catch (snapshotError) {
+        console.error("live snapshot recovery failed", snapshotError);
+      }
     }
   }
 

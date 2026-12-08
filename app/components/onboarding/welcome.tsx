@@ -163,13 +163,18 @@ export function Welcome({
                         onClick={() => setIndex(itemIndex)}
                         aria-label={`مرحله ${toPersianDigits(itemIndex + 1)}`}
                         aria-current={itemIndex === index ? "step" : undefined}
-                        className={cn(
-                          "h-2 rounded-full transition-all duration-300",
-                          itemIndex === index
-                            ? "w-7 bg-brand-600"
-                            : "w-2 bg-ink-200 hover:bg-ink-300",
-                        )}
-                      />
+                        className="group flex h-6 min-w-6 items-center justify-center rounded-full"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "h-2 rounded-full transition-all duration-300",
+                            itemIndex === index
+                              ? "w-6 bg-brand-700"
+                              : "w-2 bg-ink-200 group-hover:bg-ink-300",
+                          )}
+                        />
+                      </button>
                     ))}
                     <span className="ms-2 text-[10px] font-semibold text-ink-400">
                       {toPersianDigits(index + 1)} از {toPersianDigits(slides.length)}
@@ -201,7 +206,7 @@ export function Welcome({
                       if (isLast) onStart();
                       else setIndex((current) => Math.min(slides.length - 1, current + 1));
                     }}
-                    className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 text-sm font-bold text-white shadow-lg shadow-brand-600/25 transition hover:bg-brand-700 active:scale-[0.99]"
+                    className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-brand-700 px-5 text-sm font-bold text-white shadow-lg shadow-brand-600/25 transition hover:bg-brand-800 active:scale-[0.99]"
                   >
                     {isLast ? (
                       <>

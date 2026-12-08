@@ -144,6 +144,7 @@ export default function AdminRequestDetail({
   const [rejectNote, setRejectNote] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [receiptOpen, setReceiptOpen] = useState(false);
 
   const meta = REQUEST_STATUS_META[requestRow.status];
   const pending = requestRow.status === "pending";
@@ -227,9 +228,9 @@ export default function AdminRequestDetail({
         <Toast tone="success">{message}</Toast>
       ) : null}
       {error ? (
-        <Alert tone="error" className="mb-4">
+        <Toast key={error} tone="error" position="bottom-left" autoHideMs={7000}>
           {error}
-        </Alert>
+        </Toast>
       ) : null}
 
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
@@ -268,12 +269,11 @@ export default function AdminRequestDetail({
           <CardHeader title="رسید پرداخت" icon="card" />
           {requestRow.hasReceipt ? (
             <div className="p-3">
-              <a
-                href={`/admin/requests/${requestRow.id}/receipt`}
-                target="_blank"
-                rel="noreferrer"
-                className="block overflow-hidden rounded-xl border border-ink-200 bg-ink-50"
-                title="باز کردن تصویر رسید"
+              <button
+                type="button"
+                onClick={() => setReceiptOpen(true)}
+                className="block w-full overflow-hidden rounded-xl border border-ink-200 bg-ink-50"
+                title="بزرگ‌نمایی تصویر رسید"
               >
                 <img
                   src={`/admin/requests/${requestRow.id}/receipt`}
@@ -281,7 +281,7 @@ export default function AdminRequestDetail({
                   loading="lazy"
                   className="max-h-80 w-full object-contain"
                 />
-              </a>
+              </button>
               <div className="mt-2 flex items-center justify-between gap-2 text-[10px] text-ink-400">
                 <span className="truncate">{requestRow.receiptName ?? "رسید پرداخت"}</span>
                 <span className="tabular">
@@ -415,6 +415,7 @@ export default function AdminRequestDetail({
         }}
         title="تعیین اعتبار و ثبت پرداخت"
         description={`${requestRow.firstName} ${requestRow.lastName} — صندلی ${toPersianDigits(requestRow.seatNo)}`}
+        busy={busy}
         footer={
           <>
             <Button
@@ -438,7 +439,9 @@ export default function AdminRequestDetail({
       >
         <div className="space-y-4">
           {fetcher.data && !fetcher.data.ok ? (
-            <Alert tone="error">{fetcher.data.error}</Alert>
+            <Toast key={fetcher.data.error} tone="error" position="bottom-left" autoHideMs={7000}>
+              {fetcher.data.error}
+            </Toast>
           ) : null}
           <div className="space-y-3">
             <p className="text-[11px] font-bold text-ink-600">بازه اعتبار عضویت</p>
@@ -519,6 +522,39 @@ export default function AdminRequestDetail({
             ) : null}
           </div>
         </div>
+      </Modal>
+
+      <Modal
+        open={receiptOpen}
+        onClose={() => setReceiptOpen(false)}
+        title="رسید پرداخت"
+        description={`${requestRow.firstName} ${requestRow.lastName} — صندلی ${toPersianDigits(requestRow.seatNo)}`}
+        size="lg"
+      >
+        {requestRow.hasReceipt ? (
+          <>
+            <img
+              src={`/admin/requests/${requestRow.id}/receipt`}
+              alt="تصویر رسید پرداخت"
+              className="max-h-[70vh] w-full rounded-xl bg-ink-50 object-contain"
+            />
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-500">
+              <span className="truncate">{requestRow.receiptName ?? "رسید پرداخت"}</span>
+              <a
+                href={`/admin/requests/${requestRow.id}/receipt`}
+                target="_blank"
+                rel="noreferrer"
+                className="font-bold text-brand-700 hover:underline"
+              >
+                باز کردن در تب جدید
+              </a>
+            </div>
+          </>
+        ) : (
+          <p className="py-8 text-center text-xs text-ink-400">
+            رسیدی ضمیمه نشده است.
+          </p>
+        )}
       </Modal>
 
       <p className="mt-4 flex items-center gap-1 text-[10px] text-ink-400">

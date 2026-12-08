@@ -50,7 +50,7 @@ export default function AdminSeatsPrint({ loaderData }: Route.ComponentProps) {
         <button
           type="button"
           onClick={() => window.print()}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-600 px-4 text-xs font-bold text-white shadow-sm transition hover:bg-brand-700"
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-700 px-4 text-xs font-bold text-white shadow-sm transition hover:bg-brand-800"
         >
           <Icon name="printer" className="h-4 w-4" />
           چاپ / ذخیره به عنوان PDF

@@ -198,7 +198,7 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
             className={cn(
               "flex-1 rounded-lg px-3 py-2 text-center text-[11px] font-bold transition sm:text-xs",
               tab === item
-                ? "bg-brand-600 text-white shadow-sm"
+                ? "bg-brand-700 text-white shadow-sm"
                 : "text-ink-500 hover:bg-ink-100 hover:text-ink-800",
             )}
           >

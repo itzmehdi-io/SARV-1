@@ -8,8 +8,7 @@
     {
       "binding": "DB",
       "database_name": "camp_attendance",
-      // بعد از اجرای `npx wrangler d1 create camp_attendance` شناسهٔ دیتابیس خودتان را اینجا قرار دهید.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "c0105a8a-4448-4be0-a282-3433f6a2fee6",
       "migrations_dir": "drizzle"
     }
   ],

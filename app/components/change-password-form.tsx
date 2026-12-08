@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useJsonFetcher } from "~/lib/use-json";
 import type { ActionResult } from "~/shared/types";
-import { Alert, Button, Field, Input, Toast } from "~/components/ui";
+import { Button, Field, Input, Toast } from "~/components/ui";
 import { Icon } from "~/components/icons";
 
 export function ChangePasswordForm({
@@ -45,9 +45,9 @@ export function ChangePasswordForm({
           {result.message ?? "رمز عبور تغییر کرد."}
         </Toast>
       ) : result && !result.ok ? (
-        <Alert tone="error" dismissible>
+        <Toast key={result.error} tone="error" position="bottom-left" autoHideMs={7000}>
           {result.error}
-        </Alert>
+        </Toast>
       ) : null}
 
       <Field

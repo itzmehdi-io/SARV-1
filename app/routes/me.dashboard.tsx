@@ -316,9 +316,14 @@ export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
         />
         {recent.length === 0 ? (
           <EmptyState
-            title="سابقه‌ای ثبت نشده است"
-            description="با ثبت اولین ورود، سوابق شما اینجا نمایش داده می‌شود."
+            title="سابقهای ثبت نشده است"
+            description="با ثبت اولین ورود، سوابق شما اینجا نمایش داده میشود."
             icon="calendar"
+            action={
+              <LinkButton to="/me/attendance" size="sm" icon="clock">
+                ثبت حضور امروز
+              </LinkButton>
+            }
           />
         ) : (
           <ul className="divide-y divide-ink-100">

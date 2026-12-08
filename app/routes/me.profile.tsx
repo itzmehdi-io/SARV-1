@@ -55,14 +55,15 @@ export default function StudentProfile({ loaderData }: Route.ComponentProps) {
         <CardHeader title="اطلاعات شخصی" icon="user" />
         <dl className="grid grid-cols-1 gap-px bg-ink-100 sm:grid-cols-2">
           {rows.map((row) => (
-            <div key={row.label} className="flex items-center gap-3 bg-white px-4 py-3.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+            <div key={row.label} className="relative bg-white px-4 py-3.5 ps-14">
+              <span
+                aria-hidden="true"
+                className="absolute start-4 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-xl bg-brand-50 text-brand-700"
+              >
                 <Icon name={row.icon} className="h-4 w-4" />
               </span>
-              <div className="min-w-0">
-                <dt className="text-[10px] font-medium text-ink-400">{row.label}</dt>
-                <dd className="truncate text-sm font-semibold text-ink-800 tabular">{row.value}</dd>
-              </div>
+              <dt className="text-[10px] font-medium text-ink-400">{row.label}</dt>
+              <dd className="truncate text-sm font-semibold text-ink-800 tabular">{row.value}</dd>
             </div>
           ))}
         </dl>

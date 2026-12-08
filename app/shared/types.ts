@@ -48,7 +48,6 @@ export type AppSettings = {
   campName: string;
   timezone: string;
   grades: string[];
-  publicOnlyPresent: boolean;
   requireAttendanceApproval: boolean;
   studentSessionDays: number;
   adminSessionHours: number;

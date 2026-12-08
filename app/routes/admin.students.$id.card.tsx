@@ -86,7 +86,7 @@ export default function AdminCardPrintPage({
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-600 px-5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-700"
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand-700 px-5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-800"
               >
                 <Icon name="printer" className="h-4 w-4" />
                 چاپ کارت

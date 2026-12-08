@@ -1,6 +1,6 @@
 import type { Route } from "./+types/admin.attendance";
 import { useState, useEffect, useRef } from "react";
-import { Link, useFetcher, useSearchParams } from "react-router";
+import { Link, useFetcher, useNavigation, useSearchParams } from "react-router";
 import { requireAdmin, getParam, mutationGuard, fail, zodFieldErrors } from "~/.server/guards";
 import {
   adminCreateAttendance,
@@ -36,6 +36,7 @@ import {
   PageHeader,
   Select,
   Stat,
+  TableSkeleton,
   Toast,
   buttonClass,
 } from "~/components/ui";
@@ -214,6 +215,7 @@ export function meta() {
 
 export default function AdminAttendance({ loaderData, actionData }: Route.ComponentProps) {
   const { date, today, timeZone, q, rows, pending, students, presetStudentId, presetExitId, averageMinutes, presentCount, requireApproval } = loaderData;
+  const navigating = useNavigation().state !== "idle";
   const [params, setParams] = useSearchParams();
   const [createOpen, setCreateOpen] = useState(Boolean(presetStudentId));
   const [exitRowId, setExitRowId] = useState<string | null>(presetExitId);
@@ -266,9 +268,9 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
       {actionData?.ok ? (
         <Toast tone="success">{actionData.message ?? "عملیات انجام شد."}</Toast>
       ) : actionData && !actionData.ok ? (
-        <Alert tone="error" className="mb-4">
+        <Toast key={actionData.error} tone="error" position="bottom-left" autoHideMs={7000}>
           {actionData.error}
-        </Alert>
+        </Toast>
       ) : null}
 
       <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 p-3.5" data-tour-id="attendance-approval">
@@ -312,9 +314,9 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
           <Field label="تاریخ" className="w-52">
             <JalaliDatePicker value={dateValue} onChange={setDateValue} name="date" today={today} />
           </Field>
-          <Field label="جستجوی عضو" className="min-w-44 flex-1">
+          <Field label="جستجوی عضو" htmlFor="attendance-search" className="min-w-44 flex-1">
             <div className="relative">
-              <Input name="q" defaultValue={q} placeholder="نام، کد ملی یا صندلی" className="pl-10" />
+              <Input id="attendance-search" name="q" defaultValue={q} placeholder="نام، کد ملی یا صندلی" className="pl-10" />
               <Icon name="search" className="pointer-events-none absolute left-3 top-3 h-4.5 w-4.5 text-ink-400" />
             </div>
           </Field>
@@ -397,6 +399,10 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
             icon="clock"
             action={<Button size="sm" icon="plus" onClick={() => setCreateOpen(true)}>ثبت دستی</Button>}
           />
+        ) : navigating ? (
+          <div className="p-4">
+            <TableSkeleton rows={5} columns={6} />
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-sm">
@@ -674,9 +680,9 @@ function RowMenu({
           </Field>
         </div>
         {fetcher.data && !fetcher.data.ok ? (
-          <Alert tone="error" className="mt-3">
+          <Toast key={fetcher.data.error} tone="error" position="bottom-left" autoHideMs={7000}>
             {fetcher.data.error}
-          </Alert>
+          </Toast>
         ) : null}
       </Modal>
 
@@ -707,9 +713,9 @@ function RowMenu({
           این رکورد برای تاریخ {formatJalali(date)} حذف می‌شود. این عملیات قابل بازگشت نیست.
         </Alert>
         {fetcher.data && !fetcher.data.ok ? (
-          <Alert tone="error" className="mt-3">
+          <Toast key={fetcher.data.error} tone="error" position="bottom-left" autoHideMs={7000}>
             {fetcher.data.error}
-          </Alert>
+          </Toast>
         ) : null}
       </Modal>
     </div>
@@ -833,7 +839,11 @@ function CreateAttendanceModal({
             )}
           </Field>
         </div>
-        {data && !data.ok ? <Alert tone="error">{data.error}</Alert> : null}
+        {data && !data.ok ? (
+          <Toast key={data.error} tone="error" position="bottom-left" autoHideMs={7000}>
+            {data.error}
+          </Toast>
+        ) : null}
       </fetcher.Form>
     </Modal>
   );
@@ -955,7 +965,11 @@ function ExitAttendanceModal({
           خارج می‌شود.
         </p>
 
-        {data && !data.ok ? <Alert tone="error">{data.error}</Alert> : null}
+        {data && !data.ok ? (
+          <Toast key={data.error} tone="error" position="bottom-left" autoHideMs={7000}>
+            {data.error}
+          </Toast>
+        ) : null}
       </div>
     </Modal>
   );

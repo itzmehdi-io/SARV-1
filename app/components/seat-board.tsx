@@ -31,6 +31,7 @@ export function SeatBoard({
   hiddenHalls,
   disabledHalls,
   seatHref,
+  fluid,
 }: {
   seats: Map<number, SeatCell>;
   counts?: Partial<Record<HallId, number>>;
@@ -44,6 +45,8 @@ export function SeatBoard({
   /** Visible halls whose seats are temporarily locked by the admin. */
   disabledHalls?: HallId[];
   seatHref?: (seatNo: number) => string | null;
+  /** Shrink desktop cells a little on narrow screens so a hall fits whole. */
+  fluid?: boolean;
 }) {
   const [highlight, setHighlight] = useState<number | null>(null);
   const isMobile = useIsMobile();
@@ -115,6 +118,7 @@ export function SeatBoard({
         disabledHalls={disabledHalls}
         seatHref={seatHref}
         highlightSeat={highlight}
+        fluid={fluid}
       />
       {legend ? <SeatLegend items={legend} /> : null}
     </div>

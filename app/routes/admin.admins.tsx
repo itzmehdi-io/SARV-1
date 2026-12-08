@@ -32,6 +32,7 @@ import {
   Field,
   Input,
   Modal,
+  ConfirmDialog,
   PageHeader,
   Toast,
 } from "~/components/ui";
@@ -203,9 +204,9 @@ export default function AdminAdmins({
         <Toast tone="success">{actionData.message}</Toast>
       ) : null}
       {actionData && !actionData.ok ? (
-        <Alert tone="error" className="mb-4">
+        <Toast key={actionData.error} tone="error" position="bottom-left" autoHideMs={7000}>
           {actionData.error}
-        </Alert>
+        </Toast>
       ) : null}
       {notice ? (
         <Toast tone="success">{notice}</Toast>
@@ -605,7 +606,9 @@ function CredentialsModal({
         </Field>
 
         {result && !result.ok ? (
-          <Alert tone="error">{result.error}</Alert>
+          <Toast key={result.error} tone="error" position="bottom-left" autoHideMs={7000}>
+            {result.error}
+          </Toast>
         ) : null}
       </fetcher.Form>
     </Modal>
@@ -636,41 +639,31 @@ function DeleteAdminModal({
   }, [result, onSuccess, onClose]);
 
   return (
-    <Modal
+    <ConfirmDialog
       open
       onClose={onClose}
       title="حذف مدیر"
       description={`${admin.displayName} (${admin.username})`}
-      footer={
-        <>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            انصراف
-          </Button>
-          <Button
-            type="submit"
-            form="delete-admin-form"
-            variant="danger"
-            loading={busy}
-            icon="trash"
-          >
-            حذف مدیر
-          </Button>
-        </>
+      tone="danger"
+      confirmLabel="حذف مدیر"
+      icon="trash"
+      loading={busy}
+      onConfirm={() =>
+        fetcher.submit(
+          { intent: "delete", adminId: admin.id },
+          { method: "post" },
+        )
       }
     >
-      <fetcher.Form id="delete-admin-form" method="post">
-        <input type="hidden" name="intent" value="delete" />
-        <input type="hidden" name="adminId" value={admin.id} />
-        <Alert tone="warning">
+      <Alert tone="warning">
           با حذف این مدیر، دسترسی او فوراً قطع می‌شود و نشست‌های فعالش بسته
           می‌شوند. این عملیات قابل بازگشت نیست.
         </Alert>
         {result && !result.ok ? (
-          <Alert tone="error" className="mt-3">
+          <Toast key={result.error} tone="error" position="bottom-left" autoHideMs={7000}>
             {result.error}
-          </Alert>
+          </Toast>
         ) : null}
-      </fetcher.Form>
-    </Modal>
+    </ConfirmDialog>
   );
 }

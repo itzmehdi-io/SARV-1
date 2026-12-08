@@ -466,7 +466,7 @@ export function DateRangePicker({
               className={cn(
                 "relative flex h-8 items-center justify-center rounded-lg text-xs font-semibold transition sm:h-9",
                 isStart || isEnd
-                  ? "bg-brand-600 text-white shadow-sm"
+                  ? "bg-brand-700 text-white shadow-sm"
                   : inRange
                     ? "bg-brand-50 text-brand-800"
                     : isToday

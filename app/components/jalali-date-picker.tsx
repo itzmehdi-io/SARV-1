@@ -273,7 +273,7 @@ export function JalaliDatePicker({
                   className={cn(
                     "flex h-8 items-center justify-center rounded-lg text-xs font-semibold transition",
                     isSelected
-                      ? "bg-brand-600 text-white shadow-sm"
+                      ? "bg-brand-700 text-white shadow-sm"
                       : isToday
                         ? "bg-brand-50 text-brand-700 ring-1 ring-brand-200"
                         : "text-ink-700 hover:bg-ink-100",

@@ -1,11 +1,11 @@
 import type { Route } from "./+types/me.history";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigation, useSearchParams } from "react-router";
 import { requireStudent, getIntParam } from "~/.server/guards";
 import { getStudentHistory } from "~/.server/services/attendance";
 import { getSettings } from "~/.server/services/settings";
 import { formatJalali } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
-import { Badge, Card, CardHeader, EmptyState, PageHeader, buttonClass } from "~/components/ui";
+import { Badge, Card, CardHeader, EmptyState, LinkButton, PageHeader, TableSkeleton, buttonClass } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { formatMinutes } from "~/lib/format";
 
@@ -26,6 +26,7 @@ export function meta() {
 
 export default function StudentHistory({ loaderData }: Route.ComponentProps) {
   const { history, timeZone } = loaderData;
+  const navigating = useNavigation().state !== "idle";
   const [params] = useSearchParams();
   const page = Number(params.get("page") ?? 1) || 1;
 
@@ -44,10 +45,19 @@ export default function StudentHistory({ loaderData }: Route.ComponentProps) {
         />
         {history.rows.length === 0 ? (
           <EmptyState
-            title="سابقه‌ای یافت نشد"
+            title="سابقهای یافت نشد"
             description="هنوز رکورد حضوری برای شما ثبت نشده است."
             icon="calendar"
+            action={
+              <LinkButton to="/me/attendance" size="sm" icon="clock">
+                ثبت حضور امروز
+              </LinkButton>
+            }
           />
+        ) : navigating ? (
+          <div className="p-4">
+            <TableSkeleton rows={4} columns={5} />
+          </div>
         ) : (
           <>
             <div className="hidden overflow-x-auto sm:block">

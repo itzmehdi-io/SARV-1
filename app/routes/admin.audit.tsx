@@ -90,9 +90,9 @@ export default function AdminAudit({ loaderData }: Route.ComponentProps) {
 
       <Card className="mb-4 overflow-hidden">
         <form method="get" className="flex flex-wrap items-end gap-2 p-3.5 sm:p-4">
-          <Field label="جستجو" className="min-w-44 flex-1">
+          <Field label="جستجو" htmlFor="audit-search" className="min-w-44 flex-1">
             <div className="relative">
-              <Input name="q" defaultValue={filters.q} placeholder="نام کاربری، شناسه یا نوع رویداد" className="pl-10" />
+              <Input id="audit-search" name="q" defaultValue={filters.q} placeholder="نام کاربری، شناسه یا نوع رویداد" className="pl-10" />
               <Icon name="search" className="pointer-events-none absolute left-3 top-3 h-4.5 w-4.5 text-ink-400" />
             </div>
           </Field>
@@ -121,7 +121,16 @@ export default function AdminAudit({ loaderData }: Route.ComponentProps) {
       <Card className="overflow-hidden" data-tour-id="audit-list">
         <CardHeader title="فهرست رویدادها" description="جدیدترین در ابتدا" icon="shield" />
         {rows.length === 0 ? (
-          <EmptyState title="رویدادی یافت نشد" description="با تغییر فیلترها دوباره تلاش کنید." icon="shield" />
+          <EmptyState
+            title="رویدادی یافت نشد"
+            description="با تغییر فیلترها دوباره تلاش کنید."
+            icon="shield"
+            action={
+              <Link to="/admin/audit" className="text-xs font-bold text-brand-700 hover:underline">
+                پاکسازی فیلترها
+              </Link>
+            }
+          />
         ) : (
           <ul className="divide-y divide-ink-100">
             {rows.map((row) => (

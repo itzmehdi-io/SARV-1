@@ -4,6 +4,7 @@ import type {
   PunchAction,
   WorkHoursDay,
 } from "./types";
+import { clockToMinutes } from "./time";
 
 export type SlotRow = {
   slot: number;
@@ -41,9 +42,17 @@ export function isWithinWorkHours(
   time: string,
 ): boolean {
   // A day with the switch turned off has no working hours at all, so no punch
-  // is allowed on that day.
+  // with the current time is allowed on that day. Manual attendance is
+  // validated separately and remains available.
   if (!day?.enabled) return false;
-  return time >= day.start && time < day.end;
+  const minute = clockToMinutes(time);
+  const start = clockToMinutes(day.start);
+  const end = clockToMinutes(day.end);
+  if (!Number.isFinite(minute) || !Number.isFinite(start) || !Number.isFinite(end)) {
+    return false;
+  }
+  // 24:00 as the end boundary is minute 1440, so 23:59 is still inside.
+  return minute >= start && minute < end;
 }
 
 export function buildState(rows: SlotRow[]): AttendanceState {

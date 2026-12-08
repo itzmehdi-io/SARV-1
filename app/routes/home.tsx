@@ -65,7 +65,7 @@ function HomeSectionHeader({
   return (
     <div className="relative flex flex-wrap items-start justify-between gap-3 px-4 py-4 sm:px-5">
       <div className="flex min-w-0 items-start gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-50 to-brand-100 text-brand-700 ring-1 ring-inset ring-brand-200/70">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-50 to-brand-100 text-brand-700 ring-1 ring-inset ring-brand-200/70 dark:from-brand-950 dark:to-brand-900 dark:text-brand-300 dark:ring-brand-800">
           <Icon name={icon} className="h-4.5 w-4.5" />
         </span>
         <div className="min-w-0">
@@ -356,7 +356,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                   aria-hidden="true"
                   className="pointer-events-none absolute -end-8 -top-8 h-20 w-20 rounded-full bg-brand-300/10 blur-2xl transition group-hover:bg-brand-300/20"
                 />
-                <span className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-brand-50 to-brand-100 text-brand-700 ring-1 ring-inset ring-brand-200/60">
+                <span className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-brand-50 to-brand-100 text-brand-700 ring-1 ring-inset ring-brand-200/60 dark:from-brand-950 dark:to-brand-900 dark:text-brand-300 dark:ring-brand-800">
                   <Icon name={item.icon} className="h-4.5 w-4.5" />
                 </span>
                 <p className="relative mt-2 text-xs font-bold text-ink-800">{item.title}</p>
@@ -371,7 +371,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(13,148,136,0.14)_1px,transparent_1px)] [background-size:20px_20px] opacity-50 [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]"
               />
               <div className="relative flex flex-col items-center gap-2">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-200/70">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-200/70 dark:text-brand-300 dark:ring-brand-800">
                   <Icon name="spark" className="h-4 w-4" />
                 </span>
                 <p className="text-[11px] leading-5 text-ink-500">

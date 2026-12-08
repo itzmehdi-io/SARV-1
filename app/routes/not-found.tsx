@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { data, Link } from "react-router";
 import { BrandLogo } from "~/components/shell";
 import { LinkButton } from "~/components/ui";
 import { Icon } from "~/components/icons";
@@ -7,9 +7,15 @@ export function meta() {
   return [{ title: "صفحه پیدا نشد | سامانه هوشمند حضور و غیاب" }];
 }
 
+// Keep the branded 404 page while returning a real 404 status for crawlers and
+// clients that rely on HTTP semantics.
+export function loader() {
+  return data(null, { status: 404 });
+}
+
 export default function NotFound() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-ink-100 px-4">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-ink-100 px-4">
       <div className="w-full max-w-md rounded-3xl border border-ink-200 bg-white p-8 text-center shadow-sm">
         <BrandLogo className="mb-6 justify-center" />
         <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
@@ -29,6 +35,6 @@ export default function NotFound() {
           </Link>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

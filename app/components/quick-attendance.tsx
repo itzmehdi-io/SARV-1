@@ -3,7 +3,7 @@ import { useFetcher } from "react-router";
 import { formatJalali, localTimeString } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
 import type { ActionResult } from "~/shared/types";
-import { Alert, Button, Field, Modal, cn } from "./ui";
+import { Alert, Button, Field, Modal, Toast, cn } from "./ui";
 import { Icon } from "./icons";
 import { TimeInput24 } from "./time-input-24";
 
@@ -147,7 +147,7 @@ export function QuickAttendanceModal({
               className={cn(
                 "rounded-lg px-3 py-1.5 text-[11px] font-bold transition",
                 mode === "now"
-                  ? "bg-brand-600 text-white shadow-sm ring-1 ring-brand-700/30 dark:bg-brand-500 dark:text-brand-950 dark:ring-brand-300/40"
+                  ? "bg-brand-700 text-white shadow-sm ring-1 ring-brand-700/30 dark:bg-brand-500 dark:text-brand-950 dark:ring-brand-300/40"
                   : "text-ink-500 hover:bg-white/60 hover:text-ink-700 dark:hover:bg-white/5",
               )}
             >
@@ -160,7 +160,7 @@ export function QuickAttendanceModal({
               className={cn(
                 "rounded-lg px-3 py-1.5 text-[11px] font-bold transition",
                 mode === "manual"
-                  ? "bg-brand-600 text-white shadow-sm ring-1 ring-brand-700/30 dark:bg-brand-500 dark:text-brand-950 dark:ring-brand-300/40"
+                  ? "bg-brand-700 text-white shadow-sm ring-1 ring-brand-700/30 dark:bg-brand-500 dark:text-brand-950 dark:ring-brand-300/40"
                   : "text-ink-500 hover:bg-white/60 hover:text-ink-700 dark:hover:bg-white/5",
               )}
             >
@@ -238,7 +238,11 @@ export function QuickAttendanceModal({
             : "در حالت «زمان حال»، زمان لحظه ذخیره ثبت می‌شود. برای ثبت زمان دیگر، «زمان دستی» را انتخاب کن."}
         </p>
 
-        {error ? <Alert tone="error">{error}</Alert> : null}
+        {error ? (
+          <Toast key={error} tone="error" position="bottom-left" autoHideMs={7000}>
+            {error}
+          </Toast>
+        ) : null}
       </div>
     </Modal>
   );

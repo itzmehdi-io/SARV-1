@@ -99,7 +99,6 @@ export async function action({ request }: Route.ActionArgs) {
     campName: form.get("campName"),
     timezone: form.get("timezone"),
     grades,
-    publicOnlyPresent: String(form.get("publicOnlyPresent")) === "true",
     requireAttendanceApproval: String(form.get("requireAttendanceApproval")) === "true",
     studentSessionDays: form.get("studentSessionDays"),
     adminSessionHours: form.get("adminSessionHours"),
@@ -158,9 +157,9 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
       {actionData?.ok ? (
         <Toast tone="success">{actionData.message}</Toast>
       ) : actionData && !actionData.ok ? (
-        <Alert tone="error" className="mb-4">
+        <Toast key={actionData.error} tone="error" position="bottom-left" autoHideMs={7000}>
           {actionData.error}
-        </Alert>
+        </Toast>
       ) : null}
 
       <Form method="post" className="grid gap-4 lg:grid-cols-2">
@@ -212,22 +211,12 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
 
           <Card className="overflow-hidden">
             <CardHeader title="صفحه عمومی" icon="eye" />
-            <div className="space-y-3.5 p-4 sm:p-5">
-              <Field
-                label="نمایش در صفحه اصلی"
-                htmlFor="publicOnlyPresent"
-                hint="در حالت «فقط حاضران»، تنها افرادی که امروز ورود ثبت کرده‌اند نمایش داده می‌شوند."
-              >
-                <Select
-                  id="publicOnlyPresent"
-                  name="publicOnlyPresent"
-                  defaultValue={String(settings.publicOnlyPresent)}
-                >
-                  <option value="true">فقط حاضران امروز</option>
-                  <option value="false">نمایش داده‌های موجود</option>
-                </Select>
-              </Field>
-            </div>
+            <p className="p-4 text-[11px] leading-6 text-ink-500 sm:p-5">
+              فهرست عمومی همه اعضایی را نشان می‌دهد که امروز ورود تاییدشده
+              دارند؛ اعضای خارج‌شده نیز تا پایان روز در فهرست می‌مانند و فقط
+              شمارنده «حاضر در کمپ» آن‌ها را جدا می‌کند. ثبت‌های در انتظار تایید،
+              اطلاعات تماس و اطلاعات مالی هرگز عمومی نمی‌شوند.
+            </p>
           </Card>
         </div>
 
@@ -382,7 +371,7 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
         <Card className="overflow-hidden lg:col-span-2" data-tour-id="settings-workhours">
             <CardHeader
               title="ساعت کاری"
-              description="در روزهای فعال، اعضا فقط داخل این بازه می‌توانند ورود یا خروج ثبت کنند."
+              description="روز فعال یعنی ثبت با زمان فعلی فقط داخل این بازه ممکن است. در روز غیرفعال، ثبت با زمان فعلی بسته است اما ثبت دستی زمان (نه بعد از زمان فعلی) همچنان ممکن است. پایان ۲۴:۰۰ به معنی نیمه‌شب است."
               icon="clock"
             />
             <div className="divide-y divide-ink-100">
@@ -427,7 +416,9 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
                       ariaLabel={`${day.label} — پایان`}
                     />
                     <span className="ms-auto text-[10px] text-ink-400">
-                      {value?.enabled ? "محدودیت فعال" : "بدون محدودیت"}
+                      {value?.enabled
+                        ? "بازه فعال برای ثبت با زمان فعلی"
+                        : "روز غیرفعال (فقط ثبت دستی)"}
                     </span>
                   </div>
                 );
@@ -548,18 +539,19 @@ function CleanupSection({
       />
       <div className="space-y-3.5 p-4 sm:p-5">
         {message ? (
-          message.tone === "success" ? (
-            <Toast key={message.text} tone="success">{message.text}</Toast>
-          ) : (
-            <Alert tone="error" dismissible>
-              {message.text}
-            </Alert>
-          )
+          <Toast
+            key={message.text}
+            tone={message.tone === "success" ? "success" : "error"}
+            position="bottom-left"
+            autoHideMs={message.tone === "success" ? 4500 : 7000}
+          >
+            {message.text}
+          </Toast>
         ) : null}
         {fetcher.data && !fetcher.data.ok ? (
-          <Alert tone="error" dismissible>
+          <Toast key={fetcher.data.error} tone="error" position="bottom-left" autoHideMs={7000}>
             {fetcher.data.error}
-          </Alert>
+          </Toast>
         ) : null}
 
         <div className="grid gap-3 sm:grid-cols-3">

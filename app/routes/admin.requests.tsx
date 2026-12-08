@@ -81,7 +81,7 @@ export default function AdminRequests({ loaderData }: Route.ComponentProps) {
             className={cn(
               "inline-flex h-9 items-center rounded-lg px-3 text-[11px] font-bold transition",
               status === filter.value
-                ? "bg-brand-600 text-white shadow-sm"
+                ? "bg-brand-700 text-white shadow-sm"
                 : "border border-ink-200 bg-white text-ink-600 hover:border-brand-300 hover:text-brand-700",
             )}
           >
@@ -96,6 +96,11 @@ export default function AdminRequests({ loaderData }: Route.ComponentProps) {
             title="درخواستی وجود ندارد"
             description="در این وضعیت هیچ درخواست ثبت نامی ثبت نشده است."
             icon="ticket"
+            action={
+              <Link to="/admin/requests?status=all" className="text-xs font-bold text-brand-700 hover:underline">
+                نمایش همه درخواستها
+              </Link>
+            }
           />
         ) : (
           <ul className="divide-y divide-ink-100">

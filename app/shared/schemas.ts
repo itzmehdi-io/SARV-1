@@ -6,6 +6,11 @@ import {
   WORK_DAYS,
 } from "./constants";
 import { normalizeNationalId, toAsciiDigits } from "./persian";
+import {
+  CLOCK_TIME_MESSAGE,
+  CLOCK_TIME_RE,
+  clockToMinutes,
+} from "./time";
 
 const persianText = (label: string, max = 60) =>
   z
@@ -66,8 +71,8 @@ const dateField = z
   }, "تاریخ نامعتبر است");
 
 /** قالب ۲۴ ساعته: ۰۰:۰۰ تا ۲۳:۵۹ و همچنین ۲۴:۰۰ به‌عنوان پایان روز. */
-const clockTimePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$|^24:00$/;
-const clockTimeMessage = "ساعت باید بین ۰۰:۰۰ تا ۲۴:۰۰ باشد";
+const clockTimePattern = CLOCK_TIME_RE;
+const clockTimeMessage = CLOCK_TIME_MESSAGE;
 
 const timeField = z.string().regex(clockTimePattern, clockTimeMessage);
 
@@ -203,7 +208,9 @@ export const attendanceCreateSchema = z
     exitTime: z.union([z.literal(""), timeField]).optional(),
   })
   .refine(
-    (d) => !d.exitTime || d.exitTime > d.entryTime,
+    (d) =>
+      !d.exitTime ||
+      clockToMinutes(d.exitTime) > clockToMinutes(d.entryTime),
     {
       message: "ساعت خروج باید بعد از ساعت ورود باشد",
       path: ["exitTime"],
@@ -216,10 +223,15 @@ export const attendanceUpdateSchema = z
     entryTime: timeField,
     exitTime: z.union([z.literal(""), timeField]).optional(),
   })
-  .refine((d) => !d.exitTime || d.exitTime > d.entryTime, {
-    message: "ساعت خروج باید بعد از ساعت ورود باشد",
-    path: ["exitTime"],
-  });
+  .refine(
+    (d) =>
+      !d.exitTime ||
+      clockToMinutes(d.exitTime) > clockToMinutes(d.entryTime),
+    {
+      message: "ساعت خروج باید بعد از ساعت ورود باشد",
+      path: ["exitTime"],
+    },
+  );
 
 /** Approve or reject a self-punch that is waiting for admin review. */
 export const punchReviewSchema = z.object({
@@ -235,10 +247,15 @@ const workDaySchema = z
     start: clockField,
     end: clockField,
   })
-  .refine((day) => !day.enabled || day.start < day.end, {
-    message: "ساعت پایان باید بعد از ساعت شروع باشد",
-    path: ["end"],
-  });
+  .refine(
+    (day) =>
+      !day.enabled ||
+      clockToMinutes(day.start) < clockToMinutes(day.end),
+    {
+      message: "ساعت پایان باید بعد از ساعت شروع باشد",
+      path: ["end"],
+    },
+  );
 
 export const workHoursSchema = z
   .record(workDaySchema)
@@ -276,7 +293,6 @@ export const settingsSchema = z.object({
     .array(z.string().trim().min(1).max(40))
     .min(1, "حداقل یک پایه تحصیلی لازم است")
     .max(20),
-  publicOnlyPresent: z.boolean(),
   requireAttendanceApproval: z.boolean(),
   studentSessionDays: z.coerce.number().int().min(1).max(90),
   adminSessionHours: z.coerce.number().int().min(1).max(720),

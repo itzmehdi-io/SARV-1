@@ -8,6 +8,7 @@ import {
 } from "~/shared/constants";
 import type { AppSettings, WorkHours } from "~/shared/types";
 import { isHallId, type HallId } from "~/shared/seat-layout";
+import { isClockTime, normalizeClockTime } from "~/shared/time";
 
 type Cache = { value: AppSettings; at: number };
 let cache: Cache | null = null;
@@ -31,7 +32,19 @@ function parseIntOr(value: string | undefined, fallback: number): number {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
 }
 
-const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+/**
+ * Work-hour boundaries accept 24:00 only as an end marker. A stored start of
+ * 24:00 is normalised to 00:00 so the value stays a real time of day.
+ */
+function parseWorkHourTime(
+  value: unknown,
+  fallback: string,
+  isEnd: boolean,
+): string {
+  if (typeof value !== "string" || !isClockTime(value)) return fallback;
+  if (isEnd && value === "24:00") return "24:00";
+  return normalizeClockTime(value);
+}
 
 function parseWorkHours(value: string | undefined): WorkHours {
   const base = defaultWorkHours();
@@ -44,14 +57,8 @@ function parseWorkHours(value: string | undefined): WorkHours {
       if (!raw || typeof raw !== "object") continue;
       base[day.key] = {
         enabled: Boolean(raw.enabled),
-        start:
-          typeof raw.start === "string" && TIME_RE.test(raw.start)
-            ? raw.start
-            : base[day.key].start,
-        end:
-          typeof raw.end === "string" && TIME_RE.test(raw.end)
-            ? raw.end
-            : base[day.key].end,
+        start: parseWorkHourTime(raw.start, base[day.key].start, false),
+        end: parseWorkHourTime(raw.end, base[day.key].end, true),
       };
     }
   } catch {
@@ -86,7 +93,6 @@ export async function getSettings(force = false): Promise<AppSettings> {
     campName: map.get("camp_name")?.trim() || DEFAULT_CAMP_NAME,
     timezone: map.get("timezone")?.trim() || DEFAULT_TIMEZONE,
     grades: parseGraders(map.get("grades")),
-    publicOnlyPresent: (map.get("public_only_present") ?? "true") !== "false",
     requireAttendanceApproval: map.get("require_attendance_approval") === "true",
     studentSessionDays: parseIntOr(map.get("student_session_days"), 7),
     adminSessionHours: parseIntOr(map.get("admin_session_hours"), 24),
@@ -126,7 +132,6 @@ export async function saveSettings(
     ["camp_name", input.campName],
     ["timezone", input.timezone],
     ["grades", JSON.stringify(input.grades)],
-    ["public_only_present", String(input.publicOnlyPresent)],
     ["require_attendance_approval", String(input.requireAttendanceApproval)],
     ["student_session_days", String(input.studentSessionDays)],
     ["admin_session_hours", String(input.adminSessionHours)],

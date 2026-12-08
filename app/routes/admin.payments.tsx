@@ -23,6 +23,7 @@ import {
   Select,
   Stat,
   Textarea,
+  Toast,
   buttonClass,
 } from "~/components/ui";
 import { Icon } from "~/components/icons";
@@ -112,9 +113,9 @@ export default function AdminPayments({ loaderData }: Route.ComponentProps) {
 
       <Card className="mb-4 overflow-hidden">
         <form method="get" className="flex flex-wrap items-end gap-2 p-3.5 sm:p-4">
-          <Field label="جستجو" className="min-w-44 flex-1">
+          <Field label="جستجو" htmlFor="payments-search" className="min-w-44 flex-1">
             <div className="relative">
-              <Input name="q" defaultValue={filters.q} placeholder="نام، کد ملی یا صندلی" className="pl-10" />
+              <Input id="payments-search" name="q" defaultValue={filters.q} placeholder="نام، کد ملی یا صندلی" className="pl-10" />
               <Icon name="search" className="pointer-events-none absolute left-3 top-3 h-4.5 w-4.5 text-ink-400" />
             </div>
           </Field>
@@ -326,7 +327,11 @@ function PaymentModal({
         <Field label="توضیحات" htmlFor="note">
           <Textarea id="note" name="note" placeholder="اختیاری" />
         </Field>
-        {data && !data.ok ? <Alert tone="error">{data.error}</Alert> : null}
+        {data && !data.ok ? (
+          <Toast key={data.error} tone="error" position="bottom-left" autoHideMs={7000}>
+            {data.error}
+          </Toast>
+        ) : null}
       </fetcher.Form>
     </Modal>
   );

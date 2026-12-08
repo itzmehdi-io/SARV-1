@@ -230,7 +230,21 @@ export default function AdminMessages({ loaderData, actionData }: Route.Componen
           icon="list"
         />
         {messages.length === 0 ? (
-          <EmptyState title="پیامی ثبت نشده است" icon="message" />
+          <EmptyState
+            title="پیامی ثبت نشده است"
+            icon="message"
+            action={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                icon="message"
+                onClick={() => document.getElementById("message-body")?.focus()}
+              >
+                نوشتن اولین پیام
+              </Button>
+            }
+          />
         ) : (
           <ul className="divide-y divide-ink-100">
             {messages.map((message) => (

@@ -1,6 +1,6 @@
 import type { Route } from "./+types/admin.students";
 import { useState, useEffect, useRef } from "react";
-import { Form, Link, useFetcher, useRevalidator, useSearchParams } from "react-router";
+import { Form, Link, useFetcher, useNavigation, useRevalidator, useSearchParams } from "react-router";
 import { requireAdmin, getParam, getIntParam, mutationGuard, fail, zodFieldErrors } from "~/.server/guards";
 import { getSettings } from "~/.server/services/settings";
 import {
@@ -27,10 +27,13 @@ import {
   Input,
   LinkButton,
   Modal,
+  ConfirmDialog,
+  TableSkeleton,
   PageHeader,
   Select,
   buttonClass,
   Alert,
+  Toast,
 } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { formatToman } from "~/lib/format";
@@ -174,6 +177,7 @@ export function meta() {
 
 export default function AdminStudents({ loaderData }: Route.ComponentProps) {
   const { rows, total, page, pages, settings, schools, filters } = loaderData;
+  const navigating = useNavigation().state !== "idle";
   const schoolOptions = schools.includes(SUGGESTED_SCHOOL)
     ? schools
     : [SUGGESTED_SCHOOL, ...schools];
@@ -226,9 +230,10 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
 
       <Card className="mb-4 overflow-hidden" data-tour-id="students-search">
         <Form method="get" className="flex flex-wrap items-end gap-2 p-3.5 sm:p-4">
-          <Field label="جستجو" className="min-w-48 flex-1">
+          <Field label="جستجو" htmlFor="student-search" className="min-w-48 flex-1">
             <div className="relative">
               <Input
+                id="student-search"
                 name="q"
                 defaultValue={filters.q}
                 placeholder="نام، کد ملی، صندلی یا تلفن"
@@ -283,6 +288,10 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
             icon="users"
             action={<LinkButton to="/admin/students/new" size="sm" icon="plus">افزودن عضو</LinkButton>}
           />
+        ) : navigating ? (
+          <div className="p-4">
+            <TableSkeleton rows={5} columns={7} />
+          </div>
         ) : (
           <>
             <div className="hidden overflow-x-auto md:block">
@@ -509,7 +518,9 @@ function ImportStudentsModal({
             ) : null}
           </Alert>
         ) : data && !data.ok ? (
-          <Alert tone="error">{data.error}</Alert>
+          <Toast key={data.error} tone="error" position="bottom-left" autoHideMs={7000}>
+            {data.error}
+          </Toast>
         ) : null}
       </fetcher.Form>
     </Modal>
@@ -581,55 +592,42 @@ function RowActions({ id, active, name }: { id: string; active: boolean; name: s
         <Icon name="trash" className="h-4 w-4" />
       </button>
 
-      <Modal
+      <ConfirmDialog
         open={confirm !== null}
         onClose={() => setConfirm(null)}
         title={title}
         description={name}
-        footer={
-          <>
-            <Button type="button" variant="ghost" onClick={() => setConfirm(null)}>
-              انصراف
-            </Button>
-            <Button
-              type="button"
-              variant={
-                confirm === "reset"
-                  ? "primary"
-                  : confirm === "delete"
-                    ? "danger"
-                    : active
-                      ? "danger"
-                      : "success"
-              }
-              loading={busy}
-              onClick={() => {
-                if (!confirm) return;
-                fetcher.submit(
-                  {
-                    intent:
-                      confirm === "reset"
-                        ? "reset-password"
-                        : confirm === "delete"
-                          ? "delete"
-                          : "toggle",
-                    studentId: id,
-                    active: String(!active),
-                  },
-                  { method: "post" },
-                );
-              }}
-            >
-              {confirm === "reset"
-                ? "بازنشانی"
-                : confirm === "delete"
-                  ? "حذف قطعی"
-                  : active
-                    ? "غیرفعال کن"
-                    : "فعال کن"}
-            </Button>
-          </>
+        tone={
+          confirm === "delete" || (confirm === "toggle" && active)
+            ? "danger"
+            : "brand"
         }
+        confirmLabel={
+          confirm === "reset"
+            ? "بازنشانی"
+            : confirm === "delete"
+              ? "حذف قطعی"
+              : active
+                ? "غیرفعال کن"
+                : "فعال کن"
+        }
+        loading={busy}
+        onConfirm={() => {
+          if (!confirm) return;
+          fetcher.submit(
+            {
+              intent:
+                confirm === "reset"
+                  ? "reset-password"
+                  : confirm === "delete"
+                    ? "delete"
+                    : "toggle",
+              studentId: id,
+              active: String(!active),
+            },
+            { method: "post" },
+          );
+        }}
       >
         {confirm === "reset" ? (
           <Alert tone="warning">
@@ -648,11 +646,11 @@ function RowActions({ id, active, name }: { id: string; active: boolean; name: s
           </Alert>
         )}
         {fetcher.data && !fetcher.data.ok ? (
-          <Alert tone="error" className="mt-3">
+          <Toast key={fetcher.data.error} tone="error" position="bottom-left" autoHideMs={7000}>
             {fetcher.data.error}
-          </Alert>
+          </Toast>
         ) : null}
-      </Modal>
+      </ConfirmDialog>
     </div>
   );
 }
