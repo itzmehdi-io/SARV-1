@@ -64,12 +64,16 @@ export function AuthLayout({
         wide ? "lg:grid-cols-[0.85fr_1.15fr]" : "lg:grid-cols-[1fr_1.1fr]"
       }`}
     >
-      <aside className="hidden bg-brand-800 px-10 py-10 text-white lg:flex lg:flex-col lg:justify-between xl:px-14">
-        <div>
+      <aside className="relative hidden overflow-hidden bg-gradient-to-br from-brand-800 via-brand-700 to-[#0f172a] px-10 py-10 text-white lg:flex lg:flex-col lg:justify-between xl:px-14">
+        <div
+          aria-hidden="true"
+          className="dui-glow pointer-events-none absolute -inset-20 opacity-70"
+        />
+        <div className="relative">
           <BrandLogo light />
         </div>
 
-        <div className="max-w-lg py-8">
+        <div className="relative max-w-lg py-8">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold text-brand-50">
             <Icon name="spark" className="h-3.5 w-3.5" />
             سامانه یکپارچه مدیریت کمپ مطالعاتی
@@ -104,7 +108,7 @@ export function AuthLayout({
           </ul>
         </div>
 
-        <p className="text-[10px] font-medium text-brand-200/80">
+        <p className="relative text-[10px] font-medium text-brand-200/80">
           کمپ مطالعاتی دبیرستان شهید دستغیب ۱ — نسخه تحت وب
         </p>
       </aside>

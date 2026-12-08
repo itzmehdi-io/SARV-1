@@ -16,11 +16,16 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@devigner-ui/icons": "^3.7.1",
     "@fontsource-variable/vazirmatn": "^5.2.8",
+    "cn": "^0.5.2",
+    "devignerui": "^1.9.0",
     "fflate": "^0.8.2",
+    "gsap": "^3.15.1",
     "isbot": "^5.1.36",
     "jalaali-js": "^1.2.7",
     "jsbarcode": "^3.12.3",
+    "motion": "^15.0.1",
     "qrcode.react": "^4.2.0",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",

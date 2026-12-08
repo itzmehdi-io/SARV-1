@@ -9,6 +9,7 @@ import { membershipRangeText, membershipStatusText } from "~/shared/membership";
 import { LinkButton, Card, PageHeader } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { MembershipCard } from "~/components/membership-card";
+import { CopyButton } from "~/components/dui/copy-button";
 import {
   CardCodeSwitch,
   useCardCodeType,
@@ -137,6 +138,13 @@ export default function MembershipCardPage({ loaderData }: Route.ComponentProps)
           <LinkButton to="/me" variant="outline" size="sm" icon="home">
             بازگشت به داشبورد
           </LinkButton>
+          <CopyButton
+            value={passUrl}
+            label="کپی لینک ثبت سریع"
+            copiedLabel="کپی شد"
+            errorLabel="کپی نشد"
+            size="sm"
+          />
           <Link
             to={`/pass/${token}`}
             className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-ink-300 bg-white px-3 text-xs font-bold text-ink-700 transition hover:border-brand-400 hover:text-brand-700"

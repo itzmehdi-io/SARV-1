@@ -4,7 +4,7 @@ import { formatJalali } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
 import { isPresentNow } from "~/shared/attendance";
 import { SEAT_HALLS, hallForSeat, type HallId } from "~/shared/seat-layout";
-import { getPublicPayload } from "~/.server/services/attendance";
+import { getPublicPayload, getDailyEntrantTrend } from "~/.server/services/attendance";
 import { getPublicSeatMap } from "~/.server/services/seat-map";
 import { getSessionUser } from "~/.server/session";
 import { SITE_NAME } from "~/shared/constants";
@@ -18,6 +18,9 @@ import { Badge, buttonClass, Card } from "~/components/ui";
 import { ThemeToggle } from "~/components/theme-toggle";
 import { MessageBanners } from "~/components/message-banners";
 import { AnimatedNumber } from "~/components/animated-number";
+import { ChartCard } from "~/components/dui/chart-card";
+import { KpiChart } from "~/components/dui/kpi-chart";
+import { FlipButton } from "~/components/dui/flip-button";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const { listActiveMessages } = await import("~/.server/services/messages");
@@ -27,9 +30,11 @@ export async function loader({ request }: Route.LoaderArgs) {
     listActiveMessages({ surface: "home" }),
   ]);
   const seatMap = await getPublicSeatMap(payload.date);
+  const trend = await getDailyEntrantTrend(payload.timeZone, 7);
   return {
     ...payload,
     seatMap,
+    trend,
     messages,
     user: user
       ? {
@@ -85,7 +90,7 @@ function HomeSectionHeader({
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { rows, date, timeZone, user, seatMap, messages } = loaderData;
+  const { rows, date, timeZone, user, seatMap, messages, trend } = loaderData;
   const live = useLiveAttendance({ date, timeZone, rows });
 
   const seats = new Map<number, SeatCell>();
@@ -179,6 +184,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           />
           <div
             aria-hidden="true"
+            className="dui-glow pointer-events-none absolute -inset-16 opacity-80"
+          />
+          <div
+            aria-hidden="true"
             className="onboard-orb absolute -end-20 -top-24 h-72 w-72 rounded-full bg-brand-400/25 blur-3xl"
           />
           <div
@@ -230,32 +239,25 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             </div>
 
             <div className="relative mt-7 flex flex-wrap items-center justify-center gap-3">
-              <Link
-                to={studentHref("entry")}
-                className="group relative flex w-40 items-center justify-center gap-2 overflow-hidden rounded-xl bg-slate-50 px-5 py-3.5 text-brand-950 shadow-[0_16px_40px_-16px_rgba(255,255,255,0.6)] transition duration-300 hover:-translate-y-0.5 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/30 sm:w-44"
+              <FlipButton
+                asChild
+                variant="secondary"
+                size="md"
+                iconLeft={<Icon name="clock" />}
+                className="w-40 sm:w-44"
               >
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-y-0 -start-16 w-16 skew-x-12 bg-brand-200/60 blur-md transition-[inset-inline-start] duration-700 ease-out group-hover:start-[calc(100%_+_4rem)]"
-                />
-                <Icon name="clock" className="relative h-5 w-5" />
-                <span className="relative text-sm font-extrabold sm:text-base">
-                  ثبت ورود
-                </span>
-              </Link>
+                <Link to={studentHref("entry")}>ثبت ورود</Link>
+              </FlipButton>
 
-              <Link
-                to={studentHref("exit")}
-                className="group flex w-44 items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/[0.06] px-5 py-3.5 text-white backdrop-blur transition duration-300 hover:-translate-y-0.5 hover:border-white/35 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/25"
+              <FlipButton
+                asChild
+                variant="inverse"
+                size="md"
+                iconLeft={<Icon name="logout" />}
+                className="w-44"
               >
-                <Icon
-                  name="logout"
-                  className="h-5 w-5 transition-transform duration-300 group-hover:-translate-x-0.5"
-                />
-                <span className="text-sm font-extrabold sm:text-base">
-                  ثبت خروج
-                </span>
-              </Link>
+                <Link to={studentHref("exit")}>ثبت خروج</Link>
+              </FlipButton>
             </div>
 
             <div className="relative mx-auto mt-7 grid max-w-xl grid-cols-3 gap-2">
@@ -304,6 +306,45 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             timeZone={live.timeZone}
             seatHref={(seatNo) => `#seat-${seatNo}`}
           />
+        </Card>
+
+        <Card className="mt-5 overflow-hidden border-ink-200/80 shadow-[0_24px_60px_-42px_rgba(15,23,42,0.55)]">
+          <HomeSectionHeader
+            title="حضور در ۷ روز اخیر"
+            icon="calendar"
+            description="تعداد اعضای دارای ورود تاییدشده در هر روز"
+            action={
+              <Badge tone="slate">{toPersianDigits(trend.length)} روز</Badge>
+            }
+          />
+          <div
+            aria-hidden="true"
+            className="h-px bg-gradient-to-l from-transparent via-brand-200/80 to-transparent"
+          />
+          <div className="grid items-start gap-4 p-4 sm:p-5 lg:grid-cols-2">
+            <KpiChart
+              label="منحنی حضور"
+              locale="fa-IR"
+              data={trend.map((t) => ({
+                id: t.date,
+                label: formatJalali(t.date, "monthDay"),
+                value: t.count,
+              }))}
+              formatPoint={(point, value) => `${value} نفر در ${point.label}`}
+              className="w-full"
+            />
+            <ChartCard
+              title="پراکندگی روزها"
+              caption="نفر / روز"
+              locale="fa-IR"
+              data={trend.map((t) => ({
+                id: t.date,
+                label: formatJalali(t.date, "monthDay"),
+                value: t.count,
+              }))}
+              className="w-full"
+            />
+          </div>
         </Card>
 
         <Card className="mt-5 overflow-hidden border-ink-200/80 shadow-[0_24px_60px_-42px_rgba(15,23,42,0.55)]">

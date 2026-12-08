@@ -14,6 +14,7 @@ import { settingsSchema } from "~/shared/schemas";
 import { TIMEZONE_OPTIONS, WORK_DAYS } from "~/shared/constants";
 import { SEAT_HALLS, isHallId, type HallId } from "~/shared/seat-layout";
 import { toPersianDigits } from "~/shared/persian";
+import { GooSwitch } from "~/components/dui/goo-switch";
 import type { ActionResult } from "~/shared/types";
 import {
   Alert,
@@ -148,6 +149,9 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
   const fieldErrors = actionData && !actionData.ok ? actionData.fieldErrors : undefined;
   const [disabledHalls, setDisabledHalls] = useState<HallId[]>(
     () => settings.disabledSeatHalls,
+  );
+  const [approvalRequired, setApprovalRequired] = useState(
+    settings.requireAttendanceApproval,
   );
 
   return (
@@ -318,18 +322,26 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
           <Card className="overflow-hidden" data-tour-id="settings-approval">
             <CardHeader title="امنیت و نشست‌ها" icon="shield" />
             <div className="border-b border-ink-100 px-4 py-3 sm:px-5">
-              <label className="flex cursor-pointer items-start gap-3 text-xs">
-                <input
-                  type="checkbox"
-                  name="requireAttendanceApproval"
-                  defaultChecked={settings.requireAttendanceApproval}
-                  className="mt-0.5 h-4 w-4 accent-brand-600"
+              {/* The action reads `=== "true"`, so the value travels in its own
+                  hidden field — the switch is type="button" and never submits. */}
+              <input
+                type="hidden"
+                name="requireAttendanceApproval"
+                value={approvalRequired ? "true" : "false"}
+              />
+              <div className="flex items-start gap-3 text-xs">
+                <GooSwitch
+                  checked={approvalRequired}
+                  onCheckedChange={setApprovalRequired}
+                  size="md"
+                  className="mt-0.5 shrink-0"
+                  aria-label="الزام تایید ورود و خروج توسط مدیر"
                 />
-                <span>
+                <div className="min-w-0">
                   <span className="block font-bold text-ink-800">الزام تایید ورود و خروج توسط مدیر</span>
                   <span className="mt-1 block leading-5 text-ink-500">ورود و خروج اعضا تا زمان بررسی مدیر، نهایی و در فهرست حاضران نمایش داده نمی‌شود.</span>
-                </span>
-              </label>
+                </div>
+              </div>
             </div>
             <div className="grid gap-3.5 p-4 sm:grid-cols-2 sm:p-5">
               <Field

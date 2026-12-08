@@ -36,6 +36,7 @@ import {
   Toast,
 } from "~/components/ui";
 import { Icon } from "~/components/icons";
+import { Timeline } from "~/components/dui/timeline";
 import { DateRangePicker } from "~/components/date-range-picker";
 import { JalaliDatePicker } from "~/components/jalali-date-picker";
 import { MoneyInput } from "~/components/money-input";
@@ -148,6 +149,14 @@ export default function AdminRequestDetail({
 
   const meta = REQUEST_STATUS_META[requestRow.status];
   const pending = requestRow.status === "pending";
+  /** Which node of the review timeline is lit: 0 filed, 1 with the manager,
+   *  2 the verdict, 3 the seat is live. */
+  const activeStep =
+    requestRow.status === "pending"
+      ? 1
+      : requestRow.status === "approved"
+        ? 3
+        : 2;
   const busy = fetcher.state !== "idle";
   const rejecting = rejectFetcher.state !== "idle";
 
@@ -232,6 +241,44 @@ export default function AdminRequestDetail({
           {error}
         </Toast>
       ) : null}
+
+      <Card className="mb-4 overflow-hidden">
+        <CardHeader title="مسیر بررسی درخواست" icon="clock" />
+        <div className="p-4 sm:p-5">
+          <Timeline
+            defaultActiveId={activeStep}
+            steps={[
+              {
+                id: 0,
+                label: "۱",
+                title: "ثبت درخواست",
+                description: formatJalali(requestRow.createdAt.slice(0, 10), "weekday"),
+              },
+              {
+                id: 1,
+                label: "۲",
+                title: "بررسی مدیر",
+                description: pending ? "در انتظار بررسی" : "بررسی شد",
+              },
+              {
+                id: 2,
+                label: "۳",
+                title: "نتیجه بررسی",
+                description: pending ? "—" : meta.label,
+              },
+              {
+                id: 3,
+                label: "۴",
+                title: "فعال‌سازی صندلی",
+                description:
+                  requestRow.status === "approved"
+                    ? `صندلی ${toPersianDigits(requestRow.seatNo)} فعال شد`
+                    : "—",
+              },
+            ]}
+          />
+        </div>
+      </Card>
 
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
         <Card className="overflow-hidden lg:col-span-2">

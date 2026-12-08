@@ -5,6 +5,7 @@ import { requireAdmin } from "~/.server/guards";
 import {
   getAdminAttendance,
   getDashboardStats,
+  getDailyEntrantTrend,
   listPendingPunches,
   loadPublicRows,
 } from "~/.server/services/attendance";
@@ -18,20 +19,30 @@ import { Badge, Button, Card, CardHeader, EmptyState, LinkButton, ListSkeleton, 
 import { Icon } from "~/components/icons";
 import { PublicAttendanceTable } from "~/components/attendance";
 import { QuickAttendanceModal } from "~/components/quick-attendance";
+import { ChartCard } from "~/components/dui/chart-card";
+import { KpiChart } from "~/components/dui/kpi-chart";
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireAdmin(request);
   const settings = await getSettings();
   const date = todayLocalDate(settings.timezone);
-  const [stats, attendanceRows, recent, adminRows, pendingRequests, pendingPunches] =
-    await Promise.all([
-      getDashboardStats(date),
-      loadPublicRows(date),
-      listStudents({ page: 1, pageSize: 5, active: "active" }),
-      getAdminAttendance(date),
-      listRegistrationRequests({ status: "pending" }),
-      listPendingPunches(date),
-    ]);
+  const [
+    stats,
+    attendanceRows,
+    recent,
+    adminRows,
+    pendingRequests,
+    pendingPunches,
+    trend,
+  ] = await Promise.all([
+    getDashboardStats(date),
+    loadPublicRows(date),
+    listStudents({ page: 1, pageSize: 5, active: "active" }),
+    getAdminAttendance(date),
+    listRegistrationRequests({ status: "pending" }),
+    listPendingPunches(date),
+    getDailyEntrantTrend(settings.timezone, 7),
+  ]);
   // Open sessions are needed to record an exit without leaving the dashboard.
   const openByStudent: Record<string, { id: string; entryTime: string }> = {};
   for (const row of adminRows) {
@@ -66,6 +77,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     pendingPunches: pendingPunches.slice(0, 5),
     pendingPunchCount: pendingPunches.length,
     requireAttendanceApproval: settings.requireAttendanceApproval,
+    trend,
   };
 }
 
@@ -74,7 +86,7 @@ export function meta() {
 }
 
 export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
-  const { date, stats, attendanceRows, openByStudent, pendingStudents, timeZone, pendingRequests, pendingCount, pendingPunches, pendingPunchCount, requireAttendanceApproval } =
+  const { date, stats, attendanceRows, openByStudent, pendingStudents, timeZone, pendingRequests, pendingCount, pendingPunches, pendingPunchCount, requireAttendanceApproval, trend } =
     loaderData;
   const revalidator = useRevalidator();
   const reloading = revalidator.state === "loading";
@@ -123,6 +135,31 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
             <Stat label="غایب" value={toPersianDigits(stats.absent)} hint="بدون ورود تاییدشده" icon="warning" tone="red" />
           </>
         )}
+      </div>
+
+      <div className="mb-4 grid items-start gap-3 lg:grid-cols-2">
+        <KpiChart
+          label="اعضای دارای ورود در ۷ روز اخیر"
+          locale="fa-IR"
+          data={trend.map((t) => ({
+            id: t.date,
+            label: formatJalali(t.date, "monthDay"),
+            value: t.count,
+          }))}
+          formatPoint={(point, value) => `${value} نفر در ${point.label}`}
+          className="w-full"
+        />
+        <ChartCard
+          title="پراکندگی حضور هفته"
+          caption="نفر / روز"
+          locale="fa-IR"
+          data={trend.map((t) => ({
+            id: t.date,
+            label: formatJalali(t.date, "monthDay"),
+            value: t.count,
+          }))}
+          className="w-full"
+        />
       </div>
 
       <div className="mb-4">

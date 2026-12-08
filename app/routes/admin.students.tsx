@@ -38,6 +38,7 @@ import {
 import { Icon } from "~/components/icons";
 import { formatToman } from "~/lib/format";
 import { PhoneNumber } from "~/components/phone-number";
+import { FileDropzone } from "~/components/dui/file-upload";
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireAdmin(request);
@@ -482,13 +483,14 @@ function ImportStudentsModal({
           required
           hint="فقط فایل xlsx؛ حداکثر ۵ مگابایت و ۲۰۰۰ ردیف. فایل روی سرور ذخیره نمی‌شود."
         >
-          <input
+          <FileDropzone
             id="students-file"
             name="file"
-            type="file"
             accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            required
-            className="w-full rounded-xl border border-ink-300 bg-white px-3 py-2 text-xs text-ink-700 file:me-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-brand-700"
+            maxSize={5 * 1024 * 1024}
+            label="فایل اکسل را اینجا رها کنید"
+            chooseLabel="انتخاب فایل"
+            hint="فقط xlsx؛ حداکثر ۵ مگابایت و ۲۰۰۰ ردیف. فایل روی سرور ذخیره نمی‌شود."
           />
         </Field>
 

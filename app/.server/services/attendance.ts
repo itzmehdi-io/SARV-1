@@ -1,6 +1,8 @@
 import { env } from "cloudflare:workers";
 import {
+  addDaysToDateString,
   isFutureLocalDateTime,
+  lastNDays,
   localDateString,
   localTimeString,
   minutesBetween,
@@ -1270,4 +1272,34 @@ export async function getDashboardStats(date: string): Promise<DashboardStats> {
     incomplete: Math.max(0, entrants - completeCount),
     absent: Math.max(0, active - entrants),
   };
+}
+
+/**
+ * Distinct members with an approved entry on each of the last `days` local
+ * days, oldest first. Days nobody attended come back as zero so a chart axis
+ * never skips a date.
+ */
+export async function getDailyEntrantTrend(
+  timezone: string,
+  days = 7,
+): Promise<Array<{ date: string; count: number }>> {
+  const today = localDateString(new Date(), timezone);
+  const { from } = lastNDays(today, days);
+
+  const rows = await env.DB.prepare(
+    `SELECT local_date AS date, COUNT(DISTINCT student_id) AS count
+     FROM attendance_sessions
+     WHERE local_date >= ? AND local_date <= ?
+       AND entry_at IS NOT NULL AND entry_status = 'approved'
+     GROUP BY local_date`,
+  )
+    .bind(from, today)
+    .all<{ date: string; count: number }>();
+
+  const counts = new Map(rows.results.map((row) => [row.date, row.count]));
+  const series: Array<{ date: string; count: number }> = [];
+  for (let day = from; day <= today; day = addDaysToDateString(day, 1)) {
+    series.push({ date: day, count: counts.get(day) ?? 0 });
+  }
+  return series;
 }

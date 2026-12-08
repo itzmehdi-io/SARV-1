@@ -1,5 +1,5 @@
 import type { Route } from "./+types/admin.requests";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { requireAdmin } from "~/.server/guards";
 import {
   getPendingRequestCount,
@@ -20,6 +20,7 @@ import {
   PageHeader,
 } from "~/components/ui";
 import { Icon } from "~/components/icons";
+import { Tabs } from "~/components/dui/tabs";
 
 const FILTERS: Array<{ value: RegistrationRequestStatus | "all"; label: string }> =
   [
@@ -59,6 +60,7 @@ export function meta() {
 
 export default function AdminRequests({ loaderData }: Route.ComponentProps) {
   const { requests, pendingCount, status } = loaderData;
+  const navigate = useNavigate();
 
   return (
     <div>
@@ -72,23 +74,23 @@ export default function AdminRequests({ loaderData }: Route.ComponentProps) {
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-1.5">
-        {FILTERS.map((filter) => (
-          <Link
-            key={filter.value}
-            to={filter.value === "pending" ? "/admin/requests?status=pending" : `/admin/requests?status=${filter.value}`}
-            prefetch="intent"
-            className={cn(
-              "inline-flex h-9 items-center rounded-lg px-3 text-[11px] font-bold transition",
-              status === filter.value
-                ? "bg-brand-700 text-white shadow-sm"
-                : "border border-ink-200 bg-white text-ink-600 hover:border-brand-300 hover:text-brand-700",
-            )}
-          >
-            {filter.label}
-          </Link>
-        ))}
-      </div>
+      <Tabs
+        label="وضعیت درخواست"
+        size="md"
+        value={status}
+        onValueChange={(next) =>
+          navigate(
+            next === "pending"
+              ? "/admin/requests?status=pending"
+              : `/admin/requests?status=${next}`,
+          )
+        }
+        options={FILTERS.map((filter) => ({
+          value: filter.value,
+          label: filter.label,
+        }))}
+        className="mb-4"
+      />
 
       <Card className="overflow-hidden" data-tour-id="requests-card">
         {requests.length === 0 ? (

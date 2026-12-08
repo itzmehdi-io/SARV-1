@@ -7,6 +7,7 @@ export default [
   route("apply", "routes/apply.tsx"),
   route("logout", "routes/logout.tsx"),
   route("pass/:token", "routes/pass.$token.tsx"),
+  route("design", "routes/design.tsx"),
 
   route("me", "routes/me.tsx", [
     index("routes/me.dashboard.tsx"),

@@ -1,15 +1,25 @@
 import type { ReactNode } from "react";
+import { Badge as DuiBadge, type BadgeTone } from "~/components/dui/badge";
 import { cn } from "./cn";
 
+/**
+ * The app's badge vocabulary, mapped onto Devigner UI's tone set so every
+ * badge in the product picks up the library's theme-aware colouring: its fill
+ * and outline are derived from the text colour, and that colour flips with
+ * `.dark` on its own. The public `Tone` union is unchanged, so no call site
+ * had to be touched.
+ */
 export type Tone = "brand" | "green" | "amber" | "red" | "slate" | "sky";
 
-const badgeTones: Record<Tone, string> = {
-  brand: "bg-brand-50 text-brand-700 ring-brand-200",
-  green: "bg-success-50 text-success-700 ring-success-200",
-  amber: "bg-warning-50 text-warning-700 ring-warning-200",
-  red: "bg-danger-50 text-danger-700 ring-danger-200",
-  slate: "bg-ink-100 text-ink-600 ring-ink-200",
-  sky: "bg-info-50 text-info-700 ring-info-200",
+const TONE_MAP: Record<Tone, { tone: BadgeTone; text: string }> = {
+  // Devigner has no brand tone, so the teal comes from an explicit text colour
+  // marked important to win over the neutral default.
+  brand: { tone: "neutral", text: "text-brand-700! dark:text-brand-300!" },
+  green: { tone: "success", text: "" },
+  amber: { tone: "warning", text: "" },
+  red: { tone: "danger", text: "" },
+  slate: { tone: "neutral", text: "" },
+  sky: { tone: "info", text: "" },
 };
 
 export function Badge({
@@ -23,16 +33,22 @@ export function Badge({
   className?: string;
   dot?: boolean;
 }) {
+  const mapped = TONE_MAP[tone];
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset",
-        badgeTones[tone],
-        className,
-      )}
+    <DuiBadge
+      tone={mapped.tone}
+      size="sm"
+      icon={
+        dot ? (
+          <span
+            aria-hidden="true"
+            className="h-1.5 w-1.5 rounded-full bg-current"
+          />
+        ) : undefined
+      }
+      className={cn(mapped.text, className)}
     >
-      {dot ? <span className="h-1.5 w-1.5 rounded-full bg-current" /> : null}
       {children}
-    </span>
+    </DuiBadge>
   );
 }

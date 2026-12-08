@@ -6,6 +6,7 @@ import { getPendingRequestCount } from "~/.server/services/registrations";
 import { getPendingPunchCount } from "~/.server/services/attendance";
 import { todayLocalDate } from "~/shared/date";
 import { PortalShell, type NavItem } from "~/components/shell";
+import { AdminCommandPalette } from "~/components/admin-command-palette";
 import { OnboardingProvider } from "~/components/onboarding";
 import {
   ADMIN_SLIDES,
@@ -59,6 +60,14 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
     >
       <PortalShell user={user} nav={nav} campName={campName}>
         <Outlet />
+        <AdminCommandPalette
+          pages={NAV.map(({ to, label, icon }) => ({ to, label, icon }))}
+          actions={[
+            { to: "/admin/attendance", label: "ثبت دستی حضور", icon: "clock" },
+            { to: "/admin/students/new", label: "عضو جدید", icon: "plus" },
+            { to: "/logout", label: "خروج از حساب", icon: "logout" },
+          ]}
+        />
       </PortalShell>
     </OnboardingProvider>
   );
