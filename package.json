@@ -7,10 +7,9 @@
     "build": "react-router build",
     "preview": "npm run build && npm start",
     "start": "node server.mjs",
-    "cf-typegen": "wrangler types",
-    "typecheck": "wrangler types && react-router typegen && tsc -b",
+    "typecheck": "react-router typegen && tsc -b",
     "db:migrate": "node scripts/migrate.ts",
-    "db:backup": "node scripts/backup-d1.ts",
+    "db:backup": "node scripts/backup-db.ts",
     "admin:create": "node scripts/create-admin.ts",
     "test": "vitest run"
   },
@@ -34,7 +33,6 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.29.1",
     "@react-router/dev": "7.16.0",
     "@tailwindcss/vite": "^4.2.2",
     "@types/better-sqlite3": "^9.6.0",
@@ -46,11 +44,9 @@
     "tailwindcss": "^4.2.2",
     "typescript": "^5.9.3",
     "vite": "^8.0.3",
-    "vitest": "^3.2.4",
-    "wrangler": "^4.75.0"
+    "vitest": "^3.2.4"
   },
   "allowScripts": {
-    "esbuild@0.28.2": true,
-    "workerd@1.20261116.1": true
+    "esbuild@0.28.2": true
   }
 }

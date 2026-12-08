@@ -1,35 +1,29 @@
-import { pbkdf2Sync, randomBytes } from "node:crypto";
-import { execFileSync } from "node:child_process";
-import { unlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-
 /**
- * Creates (or updates) an admin account via wrangler d1 execute.
+ * Creates (or updates) an admin account in the app's SQLite database.
+ *
  * The first admin inserted into an empty database receives the primary
- * "owner" role; later admins get the regular "admin" role.
+ * "owner" role; every later one gets the regular "admin" role. Naming an
+ * existing user resets that user's password instead of failing.
  *
  * Usage:
- *   node scripts/create-admin.ts <username> <password> ["Display Name"] [--remote]
+ *   node scripts/create-admin.ts <username> <password> ["Display Name"]
+ *   DATABASE_PATH=/srv/camp/app.db node scripts/create-admin.ts admin s3cret
  *
- * The password is hashed with PBKDF2-SHA256 (100k iterations, the maximum
- * supported by Cloudflare Workers' Web Crypto) exactly like the worker does at
- * runtime, so no plain-text password is ever written to D1.
+ * Hashing goes through `app/.server/password.ts`, so the stored value is the
+ * exact format the login route verifies — there is no second copy of the
+ * PBKDF2 parameters to keep in sync.
  */
+import { resolve } from "node:path";
+import { openSqlite } from "../app/.server/db/d1-compat.ts";
+import { hashPassword } from "../app/.server/password.ts";
 
-const ITERATIONS = 100_000;
-const KEY_LENGTH = 32;
-
-const args = process.argv.slice(2);
-const remote = args.includes("--remote");
-const positional = args.filter((arg) => !arg.startsWith("--"));
-
-const username = positional[0];
-const password = positional[1];
-const displayName = positional[2] ?? "مدیر کمپ";
+const positional = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
+const [username, password, ...rest] = positional;
+const displayName = rest[0] ?? "مدیر کمپ";
 
 if (!username || !password) {
   console.error(
-    "Usage: node scripts/create-admin.ts <username> <password> [displayName] [--remote]",
+    'Usage: node scripts/create-admin.ts <username> <password> ["Display Name"]',
   );
   process.exit(1);
 }
@@ -39,53 +33,46 @@ if (password.length < 8) {
   process.exit(1);
 }
 
-function hashPassword(value: string): string {
-  const salt = randomBytes(16);
-  const hash = pbkdf2Sync(value, salt, ITERATIONS, KEY_LENGTH, "sha256");
-  return `pbkdf2$${ITERATIONS}$${salt.toString("base64")}$${hash.toString("base64")}`;
-}
-
-function sqlString(value: string): string {
-  return `'${value.replace(/'/g, "''")}'`;
-}
-
-const id = crypto.randomUUID();
-const now = new Date().toISOString();
-const passwordHash = hashPassword(password);
-
-const sql = `INSERT INTO admins (id, username, display_name, password_hash, role, is_active, created_at)
-VALUES (${sqlString(id)}, ${sqlString(username.toLowerCase())}, ${sqlString(displayName)}, ${sqlString(passwordHash)},
-  CASE WHEN EXISTS (SELECT 1 FROM admins WHERE role = 'owner') THEN 'admin' ELSE 'owner' END, 1, ${sqlString(now)})
-ON CONFLICT(username) DO UPDATE SET
-  password_hash = excluded.password_hash,
-  display_name = excluded.display_name,
-  is_active = 1;`;
-
-const sqlFile = join(process.cwd(), ".wrangler", `create-admin-${Date.now()}.sql`);
-writeFileSync(sqlFile, sql, "utf8");
-
-const command = [
-  "wrangler",
-  "d1",
-  "execute",
-  "camp_attendance",
-  remote ? "--remote" : "--local",
-  `--file=${sqlFile}`,
-];
-
-console.log(`Creating admin "${username}" (${remote ? "remote" : "local"})...`);
+const configured = process.env.DATABASE_PATH ?? "data/camp-attendance.db";
+const path =
+  configured === ":memory:" ? configured : resolve(process.cwd(), configured);
+const db = openSqlite({ path });
+const normalized = username.toLowerCase();
 
 try {
-  execFileSync("npx", command, { stdio: "inherit", shell: true });
-  console.log(`\n✓ Admin "${username}" is ready.`);
-  console.log("  Wait a few seconds if the login page still shows an old build.");
+  const passwordHash = await hashPassword(password);
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+
+  await db
+    .prepare(
+      `INSERT INTO admins (id, username, display_name, password_hash, role, is_active, created_at)
+       VALUES (?, ?, ?, ?,
+         CASE WHEN EXISTS (SELECT 1 FROM admins WHERE role = 'owner')
+              THEN 'admin' ELSE 'owner' END,
+         1, ?)
+       ON CONFLICT(username) DO UPDATE SET
+         password_hash = excluded.password_hash,
+         display_name = excluded.display_name,
+         is_active = 1`,
+    )
+    .bind(id, normalized, displayName, passwordHash, now)
+    .run();
+
+  const row = await db
+    .prepare(
+      "SELECT username, display_name, role, is_active FROM admins WHERE username = ?",
+    )
+    .bind(normalized)
+    .first<{ username: string; display_name: string; role: string; is_active: number }>();
+
+  console.log(`✓ admin "${row?.username}" (${row?.role}) is ready in ${path}`);
+  if (row?.is_active !== 1) {
+    console.log("  note: the account exists but is disabled.");
+  }
 } catch (error) {
-  console.error("\n✗ Failed to create admin.", error);
+  console.error("✗ failed to create admin:", error);
   process.exitCode = 1;
 } finally {
-  try {
-    unlinkSync(sqlFile);
-  } catch {
-    // ignore cleanup errors
-  }
+  db.raw.close();
 }

@@ -1,5 +1,8 @@
-// Cloudflare Workers' Web Crypto implementation rejects PBKDF2 iteration
-// counts above 100,000, so keep this at the platform maximum.
+// 100,000 iterations was the ceiling of Cloudflare Workers' Web Crypto, which
+// is where the hashes already in the database came from. `verifyPassword`
+// reads the count out of the stored value, so old and new hashes verify
+// either way — the constant is kept only so freshly created accounts match
+// the ones that already exist.
 const ITERATIONS = 100_000;
 const KEY_LENGTH_BITS = 256;
 
