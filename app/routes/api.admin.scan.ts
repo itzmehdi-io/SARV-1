@@ -27,6 +27,30 @@ import type { PunchAction } from "~/shared/types";
 
 /** Cheap shape check only — `getStudentByCardToken` owns the real validation. */
 const TOKEN_RE = /^[A-Za-z0-9_-]{8,64}$/;
+
+/**
+ * Cards are printed two ways and the admin picks between them in settings: a
+ * Code128 barcode carrying the raw token, or a QR code carrying the
+ * `/pass/<token>` link. The camera hands over whatever was printed, so the
+ * token has to be dug out of either form — without this, scanning a QR card
+ * answers "کارت خوانده نشد" while the same card opens fine on the site.
+ */
+function tokenFromScan(raw: string): string {
+  let value = raw.trim();
+  try {
+    value = decodeURIComponent(value);
+  } catch {
+    // A malformed percent-escape is not a reason to reject the scan.
+  }
+  const marker = "/pass/";
+  const at = value.lastIndexOf(marker);
+  if (at < 0) return value.trim();
+  return value
+    .slice(at + marker.length)
+    .split(/[?#]/)[0]
+    .trim();
+}
+
 /** resolve + punch per scan, so ~90 scans a minute per admin. */
 const RATE = 180;
 const WINDOW_MS = 60_000;
@@ -80,7 +104,9 @@ export async function action({ request }: { request: Request }): Promise<Respons
     return json({ ok: false, error: "درخواست نامعتبر است." }, 400);
   }
 
-  const token = typeof body.token === "string" ? body.token.trim() : "";
+  const token = tokenFromScan(
+    typeof body.token === "string" ? body.token : "",
+  );
   if (!TOKEN_RE.test(token)) {
     return json({ ok: false, error: "کارت خوانده نشد یا نامعتبر است." }, 400);
   }
