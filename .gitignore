@@ -16,3 +16,4 @@ worker-configuration.d.ts
 .gradle
 local.properties
 .cxx
+*.apk
