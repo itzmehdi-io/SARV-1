@@ -90,8 +90,10 @@ public final class ApiClient {
                 conn.disconnect();
 
                 if (status >= 300 && status < 400 && setCookie != null && !setCookie.isEmpty()) {
-                    // 302 to the dashboard: the session was issued.
-                    String value = cookieValue(setCookie);
+                    // 302 to the dashboard: the session was issued. Keep the
+                    // whole `camp_sid=...` pair — the Cookie header needs the
+                    // name too, not just the value.
+                    String value = cookiePair(setCookie);
                     if (!value.isEmpty()) {
                         server = base;
                         cookie = value;
@@ -200,11 +202,17 @@ public final class ApiClient {
         return sb.toString().trim();
     }
 
-    private static String cookieValue(String setCookie) {
+    /**
+     * Returns the first cookie as the {@code name=value} pair the Cookie
+     * header actually needs. Sending only the value — which is what this used
+     * to do — makes the server unable to find {@code camp_sid}, so every
+     * authenticated call comes back 401 and the app bounces to the login
+     * screen right after a successful login.
+     */
+    private static String cookiePair(String setCookie) {
         int semi = setCookie.indexOf(';');
         String pair = semi > 0 ? setCookie.substring(0, semi) : setCookie;
-        int eq = pair.indexOf('=');
-        return eq > 0 ? pair.substring(eq + 1).trim() : "";
+        return pair.trim();
     }
 
     private static String normalise(String url) {
