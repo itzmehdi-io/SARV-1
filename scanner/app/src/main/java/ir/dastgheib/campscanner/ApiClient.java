@@ -71,7 +71,11 @@ public final class ApiClient {
         final String base = normalise(serverUrl);
         IO.execute(() -> {
             try {
-                HttpURLConnection conn = open(base + "/login", "POST", true);
+                // Do NOT follow the 302: it is the response that carries the
+                // session cookie, and following it would leave us reading the
+                // headers of the dashboard instead — no cookie, so the app
+                // would report "wrong credentials" for a login that worked.
+                HttpURLConnection conn = open(base + "/login", "POST", false);
                 conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
                 // /login runs the same same-site guard as every other write:
                 // without a matching Origin it answers 403.
