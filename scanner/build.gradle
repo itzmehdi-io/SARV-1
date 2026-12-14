@@ -1,0 +1,5 @@
+// Root build file. The Android Gradle Plugin version is pinned here so the
+// app module stays free of version noise.
+plugins {
+    id "com.android.application" version "8.5.2" apply false
+}

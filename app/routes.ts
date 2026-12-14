@@ -46,6 +46,7 @@ export default [
   route("api/public/live", "routes/api.public.live.ts"),
   route("api/me/punch", "routes/api.me.punch.ts"),
   route("api/admin/export", "routes/api.admin.export.ts"),
+  route("api/admin/scan", "routes/api.admin.scan.ts"),
 
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

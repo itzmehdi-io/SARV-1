@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand">#0F766E</color>
+    <color name="brand_dark">#115E59</color>
+    <color name="ink">#0B1220</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="surface_dim">#F1F5F9</color>
+    <color name="muted">#64748B</color>
+    <color name="danger">#B91C1C</color>
+    <color name="success">#15803D</color>
+    <color name="panel_scrim">#CC0B1220</color>
+    <color name="finder_stroke">#FFFFFF</color>
+</resources>

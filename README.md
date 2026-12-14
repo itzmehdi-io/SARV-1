@@ -154,6 +154,48 @@ server {
 3. `certbot --nginx -d <domain>` برای گواهی.
 4. دامنه را در پنل Cloudflare اضافه کنید (SSL mode: **Full strict**).
 
+## اسکنر کارت (اپ اندروید «کمپ دستغیب»)
+
+دست مدیران را برای ثبت ورود/خروج باز می‌کند: کارت عضویت را اسکن می‌کنید،
+بلافاصله پنل همان عضو روی دوربین باز می‌شود و با **یک دکمه** ورود یا خروج
+ثبت می‌شود — بدون خروج از اسکنر و بدون رفتن به لیست‌ها.
+
+| | |
+| --- | --- |
+| منبع | `scanner/` (Java، بدون Kotlin) |
+| اسکن | [journeyapps/zxing-android-embedded](https://github.com/journeyapps/zxing-android-embedded) (Apache-2.0) روی ZXing |
+| حداقل اندروید | **5.0 (API 21)** |
+| لاگین | همان حساب سایت؛ فقط ادمین‌ها (`/login`) |
+| ارتباط | مستقیم با `POST /api/admin/scan` — واسطه و سرویس خارجی در کار نیست |
+
+### بیلد APK
+
+```bash
+export ANDROID_HOME=/opt/android-sdk
+cd scanner
+gradle assembleDebug --no-daemon
+# خروجی: scanner/app/build/outputs/apk/debug/app-debug.apk
+```
+
+### API اسکنر
+
+`POST /api/admin/scan` با کوکی نشست ادمین (و هدر `Origin`):
+
+```jsonc
+{"op":"resolve", "token":"<توکن خوانده‌شده از کارت>"}
+// → {ok, student, state, date, nextAction, nextLabel}
+
+{"op":"punch", "token":"<همان>", "action":"entry1"}
+// → {ok, state, already, message}
+```
+
+- **401** یعنی نشست تمام شده؛ اپ به صفحهٔ ورود برمی‌گردد.
+- **403** یعنی `Origin` با آدرس سایت نمی‌خواند.
+- ثبت توسط ادمین با `entry_source = admin` ذخیره می‌شود و اگر «الزام تایید
+  توسط مدیر» روشن باشد، **بدون صف تایید** نهایی می‌شود — چون خود مدیر پشت
+  در است و ثبتش نیازی به تایید دوباره ندارد.
+- سقف ۱۸۰ درخواست در دقیقه برای هر ادمین (هر اسکن دو درخواست است).
+
 ## قواعد حضور و غیاب
 
 - هر عضو در هر روز **حداکثر دو ورود و دو خروج** دارد: `entry1 → exit1 → entry2 → exit2`. ترتیب در ذخیره‌سازی و اعتبارسنجی سرور حفظ می‌شود، اما در رابط کاربری فقط «ورود» و «خروج» نمایش داده می‌شود.

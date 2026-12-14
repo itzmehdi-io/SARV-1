@@ -11,3 +11,8 @@ data
 .DS_Store
 worker-configuration.d.ts
 *.tsbuildinfo
+
+# Android scanner build output
+.gradle
+local.properties
+.cxx

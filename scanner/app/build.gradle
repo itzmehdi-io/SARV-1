@@ -1,0 +1,51 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "ir.dastgheib.campscanner"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "ir.dastgheib.campscanner"
+        // Android 5.0 and up: the scanner runs on the oldest handsets the camp
+        // is likely to hand out, not just on recent ones.
+        minSdk 21
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+
+    buildTypes {
+        release {
+            // No shrinking: the app is three classes and a barcode library, and
+            // minification would only add a build step and a ProGuard risk.
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// appcompat and the barcode library drag in two different Kotlin stdlib
+// versions (1.8.22 and 1.6.21), which fail the build with duplicate classes.
+// Pin every Kotlin artifact to one version instead of letting the resolver
+// pick per-module.
+configurations.all {
+    resolutionStrategy.eachDependency { details ->
+        if (details.requested.group == "org.jetbrains.kotlin") {
+            details.useVersion "1.8.22"
+        }
+    }
+}
+
+dependencies {
+    implementation "androidx.appcompat:appcompat:1.7.0"
+    // Camera preview + decode loop for the inline scanner view, built on ZXing.
+    // https://github.com/journeyapps/zxing-android-embedded (Apache-2.0)
+    implementation "com.journeyapps:zxing-android-embedded:4.3.0"
+    implementation "com.google.zxing:core:3.5.3"
+}

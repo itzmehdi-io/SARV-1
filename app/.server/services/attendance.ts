@@ -284,10 +284,22 @@ async function publishStudentRow(
 }
 
 
+export type PunchOptions = {
+  /**
+   * Set when the punch comes from an admin rather than from the member —
+   * today that means the card scanner. Approval exists to double-check what
+   * members record themselves; an admin recording it in front of the student
+   * is already that check, so it lands approved instead of queued, and it is
+   * attributed to `admin` in `entry_source`.
+   */
+  byAdmin?: boolean;
+};
+
 export async function punchStudent(
   studentId: string,
   action: PunchAction,
   timeInput?: string,
+  options: PunchOptions = {},
 ): Promise<
   | { ok: true; data: PunchResult }
   | { ok: false; error: string; state: AttendanceState; date: string }
@@ -296,7 +308,11 @@ export async function punchStudent(
   const now = new Date();
   const date = localDateString(now, settings.timezone);
   const nowIso = now.toISOString();
-  const approvalStatus = settings.requireAttendanceApproval ? "pending" : "approved";
+  const approvalStatus =
+    settings.requireAttendanceApproval && !options.byAdmin
+      ? "pending"
+      : "approved";
+  const source = options.byAdmin ? "admin" : "self";
   const id = crypto.randomUUID();
 
   const before = await loadStudentState(studentId, date);
@@ -459,7 +475,7 @@ export async function punchStudent(
        (id, student_id, local_date, slot, entry_at, entry_source, entry_status, created_at, updated_at)
        VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?)`,
     )
-      .bind(id, studentId, date, chosenIso, "self", approvalStatus, nowIso, nowIso)
+      .bind(id, studentId, date, chosenIso, source, approvalStatus, nowIso, nowIso)
       .run();
     changes = result.meta?.changes ?? 0;
   } else if (action === "exit1") {
@@ -469,7 +485,7 @@ export async function punchStudent(
        WHERE student_id = ? AND local_date = ? AND slot = 1
          AND entry_at IS NOT NULL AND exit_at IS NULL`,
     )
-      .bind(chosenIso, "self", approvalStatus, nowIso, studentId, date)
+      .bind(chosenIso, source, approvalStatus, nowIso, studentId, date)
       .run();
     changes = result.meta?.changes ?? 0;
   } else if (action === "entry2") {
@@ -487,7 +503,7 @@ export async function punchStudent(
         studentId,
         date,
         chosenIso,
-        "self",
+        source,
         approvalStatus,
         nowIso,
         nowIso,
@@ -510,7 +526,7 @@ export async function punchStudent(
     )
       .bind(
         chosenIso,
-        "self",
+        source,
         approvalStatus,
         nowIso,
         studentId,

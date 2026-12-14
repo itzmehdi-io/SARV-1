@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">کمپ دستغیب</string>
+
+    <!-- Login -->
+    <string name="login_title">ورود مدیر</string>
+    <string name="login_subtitle">برای استفاده از اسکنر کارت وارد شوید</string>
+    <string name="label_server">آدرس سایت</string>
+    <string name="label_username">نام کاربری</string>
+    <string name="label_password">رمز عبور</string>
+    <string name="action_login">ورود</string>
+    <string name="action_logging_in">در حال ورود…</string>
+    <string name="hint_server">https://rendan.pannexo.ir</string>
+
+    <!-- Scanner -->
+    <string name="scan_title">اسکنر کارت</string>
+    <string name="scan_hint">کارت عضویت را مقابل دوربین بگیرید</string>
+    <string name="action_logout">خروج</string>
+    <string name="action_close">بستن</string>
+    <string name="action_retry">تلاش دوباره</string>
+
+    <!-- Result panel -->
+    <string name="label_seat">صندلی %1$d</string>
+    <string name="label_membership">اعتبار تا %1$s</string>
+    <string name="entry">ورود</string>
+    <string name="exit">خروج</string>
+    <string name="completed">تکمیل شده</string>
+    <string name="pending">در انتظار تایید</string>
+    <string name="working">در حال ثبت…</string>
+
+    <!-- Messages -->
+    <string name="err_fields">همهٔ فیلدها را پر کنید</string>
+    <string name="err_network">اتصال به سایت برقرار نشد</string>
+    <string name="err_camera_permission">برای اسکن کارت به دوربین نیاز داریم</string>
+    <string name="err_invalid_card">کارت معتبر نیست</string>
+    <string name="logged_in_as">ورود: %1$s</string>
+</resources>
