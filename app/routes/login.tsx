@@ -32,20 +32,34 @@ function safeNext(value: string | null): string | null {
   return value;
 }
 
+/**
+ * `/pass/<token>` stays a valid post-login destination: the quick pass page
+ * sends guests to the login screen, and after signing in they must land back
+ * on the card page instead of their dashboard.
+ */
+function passNext(value: string | null): string | null {
+  if (!value) return null;
+  return /^\/pass\/[A-Za-z0-9_-]{8,64}$/.test(value) ? value : null;
+}
+
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await getSessionUser(request);
   const url = new URL(request.url);
   const next = safeNext(url.searchParams.get("next"));
   const intent = url.searchParams.get("intent");
+  const pass = passNext(next);
 
   if (user) {
-    if (user.role === "admin") throw redirect(next?.startsWith("/admin") ? next : "/admin");
+    if (user.role === "admin") {
+      throw redirect(pass ?? (next?.startsWith("/admin") ? next : "/admin"));
+    }
     throw redirect(
-      next?.startsWith("/me")
-        ? next
-        : intent === "entry" || intent === "exit"
-          ? `/me/attendance?focus=${intent}`
-          : "/me",
+      pass ??
+        (next?.startsWith("/me")
+          ? next
+          : intent === "entry" || intent === "exit"
+            ? `/me/attendance?focus=${intent}`
+            : "/me"),
     );
   }
 
@@ -125,7 +139,7 @@ export async function action({ request }: Route.ActionArgs) {
       resetRateLimit(`login:user:${lower}`),
     ]);
     const target =
-      next && next.startsWith("/admin") ? next : "/admin";
+      passNext(next) ?? (next && next.startsWith("/admin") ? next : "/admin");
     return redirect(target, {
       headers: { "Set-Cookie": session.cookie },
     });
@@ -165,11 +179,12 @@ export async function action({ request }: Route.ActionArgs) {
   ]);
 
   const target =
-    next && next.startsWith("/me")
+    passNext(next) ??
+    (next && next.startsWith("/me")
       ? next
       : intent === "entry" || intent === "exit"
         ? `/me/attendance?focus=${intent}`
-        : "/me";
+        : "/me");
 
   return redirect(target, {
     headers: { "Set-Cookie": session.cookie },

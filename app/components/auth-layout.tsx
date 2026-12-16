@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { BrandLogo } from "./shell";
 import { Icon, type IconName } from "./icons";
+import { LogoutButton } from "./logout-button";
 
 const FEATURES: Array<{ icon: IconName; title: string; text: string }> = [
   {
@@ -29,10 +30,17 @@ export function AuthLayout({
   children,
   wide = false,
   aside = true,
+  account = null,
 }: {
   children: ReactNode;
   wide?: boolean;
   aside?: boolean;
+  /**
+   * Set on screens a signed-in member can still reach (e.g. the pending
+   * registration step). The header then shows who is signed in and offers a
+   * way out of the session instead of stranding them on the page.
+   */
+  account?: { name: string } | null;
 }) {
   // Focused flow (seat + receipt): no marketing panel, the form uses the full
   // available width.
@@ -40,14 +48,24 @@ export function AuthLayout({
     return (
       <main className="min-h-screen bg-ink-100 px-4 py-8 sm:px-8">
         <div className="mx-auto w-full max-w-[96rem]">
-          <div className="mb-5 flex items-center justify-between">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
             <BrandLogo />
-            <Link
-              to="/"
-              className="text-[11px] font-semibold text-brand-700 hover:underline"
-            >
-              صفحه اصلی
-            </Link>
+            <div className="flex shrink-0 items-center gap-2">
+              {account ? (
+                <span className="hidden max-w-[14rem] truncate rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-ink-600 ring-1 ring-ink-200 lg:block">
+                  {account.name}
+                </span>
+              ) : null}
+              {account ? (
+                <LogoutButton hideLabelOnMobile label="خروج از حساب" />
+              ) : null}
+              <Link
+                to="/"
+                className="text-[11px] font-semibold text-brand-700 hover:underline"
+              >
+                صفحه اصلی
+              </Link>
+            </div>
           </div>
 
           <div className="rounded-2xl border border-ink-200 bg-white p-5 shadow-sm shadow-ink-900/[0.04] sm:p-6">

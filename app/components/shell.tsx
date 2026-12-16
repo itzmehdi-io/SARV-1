@@ -7,6 +7,7 @@ import { cn } from "./ui";
 import { Icon, type IconName } from "./icons";
 import { BrandMark } from "./brand-mark";
 import { ThemeToggle } from "./theme-toggle";
+import { UserMenu } from "./user-menu";
 import { useOnboarding } from "./onboarding/provider";
 
 export function BrandLogo({
@@ -118,33 +119,21 @@ export function PortalShell({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <span className="hidden items-center gap-2 rounded-full bg-ink-100 py-1 pe-3 ps-1 text-[11px] font-semibold text-ink-700 sm:flex" data-tour-id="header-user">
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-700 text-[10px] font-bold text-white">
-                {user.role === "admin"
-                  ? user.displayName.charAt(0)
-                  : `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`}
-              </span>
-              {user.role === "admin"
-                ? user.displayName
-                : `${user.firstName} ${user.lastName}`}
-              {user.role === "student" ? (
-                <span className="text-ink-400">
-                  {user.seatNo > 0
-                    ? `صندلی ${user.seatNo}`
-                    : "در انتظار تایید"}
-                </span>
-              ) : null}
-            </span>
-            <form method="post" action="/logout">
-              <button
-                type="submit"
-                aria-label="خروج"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-2 text-[11px] font-semibold text-ink-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 sm:px-2.5"
-              >
-                <Icon name="logout" className="h-4 w-4" />
-                <span className="hidden sm:inline">خروج</span>
-              </button>
-            </form>
+            <UserMenu
+              role={user.role}
+              name={
+                user.role === "admin"
+                  ? user.displayName
+                  : `${user.firstName} ${user.lastName}`
+              }
+              meta={
+                user.role === "admin"
+                  ? "پنل مدیریت"
+                  : user.seatNo > 0
+                    ? `صندلی ${toPersianDigits(user.seatNo)}`
+                    : "در انتظار تایید"
+              }
+            />
             {onboarding ? (
               <button
                 type="button"

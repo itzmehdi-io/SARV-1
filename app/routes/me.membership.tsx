@@ -45,6 +45,7 @@ import {
 } from "~/components/ui";
 import { AuthLayout } from "~/components/auth-layout";
 import { Icon } from "~/components/icons";
+import { LogoutButton } from "~/components/logout-button";
 import { type SeatCell } from "~/components/seat-map";
 import { SeatBoard } from "~/components/seat-board";
 
@@ -202,7 +203,7 @@ export function MembershipPage({
   loaderData: Route.ComponentProps["loaderData"];
   standalone?: boolean;
 }) {
-  const { membership, takenSeats, requests, pending, today, disabledHalls, welcome, reapply } =
+  const { membership, takenSeats, requests, pending, today, disabledHalls, welcome, reapply, user } =
     loaderData;
   const fetcher = useFetcher<ActionResult>();
   const cancelFetcher = useFetcher<ActionResult>();
@@ -914,8 +915,32 @@ export function MembershipPage({
     </div>
   );
 
+  // The pending step is a full page outside the portal, so on phones the way
+  // out of the session also sits at the bottom of the request list.
+  const mobileLogout = (
+    <div className="mt-4 rounded-2xl border border-ink-200 bg-white p-4 sm:hidden">
+      <p className="text-[11px] font-bold text-ink-800">
+        خارج شدن از حساب کاربری
+      </p>
+      <p className="mt-1 text-[10px] leading-5 text-ink-500">
+        برای ورود با حساب دیگر یا تحویل دستگاه، از حساب خود خارج شوید.
+      </p>
+      <LogoutButton
+        className="mt-3"
+        buttonClassName="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-ink-300 bg-white px-3 text-xs font-bold text-ink-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
+        label="خروج از حساب کاربری"
+      />
+    </div>
+  );
+
   return standalone ? (
-    <AuthLayout aside={false}>{content}</AuthLayout>
+    <AuthLayout
+      aside={false}
+      account={{ name: `${user.firstName} ${user.lastName}` }}
+    >
+      {content}
+      {mobileLogout}
+    </AuthLayout>
   ) : (
     content
   );
