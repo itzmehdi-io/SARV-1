@@ -13,6 +13,7 @@ import { PublicAttendanceTable } from "~/components/attendance";
 import type { SeatCell } from "~/components/seat-map";
 import { SeatBoard } from "~/components/seat-board";
 import { BrandLogo } from "~/components/shell";
+import { UserMenu } from "~/components/user-menu";
 import { Icon, type IconName } from "~/components/icons";
 import { Badge, buttonClass, Card } from "~/components/ui";
 import { ThemeToggle } from "~/components/theme-toggle";
@@ -43,6 +44,7 @@ export async function loader({ request }: Route.LoaderArgs) {
             user.role === "admin"
               ? user.displayName
               : `${user.firstName} ${user.lastName}`,
+          seatNo: user.role === "student" ? user.seatNo : null,
         }
       : null,
   };
@@ -122,9 +124,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         ? "/admin/attendance"
         : `/login?intent=${intent}`;
 
-  const panelHref =
-    user?.role === "admin" ? "/admin" : user?.role === "student" ? "/me" : "/login";
-
   const statusMeta =
     live.status === "live"
       ? { label: "به‌روزرسانی زنده", tone: "green" as const, dot: "bg-emerald-300" }
@@ -144,32 +143,37 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           <BrandLogo className="hidden sm:flex" />
           <div className="ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
             {user ? (
-              <Badge tone="brand" className="hidden sm:inline-flex">
-                {user.role === "admin" ? "مدیر" : "عضو"} • {user.name}
-              </Badge>
+              <UserMenu
+                role={user.role}
+                name={user.name}
+                meta={
+                  user.role === "admin"
+                    ? "پنل مدیریت"
+                    : user.seatNo && user.seatNo > 0
+                      ? `صندلی ${toPersianDigits(user.seatNo)}`
+                      : "در انتظار تایید"
+                }
+              />
             ) : (
-              <Link
-                to="/register"
-                aria-label="ثبت نام عضو جدید"
-                className={buttonClass({ variant: "secondary", size: "sm" })}
-              >
-                <Icon name="user-plus" className="h-4 w-4" />
-                <span className="hidden sm:inline">ثبت نام عضو جدید</span>
-              </Link>
+              <>
+                <Link
+                  to="/register"
+                  aria-label="ثبت نام عضو جدید"
+                  className={buttonClass({ variant: "secondary", size: "sm" })}
+                >
+                  <Icon name="user-plus" className="h-4 w-4" />
+                  <span className="hidden sm:inline">ثبت نام عضو جدید</span>
+                </Link>
+                <Link
+                  to="/login"
+                  aria-label="ورود به حساب"
+                  className={buttonClass({ variant: "outline", size: "sm" })}
+                >
+                  <Icon name="login" className="h-4 w-4" />
+                  <span className="hidden sm:inline">ورود به حساب</span>
+                </Link>
+              </>
             )}
-            <Link
-              to={panelHref}
-              aria-label={user ? "پنل من" : "ورود به حساب"}
-              className={buttonClass({
-                variant: user ? "dark" : "outline",
-                size: "sm",
-              })}
-            >
-              <Icon name={user ? "home" : "login"} className="h-4 w-4" />
-              <span className="hidden sm:inline">
-                {user ? "پنل من" : "ورود به حساب"}
-              </span>
-            </Link>
             <ThemeToggle />
           </div>
         </div>
