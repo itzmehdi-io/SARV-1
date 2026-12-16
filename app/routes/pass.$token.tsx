@@ -4,7 +4,7 @@ import { Link, useFetcher } from "react-router";
 import { getStudentByCardToken } from "~/.server/services/registrations";
 import { getSettings } from "~/.server/services/settings";
 import { getTodayForStudent, punchStudent } from "~/.server/services/attendance";
-import { clientIp } from "~/.server/session";
+import { clientIp, getSessionUser } from "~/.server/session";
 import { consumeRateLimit } from "~/.server/realtime/rate-limit";
 import { mutationGuard, readJson } from "~/.server/guards";
 import { punchSchema } from "~/shared/schemas";
@@ -17,13 +17,60 @@ import { formatJalali, localTimeString } from "~/shared/date";
 import { membershipState, membershipStatusText } from "~/shared/membership";
 import { toPersianDigits } from "~/shared/persian";
 import type { AttendanceState, PunchAction } from "~/shared/types";
+import { canPunchPass, resolvePassAccess } from "~/shared/pass-access";
 import { TodayTimeline } from "~/components/attendance";
-import { Alert, Badge, Button, Card, Modal, Toast } from "~/components/ui";
+import { Alert, Badge, Button, Card, Modal, Toast, buttonClass } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { BrandLogo } from "~/components/shell";
 import { TimeInput24 } from "~/components/time-input-24";
 
-export async function loader({ request, params }: Route.LoaderArgs) {
+/**
+ * Who is allowed to punch from `/pass/:token`.
+ *
+ * The page used to be fully public: the token printed on the card was the only
+ * credential. Now the browser session decides what the visitor may do, so a
+ * leaked `pass` link is no longer enough to record attendance for someone else.
+ * The rule itself lives in `~/shared/pass-access` so it is unit tested and is
+ * applied identically by the loader and the action below.
+ */
+type PassDeniedInfo = {
+  reason: "guest" | "other";
+  viewerName: string | null;
+  viewerPassToken: string | null;
+};
+
+type PassGranted = {
+  access: "admin" | "self";
+  adminName: string | null;
+  student: {
+    firstName: string;
+    lastName: string;
+    seatNo: number;
+    membershipStart: string | null;
+    membershipEnd: string | null;
+  };
+  today: Awaited<ReturnType<typeof getTodayForStudent>>;
+  membership: ReturnType<typeof membershipState>;
+};
+
+type PassLoaderResult =
+  | {
+      campName: string;
+      token: string;
+      denied: PassDeniedInfo;
+      granted: null;
+    }
+  | {
+      campName: string;
+      token: string;
+      denied: null;
+      granted: PassGranted;
+    };
+
+export async function loader({
+  request,
+  params,
+}: Route.LoaderArgs): Promise<PassLoaderResult> {
   const limit = await consumeRateLimit(
     `pass:view:${clientIp(request)}`,
     90,
@@ -39,27 +86,57 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!student) {
     throw new Response("کارت عضویت پیدا نشد", { status: 404 });
   }
-  const [settings, today] = await Promise.all([
+
+  const [settings, viewer] = await Promise.all([
     getSettings(),
-    getTodayForStudent(student.id),
+    getSessionUser(request),
   ]);
+  const access = resolvePassAccess(viewer, student.id);
+
+  if (!canPunchPass(access)) {
+    return {
+      campName: settings.campName,
+      token: student.cardToken,
+      denied: {
+        reason: access,
+        // Used by the denied screen: a member signed in as someone else is
+        // sent to their own pass page instead of being left with a dead end.
+        viewerName:
+          viewer?.role === "student"
+            ? `${viewer.firstName} ${viewer.lastName}`
+            : viewer?.role === "admin"
+              ? viewer.displayName
+              : null,
+        viewerPassToken:
+          viewer?.role === "student" ? viewer.cardToken : null,
+      },
+      granted: null,
+    };
+  }
+
+  const today = await getTodayForStudent(student.id);
   const membership = membershipState(
     student.membershipStart,
     student.membershipEnd,
     today.date,
   );
   return {
-    student: {
-      firstName: student.firstName,
-      lastName: student.lastName,
-      seatNo: student.seatNo,
-      membershipStart: student.membershipStart,
-      membershipEnd: student.membershipEnd,
-    },
-    today,
-    membership,
     campName: settings.campName,
     token: student.cardToken,
+    denied: null,
+    granted: {
+      access,
+      adminName: viewer?.role === "admin" ? viewer.displayName : null,
+      student: {
+        firstName: student.firstName,
+        lastName: student.lastName,
+        seatNo: student.seatNo,
+        membershipStart: student.membershipStart,
+        membershipEnd: student.membershipEnd,
+      },
+      today,
+      membership,
+    },
   };
 }
 
@@ -85,6 +162,23 @@ export async function action({ request, params }: Route.ActionArgs) {
   const guard = mutationGuard(request);
   if (guard) return guard;
 
+  // The same audience check as the loader runs here as well; a hand-made POST
+  // must not be able to punch on behalf of another member.
+  const viewer = await getSessionUser(request);
+  const access = resolvePassAccess(viewer, student.id);
+  if (!canPunchPass(access)) {
+    if (access === "guest") {
+      return {
+        ok: false,
+        error: "برای ثبت ورود و خروج ابتدا وارد حساب کاربری خود شوید.",
+      } satisfies PunchResponse;
+    }
+    return {
+      ok: false,
+      error: "شما به این صفحه دسترسی ندارید.",
+    } satisfies PunchResponse;
+  }
+
   const limit = await consumeRateLimit(
     `pass:${student.id}:${clientIp(request)}`,
     20,
@@ -107,6 +201,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     student.id,
     parsed.data.action,
     parsed.data.time || undefined,
+    { byAdmin: access === "admin" },
   );
   if (!result.ok) {
     return {
@@ -117,6 +212,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     } satisfies PunchResponse;
   }
 
+  const label = ACTION_LABELS[parsed.data.action as PunchAction];
   return {
     ok: true,
     state: result.data.state,
@@ -126,8 +222,10 @@ export async function action({ request, params }: Route.ActionArgs) {
     message: result.data.already
       ? "این عمل قبلاً ثبت شده است."
       : result.data.state.pendingAction
-        ? `${ACTION_LABELS[parsed.data.action as PunchAction]} ثبت شد و در انتظار تایید مدیر است.`
-        : `${ACTION_LABELS[parsed.data.action as PunchAction]} با موفقیت ثبت شد.`,
+        ? `${label} ثبت شد و در انتظار تایید مدیر است.`
+        : access === "admin"
+          ? `${label} برای ${student.firstName} ${student.lastName} ثبت و تایید شد.`
+          : `${label} با موفقیت ثبت شد.`,
   } satisfies PunchResponse;
 }
 
@@ -141,7 +239,130 @@ export function meta() {
 }
 
 export default function PassPage({ loaderData }: Route.ComponentProps) {
-  const { student, today, membership, campName } = loaderData;
+  if (!loaderData.granted) {
+    return (
+      <PassDenied
+        info={loaderData.denied}
+        campName={loaderData.campName}
+        token={loaderData.token}
+      />
+    );
+  }
+  return (
+    <PassPanel data={loaderData.granted} campName={loaderData.campName} />
+  );
+}
+
+/**
+ * Shown when the session does not match the card owner. Deliberately does not
+ * reveal the owner's name, seat or attendance state.
+ */
+function PassDenied({
+  info,
+  campName,
+  token,
+}: {
+  info: PassDeniedInfo;
+  campName: string;
+  token: string;
+}) {
+  const isGuest = info.reason === "guest";
+  const title = "شما به این صفحه دسترسی ندارید";
+  return (
+    <div className="min-h-screen bg-ink-100">
+      <header className="border-b border-ink-200 bg-white">
+        <div className="mx-auto flex w-full max-w-2xl items-center gap-2 px-4 py-3 sm:max-w-3xl sm:px-6 lg:max-w-4xl">
+          <BrandLogo compact />
+          <div className="min-w-0 flex-1 leading-tight">
+            <p className="break-words text-[11px] font-extrabold leading-4 text-ink-800">
+              {campName}
+            </p>
+            <p className="text-[9px] text-ink-400">ثبت سریع حضور با کارت عضویت</p>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-xl px-4 py-8 sm:px-6">
+        <Card className="overflow-hidden">
+          <div className="flex items-center gap-3 bg-rose-600 px-4 py-5 text-white">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25">
+              <Icon name="lock" className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-base font-black leading-6">{title}</p>
+              <p className="mt-0.5 text-[10px] font-semibold text-rose-100">
+                صفحه ثبت سریع هر عضو اختصاصی است
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-4 p-4 sm:p-6">
+            <p className="text-xs leading-6 text-ink-600">
+              {isGuest ? (
+                <>
+                  این صفحه فقط با حساب خود عضو یا حساب مدیر باز می‌شود. برای ثبت
+                  ورود و خروج، ابتدا با حساب کاربری خودتان وارد شوید؛ پس از ورود
+                  به همین صفحه بازمی‌گردید.
+                </>
+              ) : (
+                <>
+                  شما با حساب
+                  {info.viewerName ? (
+                    <span className="font-extrabold text-ink-900">
+                      {" «"}
+                      {info.viewerName}
+                      {"» "}
+                    </span>
+                  ) : (
+                    " دیگری "
+                  )}
+                  وارد شده‌اید؛ این صفحه مخصوص عضو دیگری است و امکان ثبت ورود و
+                  خروج برای او وجود ندارد.
+                </>
+              )}
+            </p>
+
+            <Alert tone="info">
+              ثبت ورود و خروج هر عضو فقط از حساب خودش یا توسط مدیر کمپ انجام
+              می‌شود. صفحه ثبت سریع، نام و صندلی عضو دیگر را نمایش نمی‌دهد.
+            </Alert>
+
+            <div className="flex flex-col gap-2 sm:flex-row">
+              {isGuest ? (
+                <Link
+                  to={`/login?next=${encodeURIComponent(`/pass/${token}`)}`}
+                  className={buttonClass({ variant: "primary", size: "lg" })}
+                >
+                  <Icon name="login" className="h-4 w-4" />
+                  ورود به حساب کاربری
+                </Link>
+              ) : info.viewerPassToken ? (
+                <Link
+                  to={`/pass/${info.viewerPassToken}`}
+                  className={buttonClass({ variant: "primary", size: "lg" })}
+                >
+                  <Icon name="ticket" className="h-4 w-4" />
+                  صفحه ثبت سریع خودم
+                </Link>
+              ) : null}
+              <Link
+                to="/"
+                className={buttonClass({ variant: "outline", size: "lg" })}
+              >
+                <Icon name="arrow-left" className="h-4 w-4" />
+                بازگشت به صفحه اصلی
+              </Link>
+            </div>
+          </div>
+        </Card>
+      </main>
+    </div>
+  );
+}
+
+function PassPanel({ data, campName }: { data: PassGranted; campName: string }) {
+  const { student, today, membership } = data;
+  const byAdmin = data.access === "admin";
   const fetcher = useFetcher<PunchResponse>();
   const [state, setState] = useState(today.state);
   const [modalAction, setModalAction] = useState<PunchAction | null>(null);
@@ -154,21 +375,23 @@ export default function PassPage({ loaderData }: Route.ComponentProps) {
   } | null>(null);
   const sending = fetcher.state !== "idle";
   const nowTime = currentTimeInZone(today.timeZone);
+  // An admin standing at the desk decides when a punch is valid; the working
+  // hours window only guards self-service punches.
   const currentTimeAllowed =
-    today.workDay.enabled && isWithinWorkHours(today.workDay, nowTime);
+    byAdmin || (today.workDay.enabled && isWithinWorkHours(today.workDay, nowTime));
 
   useEffect(() => {
-    const data = fetcher.data;
-    if (!data) return;
-    if (data.state) setState(data.state);
-    if (data.ok) {
-      setMessage({ tone: "success", text: data.message ?? "ثبت شد." });
+    const payload = fetcher.data;
+    if (!payload) return;
+    if (payload.state) setState(payload.state);
+    if (payload.ok) {
+      setMessage({ tone: "success", text: payload.message ?? "ثبت شد." });
       setModalAction(null);
       setError(null);
       setManual(false);
     } else {
-      setMessage({ tone: "error", text: data.error ?? "ثبت نشد." });
-      setError(data.error ?? "ثبت نشد.");
+      setMessage({ tone: "error", text: payload.error ?? "ثبت نشد." });
+      setError(payload.error ?? "ثبت نشد.");
     }
   }, [fetcher.data]);
 
@@ -201,7 +424,7 @@ export default function PassPage({ loaderData }: Route.ComponentProps) {
 
   function validatePunch(action: PunchAction, chosen: string): string | null {
     const label = action.startsWith("entry") ? "ورود" : "خروج";
-    if (!manual) {
+    if (!manual && !byAdmin) {
       if (!today.workDay.enabled) {
         return "ثبت با زمان فعلی در این روز فعال نیست؛ از «ورود دستی زمان» استفاده کنید.";
       }
@@ -241,7 +464,8 @@ export default function PassPage({ loaderData }: Route.ComponentProps) {
 
   function punch() {
     if (!modalAction || sending) return;
-    const chosen = manual ? manualTime : currentTimeInZone(today.timeZone);
+    const now = currentTimeInZone(today.timeZone);
+    const chosen = manual ? manualTime : now;
     const problem = validatePunch(modalAction, chosen);
     if (problem) {
       setError(problem);
@@ -252,7 +476,10 @@ export default function PassPage({ loaderData }: Route.ComponentProps) {
     fetcher.submit(
       {
         action: modalAction,
-        time: manual ? chosen : "",
+        // An admin punch is sent with the server-local time so the working
+        // hours window cannot block a punch recorded at the desk, exactly like
+        // the card scanner does.
+        time: manual || byAdmin ? chosen : "",
       },
       { method: "post", encType: "application/json" },
     );
@@ -286,7 +513,12 @@ export default function PassPage({ loaderData }: Route.ComponentProps) {
         }
       >
         <div className="space-y-4">
-          {today.workDay.enabled ? (
+          {byAdmin ? (
+            <Alert tone="info">
+              شما با حساب مدیر وارد شده‌اید؛ ثبت شما برای این عضو بلافاصله تایید
+              می‌شود و محدودیت ساعت کاری برای ثبت مدیر اعمال نمی‌شود.
+            </Alert>
+          ) : today.workDay.enabled ? (
             <Alert tone="info">
               ثبت با «زمان فعلی» فقط بین ساعت {toPersianDigits(today.workDay.start)}{" "}
               تا {toPersianDigits(today.workDay.end)} ممکن است. ثبت دستی زمان در
@@ -383,16 +615,27 @@ export default function PassPage({ loaderData }: Route.ComponentProps) {
             <p className="text-[9px] text-ink-400">ثبت سریع حضور با کارت عضویت</p>
           </div>
           <Link
-            to="/"
+            to={byAdmin ? "/admin" : "/"}
             className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-3 text-xs font-bold text-ink-600 transition hover:border-brand-300 hover:text-brand-700"
           >
             <Icon name="arrow-left" className="h-3.5 w-3.5" />
-            بازگشت به صفحه اصلی
+            {byAdmin ? "پنل مدیریت" : "بازگشت به صفحه اصلی"}
           </Link>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-2xl px-4 py-5 sm:max-w-3xl sm:px-6 sm:py-8 lg:max-w-4xl">
+        {byAdmin ? (
+          <Alert tone="info" className="mb-3">
+            <span className="flex flex-wrap items-center gap-1.5">
+              <Icon name="shield" className="h-4 w-4" />
+              این صفحه را به‌عنوان مدیر باز کرده‌اید
+              {data.adminName ? <span className="font-extrabold">({data.adminName})</span> : null}
+              ؛ ورود و خروجی که ثبت کنید بدون نیاز به تایید نهایی می‌شود.
+            </span>
+          </Alert>
+        ) : null}
+
         <Card className="overflow-hidden">
           <div className="relative bg-brand-700 px-4 py-4 text-white">
             <div className="relative flex items-center justify-between gap-2">
@@ -442,9 +685,9 @@ export default function PassPage({ loaderData }: Route.ComponentProps) {
 
             {state.pendingAction ? (
               <Alert tone="warning">
-                ثبت {state.pendingAction.startsWith("entry") ? "ورود" : "خروج"} شما
-                در انتظار تایید مدیر است و پس از تایید در فهرست حاضران نمایش داده
-                می‌شود.
+                ثبت {state.pendingAction.startsWith("entry") ? "ورود" : "خروج"}{" "}
+                {byAdmin ? "این عضو" : "شما"} در انتظار تایید مدیر است و پس از
+                تایید در فهرست حاضران نمایش داده می‌شود.
               </Alert>
             ) : null}
 
@@ -477,7 +720,7 @@ export default function PassPage({ loaderData }: Route.ComponentProps) {
               </p>
             ) : state.completed ? (
               <p className="text-center text-[11px] font-semibold text-emerald-700">
-                تعداد دفعات مجاز ورود/خروج شما در این روز به اتمام رسیده است
+                تعداد دفعات مجاز ورود/خروج {"این عضو"} در این روز به اتمام رسیده است
               </p>
             ) : (
               <p className="text-center text-[10px] text-ink-400">
@@ -492,10 +735,18 @@ export default function PassPage({ loaderData }: Route.ComponentProps) {
         {exitAction ? punchModal(exitAction) : null}
 
         <div className="mt-4 flex items-center justify-between text-[10px] text-ink-400">
-          <Link to="/me" className="font-semibold text-brand-700 hover:underline">
-            ورود به پنل
-          </Link>
-          <Badge tone="slate">صفحه اختصاصی کارت</Badge>
+          {byAdmin ? (
+            <Link to="/admin/attendance" className="font-semibold text-brand-700 hover:underline">
+              حضور و غیاب در پنل مدیریت
+            </Link>
+          ) : (
+            <Link to="/me" className="font-semibold text-brand-700 hover:underline">
+              ورود به پنل
+            </Link>
+          )}
+          <Badge tone="slate">
+            {byAdmin ? "ثبت توسط مدیر" : "صفحه اختصاصی کارت"}
+          </Badge>
         </div>
       </main>
     </div>
