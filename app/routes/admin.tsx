@@ -23,6 +23,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   return {
     user,
     campName: settings.campName,
+    date: todayLocalDate(settings.timezone),
     pendingRequests,
     pendingPunches,
   };
@@ -39,11 +40,10 @@ const NAV: NavItem[] = [
   { to: "/admin/messages", label: "پیام ها", icon: "message" },
   { to: "/admin/settings", label: "تنظیمات", icon: "settings" },
   { to: "/admin/admins", label: "مدیران", icon: "shield" },
-  { to: "/admin/audit", label: "رویدادها", icon: "log" },
 ];
 
 export default function AdminLayout({ loaderData }: Route.ComponentProps) {
-  const { user, campName, pendingRequests, pendingPunches } = loaderData;
+  const { user, campName, date, pendingRequests, pendingPunches } = loaderData;
   const nav = NAV.map((item) => {
     if (item.to === "/admin/requests") return { ...item, badge: pendingRequests };
     if (item.to === "/admin/attendance") return { ...item, badge: pendingPunches };
@@ -58,7 +58,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
       slides={ADMIN_SLIDES}
       homePath="/admin"
     >
-      <PortalShell user={user} nav={nav} campName={campName}>
+      <PortalShell user={user} nav={nav} campName={campName} date={date}>
         <Outlet />
         <AdminCommandPalette
           pages={NAV.map(({ to, label, icon }) => ({ to, label, icon }))}

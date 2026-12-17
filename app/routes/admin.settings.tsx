@@ -33,10 +33,6 @@ import {
 } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { TimeInput24 } from "~/components/time-input-24";
-import {
-  CardCodeSwitch,
-  useCardCodeType,
-} from "~/components/card-code-switcher";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const admin = await requireAdmin(request);
@@ -108,6 +104,8 @@ export async function action({ request }: Route.ActionArgs) {
       .getAll("disabledSeatHalls")
       .map(String)
       .filter(isHallId),
+    showPublicAttendance: String(form.get("showPublicAttendance")) !== "false",
+    showPublicSeats: String(form.get("showPublicSeats")) !== "false",
   });
 
   if (!parsed.success) {
@@ -132,7 +130,6 @@ export function meta() {
 
 export default function AdminSettings({ loaderData, actionData }: Route.ComponentProps) {
   const { settings, students, counts, isPrimary } = loaderData;
-  const [cardCodeType, setCardCodeType] = useCardCodeType();
   const [workDraft, setWorkDraft] = useState<Record<string, { start: string; end: string }>>(
     () => {
       const draft: Record<string, { start: string; end: string }> = {};
@@ -153,6 +150,10 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
   const [approvalRequired, setApprovalRequired] = useState(
     settings.requireAttendanceApproval,
   );
+  const [showAttendance, setShowAttendance] = useState(
+    settings.showPublicAttendance,
+  );
+  const [showSeats, setShowSeats] = useState(settings.showPublicSeats);
 
   return (
     <div>
@@ -213,13 +214,52 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
             </div>
           </Card>
 
-          <Card className="overflow-hidden">
-            <CardHeader title="صفحه عمومی" icon="eye" />
-            <p className="p-4 text-[11px] leading-6 text-ink-500 sm:p-5">
-              فهرست عمومی همه اعضایی را نشان می‌دهد که امروز ورود تاییدشده
-              دارند؛ اعضای خارج‌شده نیز تا پایان روز در فهرست می‌مانند و فقط
-              شمارنده «حاضر در کمپ» آن‌ها را جدا می‌کند. ثبت‌های در انتظار تایید،
-              اطلاعات تماس و اطلاعات مالی هرگز عمومی نمی‌شوند.
+          <Card className="overflow-hidden" data-tour-id="settings-public">
+            <CardHeader
+              title="صفحه عمومی"
+              description="نمایش یا پنهان‌کردن بخش‌های صفحه اصلی برای همه بازدیدکنندگان"
+              icon="eye"
+            />
+            <div className="divide-y divide-ink-100">
+              <input type="hidden" name="showPublicAttendance" value={showAttendance ? "true" : "false"} />
+              <div className="flex items-start gap-3 px-4 py-3.5 text-xs sm:px-5">
+                <GooSwitch
+                  checked={showAttendance}
+                  onCheckedChange={setShowAttendance}
+                  size="md"
+                  className="mt-0.5 shrink-0"
+                  aria-label="نمایش فهرست حاضرین امروز در صفحه اصلی"
+                />
+                <div className="min-w-0">
+                  <span className="block font-bold text-ink-800">فهرست حاضرین امروز</span>
+                  <span className="mt-1 block leading-5 text-ink-500">
+                    فهرست اعضایی که امروز ورود تاییدشده دارند در صفحه اصلی نمایش
+                    داده می‌شود.
+                  </span>
+                </div>
+              </div>
+              <input type="hidden" name="showPublicSeats" value={showSeats ? "true" : "false"} />
+              <div className="flex items-start gap-3 px-4 py-3.5 text-xs sm:px-5">
+                <GooSwitch
+                  checked={showSeats}
+                  onCheckedChange={setShowSeats}
+                  size="md"
+                  className="mt-0.5 shrink-0"
+                  aria-label="نمایش چیدمان صندلی‌های سالن در صفحه اصلی"
+                />
+                <div className="min-w-0">
+                  <span className="block font-bold text-ink-800">چیدمان صندلی‌های سالن</span>
+                  <span className="mt-1 block leading-5 text-ink-500">
+                    نقشه صندلی‌ها و وضعیت حاضر/رزرو آن‌ها در صفحه اصلی نمایش
+                    داده می‌شود.
+                  </span>
+                </div>
+              </div>
+            </div>
+            <p className="border-t border-ink-100 bg-ink-50/50 px-4 py-2.5 text-[0.625rem] leading-5 text-ink-500 sm:px-5">
+              با خاموش‌کردن هر گزینه، باکس مربوط به آن در صفحه اصلی به‌طور کامل
+              نمایش داده نمی‌شود. ثبت‌های در انتظار تایید، اطلاعات تماس و اطلاعات
+              مالی هرگز عمومی نمی‌شوند.
             </p>
           </Card>
         </div>
@@ -247,7 +287,7 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
                         className={cn(
                           "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset",
                           disabled
-                            ? "bg-rose-50 text-rose-600 ring-rose-200"
+                            ? "bg-danger-50 text-danger-600 ring-danger-200"
                             : "bg-brand-50 text-brand-700 ring-brand-100",
                         )}
                       >
@@ -259,8 +299,8 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
                         </span>
                         <span
                           className={cn(
-                            "mt-0.5 block text-[10px]",
-                            disabled ? "text-rose-600" : "text-ink-400",
+                            "mt-0.5 block text-[0.625rem]",
+                            disabled ? "text-danger-600" : "text-ink-500",
                           )}
                         >
                           {disabled
@@ -272,10 +312,10 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
                     <span className="flex shrink-0 items-center gap-2">
                       <span
                         className={cn(
-                          "hidden rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ring-inset sm:inline-flex",
+                          "hidden rounded-full px-2 py-0.5 text-[0.625rem] font-bold ring-1 ring-inset sm:inline-flex",
                           disabled
-                            ? "bg-rose-50 text-rose-700 ring-rose-200"
-                            : "bg-emerald-50 text-emerald-700 ring-emerald-200",
+                            ? "bg-danger-50 text-danger-700 ring-danger-200"
+                            : "bg-success-50 text-success-700 ring-success-200",
                         )}
                       >
                         {disabled ? "غیرفعال" : "فعال"}
@@ -299,12 +339,12 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
                         aria-hidden="true"
                         className={cn(
                           "relative inline-flex h-5 w-9 items-center rounded-full transition",
-                          disabled ? "bg-rose-500" : "bg-ink-300",
+                          disabled ? "bg-danger-500" : "bg-ink-300",
                         )}
                       >
                         <span
                           className={cn(
-                            "absolute h-4 w-4 rounded-full bg-white shadow transition-all",
+                            "absolute h-4 w-4 rounded-full bg-card shadow transition-all",
                             disabled ? "start-4" : "start-0.5",
                           )}
                         />
@@ -314,7 +354,7 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
                 );
               })}
             </div>
-            <p className="border-t border-ink-100 bg-ink-50/50 px-4 py-2.5 text-[10px] leading-5 text-ink-400 sm:px-5">
+            <p className="border-t border-ink-100 bg-ink-50/50 px-4 py-2.5 text-[0.625rem] leading-5 text-ink-500 sm:px-5">
               پیام محدودیت هنگام باز کردن سالن به اعضا نمایش داده می‌شود؛ خود سالن از نقشه حذف نمی‌شود.
             </p>
           </Card>
@@ -383,7 +423,7 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
         <Card className="overflow-hidden lg:col-span-2" data-tour-id="settings-workhours">
             <CardHeader
               title="ساعت کاری"
-              description="روز فعال یعنی ثبت با زمان فعلی فقط داخل این بازه ممکن است. در روز غیرفعال، ثبت با زمان فعلی بسته است اما ثبت دستی زمان (نه بعد از زمان فعلی) همچنان ممکن است. پایان ۲۴:۰۰ به معنی نیمه‌شب است."
+              description="روز فعال یعنی ثبت با زمان فعلی فقط داخل این بازه ممکن است. در روز غیرفعال، ثبت ورود و خروج اعضا به‌طور کامل بسته است (حتی با ورود دستی زمان)؛ فقط مدیر می‌تواند ثبت کند. پایان ۲۴:۰۰ به معنی نیمه‌شب است."
               icon="clock"
             />
             <div className="divide-y divide-ink-100">
@@ -403,7 +443,7 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
                       />
                       {day.label}
                     </label>
-                    <span className="text-[11px] text-ink-400">از</span>
+                    <span className="text-[0.6875rem] text-ink-500">از</span>
                     <TimeInput24
                       name={`wh_${day.key}_start`}
                       value={workDraft[day.key].start}
@@ -415,7 +455,7 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
                       }
                       ariaLabel={`${day.label} — شروع`}
                     />
-                    <span className="text-[11px] text-ink-400">تا</span>
+                    <span className="text-[0.6875rem] text-ink-500">تا</span>
                     <TimeInput24
                       name={`wh_${day.key}_end`}
                       value={workDraft[day.key].end}
@@ -427,17 +467,17 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
                       }
                       ariaLabel={`${day.label} — پایان`}
                     />
-                    <span className="ms-auto text-[10px] text-ink-400">
+                    <span className="ms-auto text-[0.625rem] text-ink-500">
                       {value?.enabled
-                        ? "بازه فعال برای ثبت با زمان فعلی"
-                        : "روز غیرفعال (فقط ثبت دستی)"}
+                        ? "روز فعال — ثبت عضو مجاز است"
+                        : "روز غیرفعال — ثبت عضو بسته است"}
                     </span>
                   </div>
                 );
               })}
             </div>
             {fieldErrors?.workHours ? (
-              <p className="border-t border-rose-100 bg-rose-50 px-4 py-2 text-[11px] font-medium text-rose-700">
+              <p className="border-t border-danger-100 bg-danger-50 px-4 py-2 text-[0.6875rem] font-medium text-danger-700">
                 {fieldErrors.workHours}
               </p>
             ) : null}
@@ -459,11 +499,10 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
         <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">
           <div className="rounded-xl border border-ink-200 p-3">
             <p className="text-xs font-bold text-ink-800">کارت عضویت اعضای فعال</p>
-            <p className="mt-1 text-[10px] leading-5 text-ink-500">
-              دقیقاً مشابه کارت عادی؛ در حالت بارکد ۸ کارت و در حالت کیوآر ۱۰ کارت در هر صفحه A4.
+            <p className="mt-1 text-[0.625rem] leading-5 text-ink-500">
+              کارت افقی با کیوآر کد، بارکد و شماره صندلی؛ ۸ کارت در هر صفحه A4.
             </p>
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <CardCodeSwitch value={cardCodeType} onChange={setCardCodeType} />
+            <div className="mt-3">
               <LinkButton to="/admin/cards" icon="printer" variant="outline" size="sm">
                 چاپ کارت عضویت
               </LinkButton>
@@ -471,7 +510,7 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
           </div>
           <div className="rounded-xl border border-ink-200 p-3">
             <p className="text-xs font-bold text-ink-800">چینش صندلیها</p>
-            <p className="mt-1 text-[10px] leading-5 text-ink-500">
+            <p className="mt-1 text-[0.625rem] leading-5 text-ink-500">
               شماره و نام عضو روی هر صندلی؛ هر سالن در یک صفحه جداگانه A4 چاپ میشود.
             </p>
             <div className="mt-3">
@@ -487,7 +526,7 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
         <CleanupSection students={students} counts={counts} />
       ) : null}
 
-      <p className="mt-4 flex items-center gap-1 text-[10px] text-ink-400">
+      <p className="mt-4 flex items-center gap-1 text-[0.625rem] text-ink-500">
         <Icon name="warning" className="h-3.5 w-3.5" />
         تغییر منطقه زمانی روی رکوردهای قبلی اثر ندارد و فقط ثبت‌های جدید را تغییر می‌دهد.
       </p>
@@ -543,7 +582,7 @@ function CleanupSection({
     : "همه اعضا";
 
   return (
-    <Card className="mt-4 overflow-hidden border-rose-200" data-tour-id="settings-cleanup">
+    <Card className="mt-4 overflow-hidden border-danger-200" data-tour-id="settings-cleanup">
       <CardHeader
         title="حذف داده‌ها"
         description="حذف دسته‌ای رکوردها؛ این عملیات قابل بازگشت نیست."
@@ -574,18 +613,18 @@ function CleanupSection({
               onClick={() => setKind(item.key)}
               className={
                 kind === item.key
-                  ? "rounded-xl border-2 border-rose-400 bg-rose-50 p-3 text-right"
-                  : "rounded-xl border border-ink-200 bg-white p-3 text-right transition hover:border-rose-300"
+                  ? "rounded-xl border-2 border-danger-400 bg-danger-50 p-3 text-right"
+                  : "rounded-xl border border-ink-200 bg-card p-3 text-right transition hover:border-danger-300"
               }
             >
               <span className="flex items-center gap-1.5 text-xs font-bold text-ink-800">
                 <Icon name={item.icon} className="h-4 w-4" />
                 {item.label}
-                <span className="ms-auto rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-ink-500 ring-1 ring-ink-200">
+                <span className="ms-auto rounded-full bg-card px-2 py-0.5 text-[0.625rem] font-bold text-ink-500 ring-1 ring-ink-200">
                   {toPersianDigits(counts[item.key])}
                 </span>
               </span>
-              <span className="mt-1 block text-[10px] leading-5 text-ink-500">
+              <span className="mt-1 block text-[0.625rem] leading-5 text-ink-500">
                 {item.description}
               </span>
             </button>
@@ -608,8 +647,8 @@ function CleanupSection({
           </Select>
         </Field>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-rose-50/60 px-3 py-2.5">
-          <p className="text-[11px] leading-6 text-rose-700">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-danger-50/60 px-3 py-2.5">
+          <p className="text-[0.6875rem] leading-6 text-danger-700">
             {selected.label} • {targetLabel} • {toPersianDigits(counts[kind])} رکورد
           </p>
           <Button
@@ -624,7 +663,7 @@ function CleanupSection({
           </Button>
         </div>
 
-        <p className="text-[10px] leading-5 text-ink-400">
+        <p className="text-[0.625rem] leading-5 text-ink-500">
           برای حذف یک رکورد خاص از صفحه همان بخش (پرداخت‌ها یا حضور) استفاده کنید.
         </p>
       </div>

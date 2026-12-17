@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { inclusiveDays } from "./date";
 import {
-  defaultMembershipRange,
-  membershipRangeText,
+  defaultMembershipEnd,
+  membershipEndDateText,
+  membershipEndText,
   membershipState,
   membershipStatusText,
 } from "./membership";
@@ -19,16 +20,16 @@ describe("inclusiveDays", () => {
   });
 });
 
-describe("defaultMembershipRange", () => {
-  it("returns 30 inclusive days starting today", () => {
-    const range = defaultMembershipRange("2026-11-23");
-    expect(range).toEqual({ start: "2026-11-23", end: "2026-12-22" });
-    expect(inclusiveDays(range.start, range.end)).toBe(30);
+describe("defaultMembershipEnd", () => {
+  it("returns an end date 30 inclusive days from today", () => {
+    expect(defaultMembershipEnd("2026-11-23")).toBe("2026-12-22");
+    expect(inclusiveDays("2026-11-23", defaultMembershipEnd("2026-11-23"))).toBe(
+      30,
+    );
   });
 
   it("crosses month boundaries", () => {
-    const range = defaultMembershipRange("2026-11-30");
-    expect(range).toEqual({ start: "2026-11-30", end: "2026-12-29" });
+    expect(defaultMembershipEnd("2026-11-30")).toBe("2026-12-29");
   });
 });
 
@@ -72,10 +73,12 @@ describe("membership text helpers", () => {
     );
   });
 
-  it("formats the range in Jalali digits", () => {
-    expect(membershipRangeText("2026-11-23", "2026-12-22")).toBe(
-      "از ۱۴۰۵/۰۹/۰۲ تا ۱۴۰۵/۱۰/۰۱",
+  it("formats the membership end date in Jalali digits", () => {
+    expect(membershipEndText("2026-12-22")).toBe(
+      "تاریخ پایان عضویت: ۱۴۰۵/۱۰/۰۱",
     );
-    expect(membershipRangeText(null, null)).toBe("بدون بازه اعتبار");
+    expect(membershipEndText(null)).toBe("تاریخ پایان عضویت تعیین نشده");
+    expect(membershipEndDateText("2026-12-22")).toBe("۱۴۰۵/۱۰/۰۱");
+    expect(membershipEndDateText(null)).toBe("—");
   });
 });

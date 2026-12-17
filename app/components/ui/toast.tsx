@@ -9,6 +9,7 @@ import {
 import { createPortal } from "react-dom";
 import { Icon, type IconName } from "../icons";
 import { cn } from "./cn";
+import { getOverlayRoot } from "./overlay";
 
 type ToastPosition = "bottom-left" | "bottom-right";
 type ToastTone = "success" | "error" | "info" | "warning";
@@ -39,10 +40,11 @@ function getToastHost(position: ToastPosition): HTMLElement | null {
   if (existing?.isConnected) return existing;
   const host = document.createElement("div");
   host.className = cn(
-    "no-print pointer-events-none fixed bottom-4 z-[70] flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2",
+    "no-print pointer-events-none fixed bottom-4 z-toast flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2",
     position === "bottom-left" ? "left-4" : "right-4",
   );
-  document.body.appendChild(host);
+  // The toast column lives inside the overlay root, above modals and menus.
+  (getOverlayRoot() ?? document.body).appendChild(host);
   toastHosts.set(position, host);
   return host;
 }
@@ -126,7 +128,7 @@ export function Toast({
   const node = (
     <div
       className={cn(
-        "toast-in pointer-events-auto flex w-full items-start gap-2.5 rounded-xl border px-3.5 py-3 text-xs leading-6 shadow-lg shadow-ink-900/10",
+        "toast-in pointer-events-auto flex w-full items-start gap-2.5 rounded-xl border px-4 py-3 text-xs leading-6 shadow-pop",
         map[tone],
         className,
       )}
@@ -146,7 +148,7 @@ export function Toast({
       <button
         type="button"
         onClick={() => setHidden(true)}
-        className="shrink-0 rounded-lg p-1 text-current/60 transition hover:bg-white/60 hover:text-current"
+        className="shrink-0 rounded-md p-1 text-current/70 transition-colors hover:bg-ink-950/5 hover:text-current"
         aria-label="بستن پیام"
       >
         <Icon name="x" className="h-3.5 w-3.5" />

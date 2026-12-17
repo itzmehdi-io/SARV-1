@@ -1,11 +1,10 @@
 import type { Route } from "./+types/me";
 import { useMemo } from "react";
 import { redirect } from "react-router";
-import { Outlet } from "react-router";
+import { Outlet, useLocation } from "react-router";
 import { requireStudent } from "~/.server/guards";
 import { getSettings } from "~/.server/services/settings";
 import { countStudentAttendance } from "~/.server/services/attendance";
-import { hasPendingRegistration } from "~/.server/services/registrations";
 import { todayLocalDate } from "~/shared/date";
 import { membershipState } from "~/shared/membership";
 import { PortalShell, type NavItem } from "~/components/shell";
@@ -32,10 +31,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   const membershipActive =
     membershipState(user.membershipStart, user.membershipEnd, date).state ===
     "active";
-  // A pending registration/renewal request keeps the member out of the panel:
-  // they stay on the registration-style page until an admin decides.
-  const pendingRequest = await hasPendingRegistration(user.studentId);
-  if (!membershipActive || pendingRequest) throw redirect("/apply");
+  // Only members without an active membership are held on the registration
+  // step. An active member who renews keeps full access to the panel and sees
+  // the pending request on the renewal page instead.
+  if (!membershipActive) throw redirect("/apply");
   const attendanceCount = membershipActive
     ? await countStudentAttendance(user.studentId)
     : 0;
@@ -60,6 +59,9 @@ const NAV: NavItem[] = [
 
 export default function MeLayout({ loaderData }: Route.ComponentProps) {
   const { user, campName, date, messages, firstPunchEnabled } = loaderData;
+  const { pathname } = useLocation();
+  // The card page is a clean print surface: no announcement banner there.
+  const showBanners = pathname !== "/me/card";
 
   // The follow-up tour runs only when the membership is active and the member
   // has never recorded attendance — i.e. right before their first punch.
@@ -94,7 +96,7 @@ export default function MeLayout({ loaderData }: Route.ComponentProps) {
             عوض کنید.
           </Toast>
         ) : null}
-        <MessageBanners messages={messages} />
+        <MessageBanners messages={showBanners ? messages : []} />
         <Outlet />
       </PortalShell>
     </OnboardingProvider>

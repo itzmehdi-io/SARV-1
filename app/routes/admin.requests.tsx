@@ -122,17 +122,17 @@ export default function AdminRequests({ loaderData }: Route.ComponentProps) {
                       <p className="truncate text-sm font-extrabold text-ink-900">
                         {request.firstName} {request.lastName}
                       </p>
-                      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-ink-500">
+                      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.625rem] text-ink-500">
                         <span className="tabular">
                           کد ملی {toPersianDigits(request.nationalId)}
                         </span>
-                        <span className="text-ink-300">|</span>
+                        <span className="text-ink-500">|</span>
                         <span>{REQUEST_KIND_LABEL[request.kind]}</span>
-                        <span className="text-ink-300">|</span>
+                        <span className="text-ink-500">|</span>
                         <span className="tabular">
                           صندلی درخواستی {toPersianDigits(request.seatNo)}
                         </span>
-                        <span className="text-ink-300">|</span>
+                        <span className="text-ink-500">|</span>
                         <span>{formatJalali(request.createdAt.slice(0, 10))}</span>
                       </p>
                     </div>
@@ -145,7 +145,7 @@ export default function AdminRequests({ loaderData }: Route.ComponentProps) {
                       </Badge>
                       <Icon
                         name="chevron-left"
-                        className="h-4 w-4 text-ink-400"
+                        className="h-4 w-4 text-ink-500"
                       />
                     </div>
                   </Link>

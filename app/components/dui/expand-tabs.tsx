@@ -275,7 +275,7 @@ function Tab({
             }}
             transition={open ? enter : leave}
             className={cn(
-              "absolute font-mono text-[13px] font-normal tracking-wider whitespace-nowrap text-white uppercase",
+              "absolute font-mono text-[0.8125rem] font-normal tracking-wider whitespace-nowrap text-white uppercase",
               classNames?.label,
             )}
           >

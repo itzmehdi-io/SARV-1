@@ -235,16 +235,16 @@ export function Timeline({
               <div className={cn("min-w-0", classNames?.content)}>
                 {renderStep?.({ step, index: i, active: on })}
                 <span
-                  className="inline-flex items-center rounded-full border border-border px-2 font-mono text-[11px] leading-none text-muted-foreground"
+                  className="inline-flex items-center rounded-full border border-border px-2 font-mono text-[0.6875rem] leading-none text-muted-foreground"
                   style={{ height: BADGE }}
                 >
                   {step.label ?? `Step ${i + 1}`}
                 </span>
-                <h3 className="mt-2.5 text-[20px]/7 font-semibold tracking-[-0.02em] text-foreground">
+                <h3 className="mt-2.5 text-[1.25rem]/7 font-semibold tracking-[-0.02em] text-foreground">
                   {step.title}
                 </h3>
                 {step.description && (
-                  <p className="mt-1.5 text-[14px]/5 text-muted-foreground">
+                  <p className="mt-1.5 text-[0.875rem]/5 text-muted-foreground">
                     {step.description}
                   </p>
                 )}

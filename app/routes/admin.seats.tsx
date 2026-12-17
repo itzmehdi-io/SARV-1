@@ -96,7 +96,7 @@ export default function AdminSeats({ loaderData }: Route.ComponentProps) {
             {outside.map((student) => (
               <li
                 key={student.id}
-                className="flex items-center justify-between gap-2 rounded-lg border border-ink-200 bg-white px-3 py-2"
+                className="flex items-center justify-between gap-2 rounded-lg border border-ink-200 bg-card px-3 py-2"
               >
                 <Link
                   to={`/admin/students/${student.id}`}
@@ -113,7 +113,7 @@ export default function AdminSeats({ loaderData }: Route.ComponentProps) {
         </Card>
       ) : null}
 
-      <p className="mt-4 flex items-center gap-1 text-[10px] text-ink-400">
+      <p className="mt-4 flex items-center gap-1 text-[0.625rem] text-ink-500">
         <Icon name="warning" className="h-3.5 w-3.5" />
         برای تغییر چینش، فایل اکسل جدید سالن مطالعه را در اختیار توسعه‌دهنده قرار دهید.
       </p>

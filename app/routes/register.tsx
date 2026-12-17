@@ -184,20 +184,20 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
       <div className="mb-3 flex justify-start">
         <Link
           to="/"
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-3 text-xs font-bold text-ink-600 transition hover:border-brand-300 hover:text-brand-700"
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-ink-200 bg-card px-3 text-xs font-semibold text-ink-600 transition-colors hover:border-ink-300 hover:bg-ink-50 hover:text-ink-900"
         >
-          <Icon name="arrow-left" className="h-3.5 w-3.5" />
+          <Icon name="arrow-right" className="h-3.5 w-3.5" />
           بازگشت به صفحه اصلی
         </Link>
       </div>
 
       <div className="mb-5 flex items-start gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-700 text-white">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-700 text-white">
           <Icon name="user" className="h-5 w-5" />
         </span>
         <div>
-          <h1 className="text-xl font-black text-ink-900">ثبت نام عضو جدید</h1>
-          <p className="mt-1 text-[11px] leading-5 text-ink-500">
+          <h1 className="text-2xl font-extrabold tracking-tight text-ink-900">ثبت نام عضو جدید</h1>
+          <p className="mt-1 text-[0.6875rem] leading-5 text-ink-500">
             حساب خود را بسازید؛ پس از آن صندلی دلخواه را انتخاب کرده و تصویر
             رسید پرداخت را برای تایید مدیر ارسال کنید.
           </p>
@@ -349,7 +349,7 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
           </Button>
           <Link
             to="/login"
-            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg border border-ink-200 bg-white px-4 text-sm font-bold text-ink-700 transition hover:border-brand-300 hover:text-brand-700"
+            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] border border-ink-200 bg-card px-5 text-sm font-semibold text-ink-700 transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800"
           >
             <Icon name="arrow-left" className="h-4 w-4" />
             ورود با حساب قبلی
@@ -377,8 +377,8 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
               ["پایه تحصیلی", review.grade],
               ["مدرسه", review.school],
             ].map(([label, value]) => (
-              <div key={label} className="bg-white px-3.5 py-2.5">
-                <dt className="text-[10px] text-ink-400">{label}</dt>
+              <div key={label} className="bg-card px-3.5 py-2.5">
+                <dt className="text-[0.625rem] text-ink-500">{label}</dt>
                 <dd className="mt-0.5 font-bold text-ink-800 tabular">{value}</dd>
               </div>
             ))}
@@ -386,7 +386,7 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
         ) : null}
       </ConfirmDialog>
 
-      <p className="mt-4 text-center text-[10px] leading-5 text-ink-400">
+      <p className="mt-4 text-center text-[0.625rem] leading-5 text-ink-500">
         با ثبت نام، اطلاعات شما فقط برای مدیریت حضور و عضویت کمپ استفاده می‌شود.
       </p>
     </AuthLayout>

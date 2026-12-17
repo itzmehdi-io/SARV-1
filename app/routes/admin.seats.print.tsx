@@ -42,7 +42,7 @@ export default function AdminSeatsPrint({ loaderData }: Route.ComponentProps) {
       <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2">
         <Link
           to="/admin/seats"
-          className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline"
+          className="inline-flex items-center gap-1 text-[0.6875rem] font-bold text-brand-700 hover:underline"
         >
           <Icon name="chevron-right" className="h-3.5 w-3.5" />
           بازگشت به چیدمان صندلیها

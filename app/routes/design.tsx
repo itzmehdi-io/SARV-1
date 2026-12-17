@@ -6,14 +6,12 @@ import {
   IconCheck,
   IconClock,
   IconCloseCircle,
-  IconCopy,
   IconDocumentText,
   IconHome,
   IconInfoCircle,
   IconRefresh,
   IconSettingGear,
   IconTickCircle,
-  IconTrash,
 } from "@devigner-ui/icons";
 
 import { Badge } from "~/components/dui/badge";
@@ -31,9 +29,10 @@ import { KpiChart } from "~/components/dui/kpi-chart";
 import { MagneticButton } from "~/components/dui/magnetic-button";
 import { Tabs } from "~/components/dui/tabs";
 import { Timeline } from "~/components/dui/timeline";
+import { BrandLockup, BrandMark, BrandTile } from "~/components/brand-mark";
 
 export function meta() {
-  return [{ title: "گالری کاپوننت‌ها | سامانه حضور و غیاب" }];
+  return [{ title: "گالری کامپوننت‌ها | سامانه حضور و غیاب" }];
 }
 
 function Section({
@@ -46,16 +45,16 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-ink-200 bg-white p-4 shadow-[0_18px_44px_-38px_rgba(15,23,42,0.6)] sm:p-5 dark:border-border dark:bg-background">
+    <section className="min-w-0 rounded-2xl border border-ink-200 bg-card p-4 text-card-foreground shadow-card sm:p-5">
       <div className="mb-4">
-        <h2 className="text-sm font-black text-ink-900 sm:text-base dark:text-foreground">
+        <h2 className="text-sm font-extrabold text-ink-900 sm:text-base">
           {title}
         </h2>
-        <p className="mt-1 text-[11px] leading-5 font-medium text-ink-400 sm:text-xs dark:text-muted-foreground">
+        <p className="mt-1 text-xs font-medium leading-5 text-ink-500">
           {note}
         </p>
       </div>
-      <div className="flex flex-wrap items-center gap-3">{children}</div>
+      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">{children}</div>
     </section>
   );
 }
@@ -70,28 +69,63 @@ const WEEK_SERIES = [
   { id: "fri", label: "جمعه", value: 12 },
 ];
 
+const ANCHORS = [
+  {
+    name: "Deep Navy",
+    fa: "سرمه‌ای",
+    hex: "#0B2D5B",
+    swatch: "bg-[#0B2D5B]",
+    text: "text-white",
+    use: "ساختار، ناوبری، دکمه اصلی",
+  },
+  {
+    name: "Cypress Green",
+    fa: "سبز سرو",
+    hex: "#0F5D46",
+    swatch: "bg-[#0F5D46]",
+    text: "text-white",
+    use: "تاکید، اقدام مثبت، حالت انتخاب",
+  },
+  {
+    name: "Ivory",
+    fa: "استخوانی",
+    hex: "#F8FAF7",
+    swatch: "bg-[#F8FAF7]",
+    text: "text-[#101c2e]",
+    use: "پس‌زمینه اصلی حالت روشن",
+  },
+  {
+    name: "Slate Gray",
+    fa: "خاکستری آبی",
+    hex: "#64748B",
+    swatch: "bg-[#64748B]",
+    text: "text-white",
+    use: "متن ثانویه، حاشیه، عناصر خنثی",
+  },
+];
+
 export default function DesignGallery() {
-  const [removable, setRemovable] = React.useState(["رسید", "صندلی ۱۲", "پایه دوازدهم"]);
   const [approved, setApproved] = React.useState(true);
   const [minutes, setMinutes] = React.useState(150);
   const [dropped, setDropped] = React.useState<string[]>([]);
   const [range, setRange] = React.useState<string>("—");
 
   return (
-    <div className="min-h-screen bg-ink-100 dark:bg-background">
-      <header className="border-b border-ink-200 bg-white dark:border-border dark:bg-background">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-4">
-          <div className="min-w-0">
-            <p className="text-[11px] font-bold text-brand-600 dark:text-brand-300">
-              Devigner UI × سامانه حضور و غیاب
+    <div className="min-h-screen bg-ink-100">
+      <header className="bg-navy text-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
+          <BrandLockup className="h-10" />
+          <div className="min-w-0 border-s border-white/15 ps-3">
+            <p className="text-[0.6875rem] font-semibold text-cypress-soft">
+              سیستم طراحی سرو · SARV Design System
             </p>
-            <h1 className="truncate text-base font-black text-ink-900 sm:text-lg dark:text-foreground">
-              گالری کاپوننت‌ها
+            <h1 className="truncate text-base font-extrabold tracking-tight">
+              گالری کامپوننت‌ها
             </h1>
           </div>
           <Link
             to="/"
-            className="ms-auto inline-flex items-center gap-1.5 rounded-xl border border-ink-200 bg-white px-3 py-2 text-xs font-bold text-ink-700 transition hover:bg-ink-50 dark:border-border dark:bg-background dark:text-foreground dark:hover:bg-ink-800"
+            className="ms-auto inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 text-xs font-semibold text-white transition-colors hover:bg-white/15"
           >
             <IconArrowLeft className="size-4" />
             بازگشت به صفحه اصلی
@@ -101,8 +135,49 @@ export default function DesignGallery() {
 
       <main className="mx-auto grid max-w-6xl gap-4 px-4 py-6 sm:grid-cols-2">
         <Section
+          title="هویت برند و پالت رنگ"
+          note="چهار لنگر رنگی رسمی سرو: سرمه‌ای ساختار، سبز سرو برای عناصر فعال، استخوانی برای پس‌زمینه و خاکستری آبی برای متن ثانویه."
+        >
+          <div className="grid w-full gap-3 sm:grid-cols-2">
+            <div className="sarv-stars flex items-center justify-center rounded-xl bg-navy p-4">
+              <BrandLockup className="h-14" />
+            </div>
+            <div className="flex items-center justify-center gap-3 rounded-xl border border-ink-200 bg-ink-50 p-4">
+              <BrandTile className="h-16" alt="نشان سرو" />
+              <BrandMark className="h-12 w-12 text-brand-700" />
+            </div>
+          </div>
+          <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-4">
+            {ANCHORS.map((c) => (
+              <div
+                key={c.name}
+                className="overflow-hidden rounded-xl border border-ink-200 bg-card"
+              >
+                <div
+                  className={`flex h-20 items-end p-2.5 text-[0.6875rem] font-extrabold ${c.swatch} ${c.text}`}
+                >
+                  {c.fa}
+                </div>
+                <div className="px-2.5 py-2">
+                  <p className="text-[0.6875rem] font-bold text-ink-900">{c.name}</p>
+                  <p
+                    dir="ltr"
+                    className="text-left text-[0.625rem] font-semibold text-ink-500 tabular"
+                  >
+                    {c.hex}
+                  </p>
+                  <p className="mt-1 text-[0.625rem] leading-4 text-ink-500">
+                    {c.use}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        <Section
           title="برچسب‌ها (Badge)"
-          note="رنگ از یک `text-*` می‌آید؛ اندازه، آیکون، شمارنده، حالت نقطه‌چین و حذف‌شونده."
+          note="رنگ از یک `tone` می‌آید؛ اندازه، آیکون، شمارنده، حالت نقطه‌چین و مدیا."
         >
           <Badge tone="neutral">خنثی</Badge>
           <Badge tone="success" icon={<IconCheck />}>
@@ -130,9 +205,12 @@ export default function DesignGallery() {
 
         <Section
           title="دکمه‌ها"
-          note="مغناطیسی (به سمت موس متمایل می‌شود)، فلیپ (برچسب می‌چرخد)، کپی و حذف تاییدشونده."
+          note="مغناطیسی، فلیپ (برچسب می‌چرخد)، کپی و حذف تاییدشونده — همه روی توکن‌های سرو."
         >
-          <MagneticButton href="/login" className="rounded-xl bg-ink-900 px-5 py-3 text-sm font-black text-white dark:bg-white dark:text-foreground">
+          <MagneticButton
+            href="/login"
+            className="rounded-[10px] bg-brand-700 px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-brand-800"
+          >
             ثبت ورود
           </MagneticButton>
           <FlipButton
@@ -161,30 +239,36 @@ export default function DesignGallery() {
 
         <Section
           title="ناوبری (Tabs / ExpandTabs)"
-          note="تبلت‌های کپسولی با قرص لغزنده، و کاشی‌های آیکونی که باز می‌شوند."
+          note="تب‌های کپسولی با قرص لغزنده، و کاشی‌های آیکونی که باز می‌شوند."
         >
-          <Tabs label="بازه" defaultValue="امروز" options={["امروز", "هفته", "ماه", "سال"]} />
-          <ExpandTabs
-            label="بخش‌ها"
-            color="#0d9488"
-            items={[
-              { label: "خانه", icon: <IconHome /> },
-              { label: "تقویم", icon: <IconCalendar />, badge: "۳" },
-              { label: "اسناد", icon: <IconDocumentText /> },
-              { label: "تنظیمات", icon: <IconSettingGear /> },
-            ]}
+          <Tabs
+            label="بازه"
+            defaultValue="امروز"
+            options={["امروز", "هفته", "ماه", "سال"]}
           />
+          <div className="max-w-full overflow-x-auto px-1 pb-1">
+            <ExpandTabs
+              label="بخش‌ها"
+              color="#0f5d46"
+              items={[
+                { label: "خانه", icon: <IconHome /> },
+                { label: "تقویم", icon: <IconCalendar />, badge: "۳" },
+                { label: "اسناد", icon: <IconDocumentText /> },
+                { label: "تنظیمات", icon: <IconSettingGear /> },
+              ]}
+            />
+          </div>
         </Section>
 
         <Section
           title="سوییچ و زمان (GooSwitch / InlineTimeEdit)"
           note="سوییچ با قطره‌ی مایع، و ویرایشگر زمان که به ساعت و دقیقه باز می‌شود."
         >
-          <label className="flex items-center gap-3 text-sm font-bold text-ink-700 dark:text-foreground">
+          <label className="flex items-center gap-3 text-sm font-bold text-ink-800">
             <GooSwitch checked={approved} onCheckedChange={setApproved} size="md" />
             الزام تایید ورود و خروج
           </label>
-          <div className="rounded-xl border border-ink-200 bg-ink-50 px-3 py-2 text-sm font-bold text-ink-700 dark:border-border dark:bg-background dark:text-foreground">
+          <div className="rounded-lg border border-ink-200 bg-ink-50 px-3 py-2 text-sm font-bold text-ink-800">
             مدت جلسه:
             <InlineTimeEdit
               value={minutes}
@@ -233,10 +317,30 @@ export default function DesignGallery() {
               className="w-full"
               defaultActiveId={1}
               steps={[
-                { id: 0, label: "۱", title: "ثبت درخواست", description: "عضو فرم و رسید پرداخت را می‌فرستد" },
-                { id: 1, label: "۲", title: "بررسی مدیر", description: "مبلغ، تاریخ و صندلی درخواستی تایید می‌شود" },
-                { id: 2, label: "۳", title: "بازه اعتبار", description: "تاریخ شروع و پایان عضویت تعیین می‌شود" },
-                { id: 3, label: "۴", title: "فعال‌سازی", description: "صندلی فعال و کارت بارکد صادر می‌شود" },
+                {
+                  id: 0,
+                  label: "۱",
+                  title: "ثبت درخواست",
+                  description: "عضو فرم و رسید پرداخت را می‌فرستد",
+                },
+                {
+                  id: 1,
+                  label: "۲",
+                  title: "بررسی مدیر",
+                  description: "مبلغ، تاریخ و صندلی درخواستی تایید می‌شود",
+                },
+                {
+                  id: 2,
+                  label: "۳",
+                  title: "بازه اعتبار",
+                  description: "تاریخ شروع و پایان عضویت تعیین می‌شود",
+                },
+                {
+                  id: 3,
+                  label: "۴",
+                  title: "فعال‌سازی",
+                  description: "صندلی فعال و کارت بارکد صادر می‌شود",
+                },
               ]}
             />
           </div>
@@ -254,11 +358,15 @@ export default function DesignGallery() {
               chooseLabel="انتخاب فایل"
               hint="JPG / PNG / WebP تا ۱ مگابایت، یا XLSX تا ۵ مگابایت"
               onFiles={(accepted) =>
-                setDropped(accepted.map((f) => `${f.name} (${Math.round(f.size / 1024)} KB)`))
+                setDropped(
+                  accepted.map(
+                    (f) => `${f.name} (${Math.round(f.size / 1024)} KB)`,
+                  ),
+                )
               }
             />
             {dropped.length > 0 && (
-              <ul className="mt-3 space-y-1 text-[11px] font-bold text-ink-500 dark:text-muted-foreground">
+              <ul className="mt-3 space-y-1 text-[0.6875rem] font-bold text-ink-500">
                 {dropped.map((name) => (
                   <li key={name} className="flex items-center gap-1.5">
                     <IconCheck className="size-3.5 text-success-600" />
@@ -277,7 +385,7 @@ export default function DesignGallery() {
           <div className="w-full">
             <CommandPalette
               label="جستجوی فرمان"
-              className="w-full rounded-xl border border-ink-200 bg-white p-2 dark:border-border dark:bg-background"
+              className="w-full rounded-xl border border-ink-200 bg-background p-2"
               messages={{
                 placeholder: "جستجو کنید…",
                 empty: (q) => `چیزی با «${q}» پیدا نشد`,
@@ -346,15 +454,15 @@ export default function DesignGallery() {
                 )
               }
             />
-            <p className="mt-3 text-[11px] font-bold text-ink-500 dark:text-muted-foreground">
+            <p className="mt-3 text-[0.6875rem] font-bold text-ink-500">
               بازه انتخاب‌شده: {range}
             </p>
           </div>
         </Section>
       </main>
 
-      <footer className="mx-auto max-w-6xl px-4 pb-8 text-center text-[11px] font-bold text-ink-400 dark:text-muted-foreground">
-        این صفحه فقط برای پیش‌نمایش کاپوننت‌هاست و به‌زودی حذف می‌شود.
+      <footer className="mx-auto max-w-6xl px-4 pb-8 text-center text-[0.6875rem] font-medium text-ink-500">
+        این صفحه فقط برای پیش‌نمایش کامپوننت‌هاست.
       </footer>
     </div>
   );

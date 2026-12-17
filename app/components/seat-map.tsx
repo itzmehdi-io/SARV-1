@@ -21,17 +21,17 @@ export type SeatCell = {
 };
 
 const badgeTone: Record<SeatTone, string> = {
-  empty: "bg-ink-100 text-ink-400 ring-1 ring-ink-200",
-  reserved: "bg-amber-500 text-white",
-  present: "bg-emerald-600 text-white",
-  pending: "bg-sky-500 text-white",
+  empty: "bg-ink-100 text-ink-500 ring-1 ring-ink-200",
+  reserved: "bg-warning-600 text-white",
+  present: "bg-success-600 text-white",
+  pending: "bg-info-500 text-white",
 };
 
 const cellTone: Record<SeatTone, string> = {
-  empty: "border-ink-200 bg-white",
-  reserved: "border-amber-200 bg-amber-50",
-  present: "border-emerald-200 bg-emerald-50",
-  pending: "border-sky-200 bg-sky-50",
+  empty: "border-ink-200 bg-card",
+  reserved: "border-warning-200 bg-warning-50",
+  present: "border-success-200 bg-success-50",
+  pending: "border-info-200 bg-info-50",
 };
 
 /**
@@ -144,7 +144,7 @@ export function SeatMapGrid({
           key="entrance"
           aria-label={layout.entrance.label}
           style={{ gridRow: layout.entrance.row, gridColumn: layout.entrance.col }}
-          className="flex min-w-0 items-center justify-center rounded border border-dashed border-brand-300 bg-brand-50 px-0.5 text-center text-[7px] font-bold leading-tight text-brand-700 sm:text-[10px] lg:text-xs"
+          className="flex min-w-0 items-center justify-center rounded border border-dashed border-brand-300 bg-brand-50 px-0.5 text-center text-[0.4375rem] font-bold leading-tight text-brand-700 sm:text-[0.625rem] lg:text-xs"
         >
           {layout.entrance.label}
         </div>
@@ -161,7 +161,7 @@ export function SeatMapGrid({
             ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/30"
             : cellTone[cell.tone],
           interactive && "hover:border-brand-400 hover:bg-brand-50/60",
-          disabled && "cursor-not-allowed opacity-70",
+          disabled && "cursor-not-allowed",
           isHighlighted && "seat-highlight",
         );
 
@@ -171,8 +171,8 @@ export function SeatMapGrid({
               className={cn(
                 "seat-cell-number flex shrink-0 items-center justify-center rounded-md font-extrabold tabular",
                 compact
-                  ? "h-4 min-w-4 px-0.5 text-[9px]"
-                  : "h-6 min-w-6 px-1 text-[11px] sm:h-7 sm:min-w-7 sm:text-xs",
+                  ? "h-4 min-w-4 px-0.5 text-[0.5625rem]"
+                  : "h-6 min-w-6 px-1 text-[0.6875rem] sm:h-7 sm:min-w-7 sm:text-xs",
                 isSelected ? "bg-brand-700 text-white" : badgeTone[cell.tone],
               )}
             >
@@ -184,9 +184,9 @@ export function SeatMapGrid({
                   className={cn(
                     "seat-cell-name block font-semibold",
                     wrapLabels || !compact ? "break-words leading-tight" : "truncate",
-                    compact ? "text-[11px]" : "text-xs sm:text-sm",
+                    compact ? "text-[0.6875rem]" : "text-xs sm:text-sm",
                     cell.tone === "empty" && !isSelected
-                      ? "font-medium text-ink-400"
+                      ? "font-medium text-ink-500"
                       : "text-ink-800",
                   )}
                 >
@@ -284,11 +284,11 @@ export function SeatHallTabs({
               "inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition",
               disabled
                 ? selected
-                  ? "border-rose-500 bg-rose-500 text-white"
-                  : "border-rose-200 bg-rose-50/70 text-rose-700 hover:border-rose-300 hover:bg-rose-50"
+                  ? "border-danger-500 bg-danger-500 text-white"
+                  : "border-danger-200 bg-danger-50/70 text-danger-700 hover:border-danger-300 hover:bg-danger-50"
                 : selected
                   ? "border-brand-600 bg-brand-700 text-white"
-                  : "border-ink-200 bg-white text-ink-600 hover:border-brand-300 hover:text-brand-700",
+                  : "border-ink-200 bg-card text-ink-600 hover:border-brand-300 hover:text-brand-700",
             )}
           >
             {disabled ? <Icon name="lock" className="h-3.5 w-3.5" /> : null}
@@ -296,7 +296,7 @@ export function SeatHallTabs({
             {typeof counts?.[hall.id] === "number" ? (
               <span
                 className={cn(
-                  "rounded px-1 text-[10px] font-extrabold tabular",
+                  "rounded px-1 text-[0.625rem] font-extrabold tabular",
                   selected ? "bg-white/20 text-white" : "bg-ink-100 text-ink-500",
                 )}
               >
@@ -412,8 +412,8 @@ export function SeatMapExplorer({
         </div>
         {hallLocked ? (
           <div className="absolute inset-0 z-10 flex items-center justify-center p-3">
-            <div className="flex max-w-sm flex-col items-center gap-2.5 rounded-2xl border border-rose-200/80 bg-white/95 px-5 py-4 text-center shadow-xl backdrop-blur-md dark:border-rose-500/30 dark:bg-slate-900/95">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/30">
+            <div className="flex max-w-sm flex-col items-center gap-2.5 rounded-2xl border border-danger-200 bg-card/95 px-5 py-4 text-center shadow-pop">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-danger-50 text-danger-600 ring-1 ring-inset ring-danger-200 dark:bg-danger-500/10 dark:text-danger-300 dark:ring-danger-500/30">
                 <Icon name="lock" className="h-5 w-5" />
               </span>
               <p className="text-xs font-bold leading-6 text-ink-800">
@@ -433,10 +433,10 @@ export function SeatLegend({
   items: Array<{ tone: SeatTone | "selected"; label: string }>;
 }) {
   const dot: Record<SeatTone | "selected", string> = {
-    empty: "bg-white ring-1 ring-ink-300",
-    reserved: "bg-amber-400",
-    present: "bg-emerald-500",
-    pending: "bg-sky-500",
+    empty: "bg-card ring-1 ring-ink-300",
+    reserved: "bg-warning-400",
+    present: "bg-success-500",
+    pending: "bg-info-500",
     selected: "bg-brand-700",
   };
   return (
@@ -444,7 +444,7 @@ export function SeatLegend({
       {items.map((item) => (
         <span
           key={item.label}
-          className="flex items-center gap-1.5 text-[10px] font-semibold text-ink-600 sm:text-[11px]"
+          className="flex items-center gap-1.5 text-[0.625rem] font-semibold text-ink-600 sm:text-[0.6875rem]"
         >
           <span className={cn("h-2.5 w-2.5 rounded-full", dot[item.tone])} />
           {item.label}

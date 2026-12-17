@@ -14,24 +14,27 @@ export function PageHeader({
 }) {
   return (
     <div
-      className="mb-5 flex flex-wrap items-end justify-between gap-3"
+      className="mb-6 flex flex-wrap items-end justify-between gap-3"
       data-tour-id="page-header"
     >
-      <div className="relative ps-3.5">
+      <div className="relative min-w-0 ps-4">
+        {/* One solid cypress rail marks every page title in the product. */}
         <span
           aria-hidden="true"
-          className="absolute inset-y-0 start-0 w-1 rounded-full bg-brand-500"
+          className="absolute inset-y-1 start-0 w-1 rounded-full bg-cypress-600"
         />
         {eyebrow ? (
-          <p className="mb-1 text-[11px] font-bold text-brand-700 dark:text-brand-300">
-            {eyebrow}
-          </p>
+          <p className="mb-1 text-xs font-semibold text-cypress-700">{eyebrow}</p>
         ) : null}
-        <h1 className="text-lg font-extrabold tracking-tight text-ink-900 sm:text-2xl">
+        <h1 className="text-[1.375rem] font-extrabold leading-8 tracking-tight text-ink-900 sm:text-[1.625rem] sm:leading-9">
           {title}
         </h1>
         {description ? (
-          <p className={cn("mt-1 max-w-2xl text-xs leading-6 text-ink-500 sm:text-sm")}>
+          <p
+            className={cn(
+              "mt-1 max-w-2xl text-[0.8125rem] leading-6 text-ink-500",
+            )}
+          >
             {description}
           </p>
         ) : null}

@@ -8,6 +8,7 @@ import {
 import { Icon, type IconName } from "../icons";
 import { Button } from "./button";
 import { cn } from "./cn";
+import { Portal, useScrollLock } from "./overlay";
 
 const MODAL_FOCUSABLE =
   'a[href], button:not([disabled]):not([data-modal-close]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -18,6 +19,11 @@ function modalFocusables(panel: HTMLElement): HTMLElement[] {
   );
 }
 
+/**
+ * Dialog primitive. Rendered through the overlay portal at the modal layer,
+ * above sticky navigation and dropdowns, with a focus trap, Escape handling,
+ * scroll lock and focus restoration.
+ */
 export function Modal({
   open,
   onClose,
@@ -60,11 +66,11 @@ export function Modal({
   const titleId = useId();
   const resolvedSize = size ?? (wide ? "lg" : "md");
 
+  useScrollLock(open);
+
   useEffect(() => {
     if (!open) return;
-    const previousOverflow = document.body.style.overflow;
     const previousFocus = document.activeElement as HTMLElement | null;
-    document.body.style.overflow = "hidden";
 
     const timer = window.setTimeout(() => {
       if (initialFocus === "none") return;
@@ -78,7 +84,6 @@ export function Modal({
 
     return () => {
       window.clearTimeout(timer);
-      document.body.style.overflow = previousOverflow;
       previousFocus?.focus?.({ preventScroll: true });
     };
   }, [open, initialFocus]);
@@ -130,61 +135,64 @@ export function Modal({
           : "sm:max-w-lg";
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink-950/50 backdrop-blur-[2px] sm:items-center sm:p-4"
-      onMouseDown={(event) => {
-        if (event.target !== event.currentTarget) return;
-        if (!closeOnBackdrop || !canDismiss) return;
-        onClose();
-      }}
-    >
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={description ? descriptionId : undefined}
-        aria-busy={busy || undefined}
-        tabIndex={-1}
-        onKeyDown={trapFocus}
-        className={cn(
-          "fade-in max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-white shadow-2xl outline-none sm:rounded-3xl",
-          sizeClass,
-        )}
-      >
-        <div aria-hidden="true" className="h-1 w-full bg-brand-700" />
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-ink-100 bg-white px-4 py-4 sm:px-5">
-          <div className="min-w-0">
-            <h2 id={titleId} className="text-base font-bold text-ink-900">
-              {title}
-            </h2>
-            {description ? (
-              <p id={descriptionId} className="mt-1 text-xs leading-5 text-ink-500">
-                {description}
-              </p>
+    <Portal>
+      <div className="fixed inset-0 z-modal flex items-end justify-center sm:items-center sm:p-4">
+        <div
+          aria-hidden="true"
+          className="fade-in absolute inset-0 bg-scrim"
+          onMouseDown={(event) => {
+            if (!closeOnBackdrop || !canDismiss) return;
+            if (event.target !== event.currentTarget) return;
+            onClose();
+          }}
+        />
+        <div
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          aria-describedby={description ? descriptionId : undefined}
+          aria-busy={busy || undefined}
+          tabIndex={-1}
+          onKeyDown={trapFocus}
+          className={cn(
+            "fade-in relative max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl border border-ink-200 bg-card text-card-foreground shadow-modal outline-none sm:rounded-2xl",
+            sizeClass,
+          )}
+        >
+          <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-ink-100 bg-card px-4 py-4 sm:px-5">
+            <div className="min-w-0">
+              <h2 id={titleId} className="text-base font-bold text-ink-900">
+                {title}
+              </h2>
+              {description ? (
+                <p id={descriptionId} className="mt-1 text-xs leading-5 text-ink-500">
+                  {description}
+                </p>
+              ) : null}
+            </div>
+            {dismissible ? (
+              <button
+                type="button"
+                onClick={onClose}
+                data-modal-close
+                disabled={busy}
+                className="shrink-0 rounded-lg p-1.5 text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-900 disabled:pointer-events-none disabled:opacity-40"
+                aria-label="بستن"
+              >
+                <Icon name="x" className="h-5 w-5" />
+              </button>
             ) : null}
           </div>
-          {dismissible ? (
-            <button
-              type="button"
-              onClick={onClose}
-              data-modal-close
-              disabled={busy}
-              className="shrink-0 rounded-lg p-1.5 text-ink-400 transition hover:bg-ink-100 hover:text-ink-700 disabled:pointer-events-none disabled:opacity-40"
-              aria-label="بستن"
-            >
-              <Icon name="x" className="h-5 w-5" />
-            </button>
+          <div className="px-4 py-4 sm:px-5">{children}</div>
+          {footer ? (
+            <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-ink-100 bg-card px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
+              {footer}
+            </div>
           ) : null}
         </div>
-        <div className="px-4 py-4 sm:px-5">{children}</div>
-        {footer ? (
-          <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-ink-100 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
-            {footer}
-          </div>
-        ) : null}
       </div>
-    </div>
+    </Portal>
   );
 }
 

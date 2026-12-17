@@ -12,8 +12,8 @@ import { clientIp } from "~/.server/session";
 import { approveRequestSchema, rejectRequestSchema } from "~/shared/schemas";
 import { formatJalali, todayLocalDate } from "~/shared/date";
 import {
-  defaultMembershipRange,
-  membershipRangeText,
+  defaultMembershipEnd,
+  membershipEndDateText,
 } from "~/shared/membership";
 import { toPersianDigits } from "~/shared/persian";
 import {
@@ -36,8 +36,6 @@ import {
   Toast,
 } from "~/components/ui";
 import { Icon } from "~/components/icons";
-import { Timeline } from "~/components/dui/timeline";
-import { DateRangePicker } from "~/components/date-range-picker";
 import { JalaliDatePicker } from "~/components/jalali-date-picker";
 import { MoneyInput } from "~/components/money-input";
 import { formatToman, parseMoney } from "~/lib/format";
@@ -68,7 +66,6 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   if (intent === "approve") {
     const parsed = approveRequestSchema.safeParse({
-      start: body.start,
       end: body.end,
       amount: body.amount,
       paidOn: body.paidOn,
@@ -77,14 +74,14 @@ export async function action({ request, params }: Route.ActionArgs) {
     if (!parsed.success) {
       return {
         ok: false,
-        error: "بازه اعتبار و اطلاعات پرداخت را درست وارد کنید.",
+        error: "تاریخ پایان عضویت و اطلاعات پرداخت را درست وارد کنید.",
         fieldErrors: zodFieldErrors(parsed.error),
       } satisfies ActionResult;
     }
-    const { start, end, ...payment } = parsed.data;
+    const { end, ...payment } = parsed.data;
     const result = await approveRegistrationRequest(
       params.id,
-      { start, end },
+      { end },
       payment,
       admin,
       clientIp(request),
@@ -137,8 +134,7 @@ export default function AdminRequestDetail({
   const rejectHandled = useRef<ActionResult | null>(null);
 
   const [approveOpen, setApproveOpen] = useState(false);
-  const initial = defaultMembershipRange(today);
-  const [range, setRange] = useState(initial);
+  const [endDate, setEndDate] = useState(() => defaultMembershipEnd(today));
   const [amount, setAmount] = useState("");
   const [paidOn, setPaidOn] = useState(today);
   const [paymentNote, setPaymentNote] = useState("");
@@ -149,14 +145,6 @@ export default function AdminRequestDetail({
 
   const meta = REQUEST_STATUS_META[requestRow.status];
   const pending = requestRow.status === "pending";
-  /** Which node of the review timeline is lit: 0 filed, 1 with the manager,
-   *  2 the verdict, 3 the seat is live. */
-  const activeStep =
-    requestRow.status === "pending"
-      ? 1
-      : requestRow.status === "approved"
-        ? 3
-        : 2;
   const busy = fetcher.state !== "idle";
   const rejecting = rejectFetcher.state !== "idle";
 
@@ -191,8 +179,7 @@ export default function AdminRequestDetail({
     fetcher.submit(
       {
         intent: "approve",
-        start: range.start,
-        end: range.end,
+        end: endDate,
         amount,
         paidOn,
         note: paymentNote,
@@ -242,44 +229,6 @@ export default function AdminRequestDetail({
         </Toast>
       ) : null}
 
-      <Card className="mb-4 overflow-hidden">
-        <CardHeader title="مسیر بررسی درخواست" icon="clock" />
-        <div className="p-4 sm:p-5">
-          <Timeline
-            defaultActiveId={activeStep}
-            steps={[
-              {
-                id: 0,
-                label: "۱",
-                title: "ثبت درخواست",
-                description: formatJalali(requestRow.createdAt.slice(0, 10), "weekday"),
-              },
-              {
-                id: 1,
-                label: "۲",
-                title: "بررسی مدیر",
-                description: pending ? "در انتظار بررسی" : "بررسی شد",
-              },
-              {
-                id: 2,
-                label: "۳",
-                title: "نتیجه بررسی",
-                description: pending ? "—" : meta.label,
-              },
-              {
-                id: 3,
-                label: "۴",
-                title: "فعال‌سازی صندلی",
-                description:
-                  requestRow.status === "approved"
-                    ? `صندلی ${toPersianDigits(requestRow.seatNo)} فعال شد`
-                    : "—",
-              },
-            ]}
-          />
-        </div>
-      </Card>
-
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
         <Card className="overflow-hidden lg:col-span-2">
           <CardHeader title="اطلاعات متقاضی" icon="user" />
@@ -294,8 +243,8 @@ export default function AdminRequestDetail({
               { label: "صندلی درخواستی", value: toPersianDigits(requestRow.seatNo) },
               { label: "تاریخ درخواست", value: formatJalali(requestRow.createdAt.slice(0, 10), "weekday") },
             ].map((row) => (
-              <div key={row.label} className="bg-white px-4 py-2.5">
-                <dt className="text-[10px] text-ink-400">{row.label}</dt>
+              <div key={row.label} className="bg-card px-4 py-2.5">
+                <dt className="text-[0.625rem] text-ink-500">{row.label}</dt>
                 <dd className="text-xs font-semibold text-ink-800 tabular">
                   {row.value}
                 </dd>
@@ -303,9 +252,9 @@ export default function AdminRequestDetail({
             ))}
           </dl>
           {requestRow.note ? (
-            <div className="border-t border-ink-100 bg-amber-50/50 px-4 py-3">
-              <p className="text-[10px] font-bold text-amber-700">توضیحات عضو</p>
-              <p className="mt-1 text-[11px] leading-6 text-ink-700">
+            <div className="border-t border-ink-100 bg-warning-50/50 px-4 py-3">
+              <p className="text-[0.625rem] font-bold text-warning-700">توضیحات عضو</p>
+              <p className="mt-1 text-[0.6875rem] leading-6 text-ink-700">
                 {requestRow.note}
               </p>
             </div>
@@ -329,7 +278,7 @@ export default function AdminRequestDetail({
                   className="max-h-80 w-full object-contain"
                 />
               </button>
-              <div className="mt-2 flex items-center justify-between gap-2 text-[10px] text-ink-400">
+              <div className="mt-2 flex items-center justify-between gap-2 text-[0.625rem] text-ink-500">
                 <span className="truncate">{requestRow.receiptName ?? "رسید پرداخت"}</span>
                 <span className="tabular">
                   {requestRow.receiptSize
@@ -339,7 +288,7 @@ export default function AdminRequestDetail({
               </div>
             </div>
           ) : (
-            <div className="px-4 py-10 text-center text-[11px] text-ink-400">
+            <div className="px-4 py-10 text-center text-[0.6875rem] text-ink-500">
               رسیدی ضمیمه نشده است.
             </div>
           )}
@@ -350,12 +299,12 @@ export default function AdminRequestDetail({
         <div className="grid gap-4 lg:grid-cols-2">
           <Card className="overflow-hidden">
             <CardHeader
-              title="تایید و تعیین اعتبار"
-              description="بازه اعتبار عضویت را انتخاب کنید؛ پیش‌فرض ۳۰ روز از امروز است."
+              title="تایید و تعیین تاریخ پایان"
+              description="تاریخ پایان عضویت را انتخاب کنید؛ پیش‌فرض ۳۰ روز از امروز است."
               icon="check-circle"
             />
             <div className="space-y-3 p-4 sm:p-5">
-              <p className="rounded-xl bg-emerald-50 px-3 py-2 text-[11px] leading-5 text-emerald-800">
+              <p className="rounded-xl bg-success-50 px-3 py-2 text-[0.6875rem] leading-5 text-success-800">
                 با تایید، صندلی {toPersianDigits(requestRow.seatNo)} به این عضو
                 اختصاص می‌یابد و کارت عضویت با بارکد دائمی صادر می‌شود.
               </p>
@@ -365,7 +314,7 @@ export default function AdminRequestDetail({
                 icon="check"
                 className="w-full"
                 onClick={() => {
-                  setRange(defaultMembershipRange(today));
+                  setEndDate(defaultMembershipEnd(today));
                   setAmount("");
                   setPaidOn(today);
                   setPaymentNote("");
@@ -373,7 +322,7 @@ export default function AdminRequestDetail({
                   setError(null);
                 }}
               >
-                تایید درخواست و انتخاب بازه
+                تایید درخواست و تعیین تاریخ پایان
               </Button>
             </div>
           </Card>
@@ -421,21 +370,18 @@ export default function AdminRequestDetail({
           <CardHeader title="نتیجه بررسی" icon="shield" />
           <div className="grid gap-3 p-4 sm:grid-cols-3 sm:p-5">
             <div className="rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-2.5">
-              <p className="text-[10px] text-ink-400">وضعیت</p>
+              <p className="text-[0.625rem] text-ink-500">وضعیت</p>
               <p className="mt-0.5 text-xs font-bold text-ink-800">{meta.label}</p>
             </div>
             <div className="rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-2.5">
-              <p className="text-[10px] text-ink-400">بازه اعتبار</p>
-              <p className="mt-0.5 text-[11px] font-bold text-ink-800">
-                {membershipRangeText(
-                  requestRow.membershipStart,
-                  requestRow.membershipEnd,
-                )}
+              <p className="text-[0.625rem] text-ink-500">تاریخ پایان عضویت</p>
+              <p className="mt-0.5 text-[0.6875rem] font-bold text-ink-800">
+                {membershipEndDateText(requestRow.membershipEnd)}
               </p>
             </div>
             <div className="rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-2.5">
-              <p className="text-[10px] text-ink-400">بررسی‌کننده</p>
-              <p className="mt-0.5 text-[11px] font-bold text-ink-800">
+              <p className="text-[0.625rem] text-ink-500">بررسی‌کننده</p>
+              <p className="mt-0.5 text-[0.6875rem] font-bold text-ink-800">
                 {requestRow.reviewedBy ?? "—"}
                 {requestRow.reviewedAt
                   ? ` • ${formatJalali(requestRow.reviewedAt.slice(0, 10))}`
@@ -445,8 +391,8 @@ export default function AdminRequestDetail({
           </div>
           {requestRow.adminNote ? (
             <div className="border-t border-ink-100 px-4 py-3 sm:px-5">
-              <p className="text-[10px] font-bold text-ink-500">یادداشت مدیر</p>
-              <p className="mt-1 text-[11px] leading-6 text-ink-700">
+              <p className="text-[0.625rem] font-bold text-ink-500">یادداشت مدیر</p>
+              <p className="mt-1 text-[0.6875rem] leading-6 text-ink-700">
                 {requestRow.adminNote}
               </p>
             </div>
@@ -460,7 +406,7 @@ export default function AdminRequestDetail({
           if (busy) return;
           setApproveOpen(false);
         }}
-        title="تعیین اعتبار و ثبت پرداخت"
+        title="تعیین تاریخ پایان و ثبت پرداخت"
         description={`${requestRow.firstName} ${requestRow.lastName} — صندلی ${toPersianDigits(requestRow.seatNo)}`}
         busy={busy}
         footer={
@@ -491,24 +437,32 @@ export default function AdminRequestDetail({
             </Toast>
           ) : null}
           <div className="space-y-3">
-            <p className="text-[11px] font-bold text-ink-600">بازه اعتبار عضویت</p>
-            <p className="text-[11px] leading-5 text-ink-500">
-              روز شروع را انتخاب کنید؛ به‌صورت خودکار یک بازه ۳۰ روزه تنظیم می‌شود.
-              با انتخاب روز بعد، تاریخ پایان را دلخواه تغییر دهید.
+            <Field
+              label="تاریخ پایان عضویت"
+              required
+              error={
+                fetcher.data && !fetcher.data.ok
+                  ? fetcher.data.fieldErrors?.end
+                  : undefined
+              }
+            >
+              <JalaliDatePicker
+                value={endDate}
+                onChange={setEndDate}
+                today={today}
+              />
+            </Field>
+            <p className="text-[0.6875rem] leading-5 text-ink-500">
+              عضویت عضو تا این تاریخ فعال است؛ پیش‌فرض ۳۰ روز از امروز است و
+              می‌توانید آن را دلخواه تغییر دهید.
             </p>
-            <DateRangePicker
-              start={range.start}
-              end={range.end}
-              today={today}
-              onChange={(start, end) => setRange({ start, end })}
-            />
           </div>
 
           <div className="space-y-3 border-t border-ink-100 pt-4">
-            <p className="text-[11px] font-bold text-ink-600">
+            <p className="text-[0.6875rem] font-bold text-ink-600">
               اطلاعات پرداخت
             </p>
-            <p className="text-[11px] leading-5 text-ink-500">
+            <p className="text-[0.6875rem] leading-5 text-ink-500">
               با تایید درخواست، این پرداخت در بخش «پرداخت‌ها» ثبت می‌شود.
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -563,7 +517,7 @@ export default function AdminRequestDetail({
               />
             </Field>
             {amount && parseMoney(amount) > 0 ? (
-              <p className="text-[11px] font-semibold text-emerald-700">
+              <p className="text-[0.6875rem] font-semibold text-success-700">
                 مبلغ ثبت‌شده: {formatToman(parseMoney(amount))}
               </p>
             ) : null}
@@ -585,7 +539,7 @@ export default function AdminRequestDetail({
               alt="تصویر رسید پرداخت"
               className="max-h-[70vh] w-full rounded-xl bg-ink-50 object-contain"
             />
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-500">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[0.6875rem] text-ink-500">
               <span className="truncate">{requestRow.receiptName ?? "رسید پرداخت"}</span>
               <a
                 href={`/admin/requests/${requestRow.id}/receipt`}
@@ -598,13 +552,13 @@ export default function AdminRequestDetail({
             </div>
           </>
         ) : (
-          <p className="py-8 text-center text-xs text-ink-400">
+          <p className="py-8 text-center text-xs text-ink-500">
             رسیدی ضمیمه نشده است.
           </p>
         )}
       </Modal>
 
-      <p className="mt-4 flex items-center gap-1 text-[10px] text-ink-400">
+      <p className="mt-4 flex items-center gap-1 text-[0.625rem] text-ink-500">
         <Icon name="ticket" className="h-3.5 w-3.5" />
         کارت عضویت پس از تایید، در پنل عضو و صفحه اختصاصی بارکد قابل مشاهده است.
       </p>

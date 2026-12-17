@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router";
+import { useLocation } from "react-router";
 import { BrandLogo } from "./shell";
+import { BrandMark } from "./brand-mark";
 import { Icon, type IconName } from "./icons";
-import { LogoutButton } from "./logout-button";
+import { UserMenu } from "./user-menu";
+import { GuestAuthButtons } from "./guest-auth-buttons";
 
 const FEATURES: Array<{ icon: IconName; title: string; text: string }> = [
   {
@@ -24,7 +26,8 @@ const FEATURES: Array<{ icon: IconName; title: string; text: string }> = [
 
 /**
  * Shared two-column layout for the login and registration pages so both screens
- * look and feel the same on every screen size.
+ * look and feel the same on every screen size. The brand panel is a fixed navy
+ * surface in both themes, paired with the ivory page canvas.
  */
 export function AuthLayout({
   children,
@@ -37,11 +40,17 @@ export function AuthLayout({
   aside?: boolean;
   /**
    * Set on screens a signed-in member can still reach (e.g. the pending
-   * registration step). The header then shows who is signed in and offers a
-   * way out of the session instead of stranding them on the page.
+   * registration step). The header then shows the account dropdown with the
+   * panel link, theme switch and sign-out instead of loose buttons.
    */
-  account?: { name: string } | null;
+  account?: {
+    name: string;
+    role?: "admin" | "student";
+    meta?: string | null;
+  } | null;
 }) {
+  const { pathname } = useLocation();
+
   // Focused flow (seat + receipt): no marketing panel, the form uses the full
   // available width.
   if (!aside) {
@@ -50,25 +59,18 @@ export function AuthLayout({
         <div className="mx-auto w-full max-w-[96rem]">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
             <BrandLogo />
-            <div className="flex shrink-0 items-center gap-2">
-              {account ? (
-                <span className="hidden max-w-[14rem] truncate rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-ink-600 ring-1 ring-ink-200 lg:block">
-                  {account.name}
-                </span>
-              ) : null}
-              {account ? (
-                <LogoutButton hideLabelOnMobile label="خروج از حساب" />
-              ) : null}
-              <Link
-                to="/"
-                className="text-[11px] font-semibold text-brand-700 hover:underline"
-              >
-                صفحه اصلی
-              </Link>
-            </div>
+            {account ? (
+              <UserMenu
+                role={account.role ?? "student"}
+                name={account.name}
+                meta={account.meta}
+              />
+            ) : (
+              <GuestAuthButtons />
+            )}
           </div>
 
-          <div className="rounded-2xl border border-ink-200 bg-white p-5 shadow-sm shadow-ink-900/[0.04] sm:p-6">
+          <div className="rounded-2xl border border-ink-200 bg-card p-5 shadow-card sm:p-6">
             {children}
           </div>
         </div>
@@ -79,45 +81,45 @@ export function AuthLayout({
   return (
     <div
       className={`min-h-screen bg-ink-100 lg:grid ${
-        wide ? "lg:grid-cols-[0.85fr_1.15fr]" : "lg:grid-cols-[1fr_1.1fr]"
+        wide ? "lg:grid-cols-[0.85fr_1.15fr]" : "lg:grid-cols-[1fr_1.05fr]"
       }`}
     >
-      <aside className="relative hidden overflow-hidden bg-gradient-to-br from-brand-800 via-brand-700 to-[#0f172a] px-10 py-10 text-white lg:flex lg:flex-col lg:justify-between xl:px-14">
+      <aside className="relative hidden overflow-hidden bg-navy px-10 py-10 text-white lg:flex lg:flex-col lg:justify-between xl:px-14">
         <div
           aria-hidden="true"
-          className="dui-glow pointer-events-none absolute -inset-20 opacity-70"
+          className="sarv-stars pointer-events-none absolute inset-0 opacity-[0.05]"
         />
         <div className="relative">
           <BrandLogo light />
         </div>
 
         <div className="relative max-w-lg py-8">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold text-brand-50">
-            <Icon name="spark" className="h-3.5 w-3.5" />
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-navy-800 px-3 py-1.5 text-[0.6875rem] font-semibold text-navy-100">
+            <BrandMark className="h-3.5 w-3.5 text-cypress-soft" />
             سامانه یکپارچه مدیریت کمپ مطالعاتی
           </span>
-          <h1 className="mt-4 text-3xl font-black leading-[1.4] xl:text-4xl">
+          <h1 className="mt-5 text-3xl font-extrabold leading-[1.5] xl:text-[2.375rem] xl:leading-[1.45]">
             حضور، عضویت و پرداخت؛
             <br />
             همه در یک سامانه
           </h1>
-          <p className="mt-3 max-w-md text-sm leading-7 text-brand-100">
+          <p className="mt-4 max-w-md text-sm leading-7 text-navy-100/85">
             ثبت ورود و خروج، مدیریت صندلی‌ها، صدور کارت عضویت با بارکد و
             گزارش‌های دقیق — با به‌روزرسانی زنده.
           </p>
 
-          <ul className="mt-7 space-y-2.5">
+          <ul className="mt-8 space-y-2.5">
             {FEATURES.map((item) => (
               <li
                 key={item.title}
-                className="flex items-start gap-3 rounded-xl bg-white/[0.07] px-3.5 py-3"
+                className="flex items-start gap-3 rounded-xl border border-white/10 bg-navy-800 px-4 py-3"
               >
-                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white">
+                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-cypress-soft">
                   <Icon name={item.icon} className="h-4 w-4" />
                 </span>
                 <div>
-                  <p className="text-[13px] font-extrabold">{item.title}</p>
-                  <p className="mt-0.5 text-[11px] leading-5 text-brand-100/80">
+                  <p className="text-[0.8125rem] font-bold">{item.title}</p>
+                  <p className="mt-1 text-xs leading-5 text-navy-200/85">
                     {item.text}
                   </p>
                 </div>
@@ -126,28 +128,28 @@ export function AuthLayout({
           </ul>
         </div>
 
-        <p className="relative text-[10px] font-medium text-brand-200/80">
+        <p className="relative flex items-center gap-2 text-[0.6875rem] font-medium text-navy-200/80">
+          <BrandMark className="h-3.5 w-3.5 text-cypress-soft" />
           کمپ مطالعاتی دبیرستان شهید دستغیب ۱ — نسخه تحت وب
         </p>
       </aside>
 
       <main className="flex min-h-screen flex-col items-center justify-center px-4 py-8 sm:px-8">
         <div className={`w-full ${wide ? "max-w-[36rem]" : "max-w-[27rem]"}`}>
-          <div className="mb-5 flex items-center justify-between lg:hidden">
+          <div className="mb-5 flex items-center justify-between gap-2 lg:hidden">
             <BrandLogo />
-            <Link
-              to="/"
-              className="text-[11px] font-semibold text-brand-700 hover:underline"
-            >
-              صفحه اصلی
-            </Link>
+            <GuestAuthButtons
+              hideLogin={pathname === "/login"}
+              hideRegister={pathname === "/register"}
+            />
           </div>
 
-          <div className="rounded-2xl border border-ink-200 bg-white p-5 shadow-sm shadow-ink-900/[0.04] sm:p-7">
+          <div className="rounded-2xl border border-ink-200 bg-card p-5 shadow-card sm:p-7">
             {children}
           </div>
 
-          <p className="mt-4 text-center text-[10px] leading-5 text-ink-400">
+          <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[0.6875rem] leading-5 text-ink-500">
+            <BrandMark className="h-3 w-3 text-cypress-600" />
             ورود مدیران نیز از همین صفحه و با نام کاربری مدیریتی انجام می‌شود.
           </p>
         </div>

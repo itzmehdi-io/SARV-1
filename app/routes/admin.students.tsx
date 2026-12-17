@@ -1,6 +1,6 @@
 import type { Route } from "./+types/admin.students";
 import { useState, useEffect, useRef } from "react";
-import { Form, Link, useFetcher, useNavigation, useRevalidator, useSearchParams } from "react-router";
+import { Form, Link, useFetcher, useNavigate, useNavigation, useRevalidator, useSearchParams } from "react-router";
 import { requireAdmin, getParam, getIntParam, mutationGuard, fail, zodFieldErrors } from "~/.server/guards";
 import { getSettings } from "~/.server/services/settings";
 import {
@@ -39,6 +39,7 @@ import { Icon } from "~/components/icons";
 import { formatToman } from "~/lib/format";
 import { PhoneNumber } from "~/components/phone-number";
 import { FileDropzone } from "~/components/dui/file-upload";
+import { isRowNavigationClick } from "~/lib/row-click";
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireAdmin(request);
@@ -184,6 +185,13 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
     : [SUGGESTED_SCHOOL, ...schools];
   const [params] = useSearchParams();
   const [importOpen, setImportOpen] = useState(false);
+  const navigate = useNavigate();
+
+  // Clicking anywhere on a row that is not a control opens the member page.
+  const openRow = (id: string) => (event: React.MouseEvent) => {
+    if (!isRowNavigationClick(event)) return;
+    navigate(`/admin/students/${id}`);
+  };
 
   const queryFor = (updates: Record<string, string | number | undefined>) => {
     const next = new URLSearchParams(params);
@@ -205,7 +213,7 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
             <a
               href="/admin/students/template"
               download
-              className={buttonClass({ variant: "outline", size: "sm" })}
+              className={buttonClass({ variant: "outline", size: "md" })}
             >
               <Icon name="download" className="h-4 w-4" />
               دانلود فایل نمونه
@@ -213,16 +221,16 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
             <Button
               type="button"
               variant="outline"
-              size="sm"
+              size="md"
               icon="clipboard"
               onClick={() => setImportOpen(true)}
             >
               ورود از اکسل
             </Button>
-            <LinkButton to="/admin/cards" icon="printer" variant="outline">
+            <LinkButton to="/admin/cards" icon="printer" variant="outline" size="md">
               چاپ کارتها
             </LinkButton>
-            <LinkButton to="/admin/students/new" icon="plus">
+            <LinkButton to="/admin/students/new" icon="plus" size="md">
               افزودن عضو
             </LinkButton>
           </>
@@ -230,7 +238,13 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
       />
 
       <Card className="mb-4 overflow-hidden" data-tour-id="students-search">
-        <Form method="get" className="flex flex-wrap items-end gap-2 p-3.5 sm:p-4">
+        {/* Keyed by the active filters so clearing them remounts the form and
+            resets every uncontrolled input and dropdown to its empty state. */}
+        <Form
+          method="get"
+          key={`${filters.q}|${filters.grade}|${filters.school}|${filters.active}`}
+          className="flex flex-wrap items-end gap-2 p-3.5 sm:p-4"
+        >
           <Field label="جستجو" htmlFor="student-search" className="min-w-48 flex-1">
             <div className="relative">
               <Input
@@ -240,7 +254,7 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
                 placeholder="نام، کد ملی، صندلی یا تلفن"
                 className="pl-10"
               />
-              <Icon name="search" className="pointer-events-none absolute left-3 top-3 h-4.5 w-4.5 text-ink-400" />
+              <Icon name="search" className="pointer-events-none absolute left-3 top-3 h-4.5 w-4.5 text-ink-500" />
             </div>
           </Field>
           <Field label="پایه" className="w-36">
@@ -298,55 +312,59 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[52rem] border-separate border-spacing-0 text-sm">
                 <thead>
-                  <tr className="bg-ink-50/80 text-[11px] text-ink-500">
-                    <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">نام</th>
-                    <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">کد ملی</th>
-                    <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">صندلی</th>
-                    <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">پایه / مدرسه</th>
-                    <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">آخرین پرداخت</th>
-                    <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">وضعیت</th>
-                    <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">عملیات</th>
+                  <tr className="bg-ink-50/80 text-xs text-ink-500">
+                    <th className="border-b border-ink-200 px-4 py-3 text-right font-semibold">نام</th>
+                    <th className="border-b border-ink-200 px-4 py-3 text-center font-semibold">کد ملی</th>
+                    <th className="border-b border-ink-200 px-4 py-3 text-center font-semibold">صندلی</th>
+                    <th className="border-b border-ink-200 px-4 py-3 text-right font-semibold">پایه / مدرسه</th>
+                    <th className="border-b border-ink-200 px-4 py-3 text-center font-semibold">آخرین پرداخت</th>
+                    <th className="border-b border-ink-200 px-4 py-3 text-center font-semibold">وضعیت</th>
+                    <th className="border-b border-ink-200 px-4 py-3 text-center font-semibold">عملیات</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((row) => (
-                    <tr key={row.id} className="odd:bg-white even:bg-ink-50/40">
-                      <td className="border-b border-ink-100 px-3 py-2.5">
-                        <Link to={`/admin/students/${row.id}`} className="text-xs font-bold text-ink-900 hover:text-brand-700">
+                    <tr
+                      key={row.id}
+                      onClick={openRow(row.id)}
+                      className="cursor-pointer odd:bg-card even:bg-ink-50/40 hover:bg-brand-50/40"
+                    >
+                      <td className="border-b border-ink-100 px-4 py-3">
+                        <Link to={`/admin/students/${row.id}`} className="text-sm font-bold text-ink-900 hover:text-brand-700">
                           {row.firstName} {row.lastName}
                         </Link>
-                        <p className="text-[10px] text-ink-400">
+                        <p className="text-[0.6875rem] text-ink-500">
                           <PhoneNumber value={row.phone} />
                         </p>
                       </td>
-                      <td className="border-b border-ink-100 px-3 py-2.5 text-center text-xs tabular text-ink-600">
+                      <td className="border-b border-ink-100 px-4 py-3 text-center text-sm tabular text-ink-600">
                         {toPersianDigits(row.nationalId)}
                       </td>
-                      <td className="border-b border-ink-100 px-3 py-2.5 text-center">
-                        <span className="inline-flex min-w-8 justify-center rounded-lg bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700">
+                      <td className="border-b border-ink-100 px-4 py-3 text-center">
+                        <span className="inline-flex min-w-9 justify-center rounded-lg bg-brand-50 px-2.5 py-1 text-sm font-bold text-brand-700">
                           {toPersianDigits(row.seatNo)}
                         </span>
                       </td>
-                      <td className="border-b border-ink-100 px-3 py-2.5 text-[11px] text-ink-600">
+                      <td className="border-b border-ink-100 px-4 py-3 text-xs text-ink-600">
                         {row.grade ?? "—"}
-                        <p className="text-[10px] text-ink-400">{row.school ?? "—"}</p>
+                        <p className="text-[0.6875rem] text-ink-500">{row.school ?? "—"}</p>
                       </td>
-                      <td className="border-b border-ink-100 px-3 py-2.5 text-center text-[11px]">
+                      <td className="border-b border-ink-100 px-4 py-3 text-center text-xs">
                         {row.lastPayment ? (
                           <>
                             <span className="font-semibold text-ink-700">{formatToman(row.lastPayment.amount)}</span>
                             <p className="text-xs font-semibold text-ink-600">{formatJalali(row.lastPayment.paidOn)}</p>
                           </>
                         ) : (
-                          <span className="text-ink-400">—</span>
+                          <span className="text-ink-500">—</span>
                         )}
                       </td>
-                      <td className="border-b border-ink-100 px-3 py-2.5 text-center">
-                        <Badge tone={row.isActive ? "green" : "slate"}>
+                      <td className="border-b border-ink-100 px-4 py-3 text-center">
+                        <Badge tone={row.isActive ? "green" : "red"}>
                           {row.isActive ? "فعال" : "غیرفعال"}
                         </Badge>
                       </td>
-                      <td className="border-b border-ink-100 px-3 py-2.5">
+                      <td className="border-b border-ink-100 px-4 py-3">
                         <RowActions id={row.id} active={row.isActive} name={`${row.firstName} ${row.lastName}`} />
                       </td>
                     </tr>
@@ -357,20 +375,24 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
 
             <ul className="divide-y divide-ink-100 md:hidden">
               {rows.map((row) => (
-                <li key={row.id} className="px-4 py-3">
+                <li
+                  key={row.id}
+                  onClick={openRow(row.id)}
+                  className="cursor-pointer px-4 py-3.5 transition-colors hover:bg-brand-50/40"
+                >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <Link to={`/admin/students/${row.id}`} className="text-sm font-bold text-ink-900">
+                      <Link to={`/admin/students/${row.id}`} className="text-[0.9375rem] font-bold text-ink-900">
                         {row.firstName} {row.lastName}
                       </Link>
-                      <p className="mt-0.5 text-[10px] text-ink-400 tabular">
+                      <p className="mt-0.5 text-[0.6875rem] text-ink-500 tabular">
                         کد ملی {toPersianDigits(row.nationalId)} • صندلی {toPersianDigits(row.seatNo)}
                       </p>
-                      <p className="text-[10px] text-ink-400">
+                      <p className="text-[0.6875rem] text-ink-500">
                         {row.grade ?? "—"} • {row.school ?? "—"}
                       </p>
                     </div>
-                    <Badge tone={row.isActive ? "green" : "slate"}>
+                    <Badge tone={row.isActive ? "green" : "red"}>
                       {row.isActive ? "فعال" : "غیرفعال"}
                     </Badge>
                   </div>
@@ -392,12 +414,12 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
               قبلی
             </Link>
           ) : (
-            <span className={buttonClass({ variant: "outline", size: "sm", className: "pointer-events-none opacity-40" })}>
+            <span className="inline-flex h-9 select-none items-center justify-center gap-1.5 rounded-[10px] border border-ink-200 bg-ink-100 px-3 text-xs font-semibold text-ink-600">
               <Icon name="chevron-right" className="h-3.5 w-3.5" />
               قبلی
             </span>
           )}
-          <span className="text-[11px] text-ink-500">
+          <span className="text-xs text-ink-500">
             صفحه {toPersianDigits(page)} از {toPersianDigits(pages)}
           </span>
           {page < pages ? (
@@ -406,17 +428,13 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
               <Icon name="chevron-left" className="h-3.5 w-3.5" />
             </Link>
           ) : (
-            <span className={buttonClass({ variant: "outline", size: "sm", className: "pointer-events-none opacity-40" })}>
+            <span className="inline-flex h-9 select-none items-center justify-center gap-1.5 rounded-[10px] border border-ink-200 bg-ink-100 px-3 text-xs font-semibold text-ink-600">
               بعدی
               <Icon name="chevron-left" className="h-3.5 w-3.5" />
             </span>
           )}
         </div>
       ) : null}
-
-      <p className="mt-4 text-[10px] leading-5 text-ink-400">
-        شماره صندلی اعضای فعال باید یکتا باشد. غیرفعال‌سازی عضو، نشست‌های فعال او را می‌بندد.
-      </p>
 
       <ImportStudentsModal open={importOpen} onClose={() => setImportOpen(false)} />
     </div>
@@ -497,7 +515,7 @@ function ImportStudentsModal({
         <a
           href="/admin/students/template"
           download
-          className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline"
+          className="inline-flex items-center gap-1 text-[0.6875rem] font-bold text-brand-700 hover:underline"
         >
           <Icon name="download" className="h-3.5 w-3.5" />
           دانلود فایل نمونه خالی
@@ -507,7 +525,7 @@ function ImportStudentsModal({
           <Alert tone={data.totalErrors ? "warning" : "success"}>
             <p className="font-bold">{data.message}</p>
             {data.errors?.length ? (
-              <ul className="mt-2 list-inside list-disc space-y-1 text-[11px]">
+              <ul className="mt-2 list-inside list-disc space-y-1 text-[0.6875rem]">
                 {data.errors.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
@@ -553,45 +571,45 @@ function RowActions({ id, active, name }: { id: string; active: boolean; name: s
           : "فعال‌سازی عضو";
 
   return (
-    <div className="flex items-center justify-center gap-1">
+    <div className="flex items-center justify-center gap-1.5">
       <Link
         to={`/admin/students/${id}`}
-        className="rounded-lg p-1.5 text-ink-400 hover:bg-ink-100 hover:text-brand-700"
+        className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-ink-100 hover:text-brand-700"
         aria-label="ویرایش"
         title="ویرایش"
       >
-        <Icon name="edit" className="h-4 w-4" />
+        <Icon name="edit" className="h-5 w-5" />
       </Link>
       <button
         type="button"
         onClick={() => setConfirm("reset")}
-        className="rounded-lg p-1.5 text-ink-400 hover:bg-amber-50 hover:text-amber-700"
+        className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-warning-50 hover:text-warning-700"
         aria-label="بازنشانی رمز"
         title="بازنشانی رمز"
       >
-        <Icon name="eraser" className="h-4 w-4" />
+        <Icon name="eraser" className="h-5 w-5" />
       </button>
       <button
         type="button"
         onClick={() => setConfirm("toggle")}
         className={
           active
-            ? "rounded-lg p-1.5 text-ink-400 hover:bg-rose-50 hover:text-rose-600"
-            : "rounded-lg p-1.5 text-ink-400 hover:bg-emerald-50 hover:text-emerald-700"
+            ? "inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-danger-50 hover:text-danger-600"
+            : "inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-success-50 hover:text-success-700"
         }
         aria-label={active ? "غیرفعال‌سازی" : "فعال‌سازی"}
         title={active ? "غیرفعال‌سازی" : "فعال‌سازی"}
       >
-        <Icon name="lock" className="h-4 w-4" />
+        <Icon name="lock" className="h-5 w-5" />
       </button>
       <button
         type="button"
         onClick={() => setConfirm("delete")}
-        className="rounded-lg p-1.5 text-ink-400 hover:bg-rose-50 hover:text-rose-600"
+        className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-danger-50 hover:text-danger-600"
         aria-label="حذف کاربر"
         title="حذف کاربر"
       >
-        <Icon name="trash" className="h-4 w-4" />
+        <Icon name="trash" className="h-5 w-5" />
       </button>
 
       <ConfirmDialog

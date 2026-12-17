@@ -72,9 +72,9 @@ export async function loader({ request }: Route.LoaderArgs) {
       ),
     ],
     totalStudents: recent.total,
-    pendingRequests: pendingRequests.slice(0, 5),
+    pendingRequests: pendingRequests.slice(0, 3),
     pendingCount: pendingRequests.length,
-    pendingPunches: pendingPunches.slice(0, 5),
+    pendingPunches: pendingPunches.slice(0, 3),
     pendingPunchCount: pendingPunches.length,
     requireAttendanceApproval: settings.requireAttendanceApproval,
     trend,
@@ -137,35 +137,161 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
         )}
       </div>
 
-      <div className="mb-4 grid items-start gap-3 lg:grid-cols-2">
-        <KpiChart
-          label="اعضای دارای ورود در ۷ روز اخیر"
-          locale="fa-IR"
-          data={trend.map((t) => ({
-            id: t.date,
-            label: formatJalali(t.date, "monthDay"),
-            value: t.count,
-          }))}
-          formatPoint={(point, value) => `${value} نفر در ${point.label}`}
-          className="w-full"
-        />
-        <ChartCard
-          title="پراکندگی حضور هفته"
-          caption="نفر / روز"
-          locale="fa-IR"
-          data={trend.map((t) => ({
-            id: t.date,
-            label: formatJalali(t.date, "monthDay"),
-            value: t.count,
-          }))}
-          className="w-full"
-        />
-      </div>
+      <Card className="mb-4 overflow-hidden" data-tour-id="admin-requests">
+        <div
+          className={
+            requireAttendanceApproval ? "grid lg:grid-cols-2" : undefined
+          }
+        >
+          <section
+            className={
+              requireAttendanceApproval
+                ? "border-b border-ink-100 lg:border-b-0 lg:border-e"
+                : undefined
+            }
+          >
+            <CardHeader
+              title="درخواست‌های ثبت نام"
+              description="آخرین درخواست‌های ثبت‌نام و تمدید عضویت"
+              icon="ticket"
+              action={
+                <div className="flex items-center gap-2">
+                  <Badge tone="amber">
+                    {toPersianDigits(pendingCount)} در انتظار
+                  </Badge>
+                  <Link
+                    to="/admin/requests"
+                    className="flex items-center gap-1 text-[0.6875rem] font-bold text-brand-700 hover:underline"
+                  >
+                    همه درخواست‌ها
+                    <Icon name="chevron-left" className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              }
+            />
+            {reloading ? (
+              <ListSkeleton rows={3} />
+            ) : pendingRequests.length === 0 ? (
+              <EmptyState
+                title="درخواستی در انتظار نیست"
+                description="تمام درخواست‌های ثبت‌نام بررسی شده‌اند."
+                icon="check-circle"
+              />
+            ) : (
+              <>
+                <ul className="divide-y divide-ink-100">
+                  {pendingRequests.map((row) => (
+                    <li
+                      key={row.id}
+                      className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-bold text-ink-800">
+                          {row.firstName} {row.lastName}
+                        </p>
+                        <p className="mt-0.5 text-[0.625rem] text-ink-500">
+                          صندلی {toPersianDigits(row.seatNo)} •{" "}
+                          {formatJalali(row.createdAt.slice(0, 10))}
+                        </p>
+                      </div>
+                      <Link
+                        to={`/admin/requests/${row.id}`}
+                        className="text-[0.6875rem] font-bold text-brand-700 hover:underline"
+                      >
+                        بررسی درخواست
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                {pendingCount > pendingRequests.length ? (
+                  <Link
+                    to="/admin/requests"
+                    className="flex items-center justify-center gap-1 border-t border-ink-100 px-4 py-3 text-[0.6875rem] font-bold text-brand-700 transition-colors hover:bg-brand-50/40 hover:underline"
+                  >
+                    و {toPersianDigits(pendingCount - pendingRequests.length)} درخواست دیگر
+                    <Icon name="chevron-left" className="h-3.5 w-3.5" />
+                  </Link>
+                ) : null}
+              </>
+            )}
+          </section>
+
+          {requireAttendanceApproval ? (
+            <section>
+              <CardHeader
+                title="درخواست‌های ثبت حضور"
+                description="ثبت‌های خودکار امروز در انتظار تایید"
+                icon="clock"
+                action={
+                  <div className="flex items-center gap-2">
+                    <Badge tone="amber">
+                      {toPersianDigits(pendingPunchCount)} در انتظار
+                    </Badge>
+                    <Link
+                      to="/admin/attendance"
+                      className="flex items-center gap-1 text-[0.6875rem] font-bold text-brand-700 hover:underline"
+                    >
+                      مدیریت حضور
+                      <Icon name="chevron-left" className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                }
+              />
+              {reloading ? (
+                <ListSkeleton rows={3} />
+              ) : pendingPunches.length === 0 ? (
+                <EmptyState
+                  title="درخواستی در انتظار نیست"
+                  description="همه ثبت‌های حضور امروز بررسی شده‌اند."
+                  icon="check-circle"
+                />
+              ) : (
+                <>
+                  <ul className="divide-y divide-ink-100">
+                    {pendingPunches.map((item) => (
+                      <li
+                        key={`${item.id}:${item.action}`}
+                        className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold text-ink-800">
+                            {item.firstName} {item.lastName}
+                          </p>
+                          <p className="mt-0.5 text-[0.625rem] text-ink-500">
+                            {PUNCH_STEP_LABELS[item.action]} • صندلی{" "}
+                            {toPersianDigits(item.seatNo)} • ساعت{" "}
+                            {toPersianDigits(localTimeString(item.at, timeZone))}
+                          </p>
+                        </div>
+                        <Link
+                          to="/admin/attendance"
+                          className="text-[0.6875rem] font-bold text-brand-700 hover:underline"
+                        >
+                          بررسی حضور
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  {pendingPunchCount > pendingPunches.length ? (
+                    <Link
+                      to="/admin/attendance"
+                      className="flex items-center justify-center gap-1 border-t border-ink-100 px-4 py-3 text-[0.6875rem] font-bold text-brand-700 transition-colors hover:bg-brand-50/40 hover:underline"
+                    >
+                      و {toPersianDigits(pendingPunchCount - pendingPunches.length)} درخواست دیگر
+                      <Icon name="chevron-left" className="h-3.5 w-3.5" />
+                    </Link>
+                  ) : null}
+                </>
+              )}
+            </section>
+          ) : null}
+        </div>
+      </Card>
 
       <div className="mb-4">
         <Card className="overflow-hidden" data-tour-id="admin-present-table">
           <CardHeader
-            title="اعضای دارای ورود امروز"
+            title="حاضرین امروز"
             icon="users"
             action={
               <div className="flex items-center gap-2">
@@ -175,7 +301,7 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
                 <Badge tone="green">
                   {toPersianDigits(stats.present)} حاضر الان
                 </Badge>
-                <Link to="/admin/attendance" className="flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline">
+                <Link to="/admin/attendance" className="flex items-center gap-1 text-[0.6875rem] font-bold text-brand-700 hover:underline">
                   مدیریت حضور
                   <Icon name="chevron-left" className="h-3.5 w-3.5" />
                 </Link>
@@ -205,6 +331,7 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
                 if (completed || pending) {
                   return (
                     <span
+                      data-row-ignore
                       title={
                         pending
                           ? "ثبت ورود یا خروج این عضو در انتظار تایید است."
@@ -228,7 +355,7 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
                   <Button
                     type="button"
                     onClick={() => openPunch(row)}
-                    variant={inside ? "danger" : "success"}
+                    variant={inside ? "outline" : "success"}
                     size="xs"
                     icon={inside ? "logout" : "plus"}
                   >
@@ -240,137 +367,33 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
           )}
         </Card>
       </div>
-      <Card className="mb-4 overflow-hidden" data-tour-id="admin-requests">
-        <div
-          className={
-            requireAttendanceApproval ? "grid lg:grid-cols-2" : undefined
-          }
-        >
-          <section
-            className={
-              requireAttendanceApproval
-                ? "border-b border-ink-100 lg:border-b-0 lg:border-e"
-                : undefined
-            }
-          >
-            <CardHeader
-              title="درخواست‌های ثبت نام"
-              description="آخرین درخواست‌های ثبت‌نام و تمدید عضویت"
-              icon="ticket"
-              action={
-                <div className="flex items-center gap-2">
-                  <Badge tone="amber">
-                    {toPersianDigits(pendingCount)} در انتظار
-                  </Badge>
-                  <Link
-                    to="/admin/requests"
-                    className="flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline"
-                  >
-                    همه درخواست‌ها
-                    <Icon name="chevron-left" className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-              }
-            />
-            {reloading ? (
-              <ListSkeleton rows={3} />
-            ) : pendingRequests.length === 0 ? (
-              <EmptyState
-                title="درخواستی در انتظار نیست"
-                description="تمام درخواست‌های ثبت‌نام بررسی شده‌اند."
-                icon="check-circle"
-              />
-            ) : (
-              <ul className="divide-y divide-ink-100">
-                {pendingRequests.map((row) => (
-                  <li
-                    key={row.id}
-                    className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-ink-800">
-                        {row.firstName} {row.lastName}
-                      </p>
-                      <p className="mt-0.5 text-[10px] text-ink-500">
-                        صندلی {toPersianDigits(row.seatNo)} •{" "}
-                        {formatJalali(row.createdAt.slice(0, 10))}
-                      </p>
-                    </div>
-                    <Link
-                      to={`/admin/requests/${row.id}`}
-                      className="text-[11px] font-bold text-brand-700 hover:underline"
-                    >
-                      بررسی درخواست
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
 
-          {requireAttendanceApproval ? (
-            <section>
-              <CardHeader
-                title="درخواست‌های ثبت حضور"
-                description="ثبت‌های خودکار امروز در انتظار تایید"
-                icon="clock"
-                action={
-                  <div className="flex items-center gap-2">
-                    <Badge tone="amber">
-                      {toPersianDigits(pendingPunchCount)} در انتظار
-                    </Badge>
-                    <Link
-                      to="/admin/attendance"
-                      className="flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline"
-                    >
-                      مدیریت حضور
-                      <Icon name="chevron-left" className="h-3.5 w-3.5" />
-                    </Link>
-                  </div>
-                }
-              />
-              {reloading ? (
-                <ListSkeleton rows={3} />
-              ) : pendingPunches.length === 0 ? (
-                <EmptyState
-                  title="درخواستی در انتظار نیست"
-                  description="همه ثبت‌های حضور امروز بررسی شده‌اند."
-                  icon="check-circle"
-                />
-              ) : (
-                <ul className="divide-y divide-ink-100">
-                  {pendingPunches.map((item) => (
-                    <li
-                      key={`${item.id}:${item.action}`}
-                      className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-bold text-ink-800">
-                          {item.firstName} {item.lastName}
-                        </p>
-                        <p className="mt-0.5 text-[10px] text-ink-500">
-                          {PUNCH_STEP_LABELS[item.action]} • صندلی{" "}
-                          {toPersianDigits(item.seatNo)} • ساعت{" "}
-                          {toPersianDigits(localTimeString(item.at, timeZone))}
-                        </p>
-                      </div>
-                      <Link
-                        to="/admin/attendance"
-                        className="text-[11px] font-bold text-brand-700 hover:underline"
-                      >
-                        بررسی حضور
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          ) : null}
-        </div>
-      </Card>
+      <div className="mb-4 grid items-start gap-3 lg:grid-cols-2">
+        <KpiChart
+          label="اعضای دارای ورود در ۷ روز اخیر"
+          locale="fa-IR"
+          data={trend.map((t) => ({
+            id: t.date,
+            label: formatJalali(t.date, "monthDay"),
+            value: t.count,
+          }))}
+          formatPoint={(point, value) => `${value} نفر در ${point.label}`}
+          className="w-full"
+        />
+        <ChartCard
+          title="پراکندگی حضور هفته"
+          caption="نفر / روز"
+          locale="fa-IR"
+          data={trend.map((t) => ({
+            id: t.date,
+            label: formatJalali(t.date, "monthDay"),
+            value: t.count,
+          }))}
+          className="w-full"
+        />
+      </div>
 
-
-      <p className="mt-4 text-[10px] text-ink-400">
+      <p className="mt-4 text-[0.625rem] text-ink-500">
         منطقه زمانی کمپ: {timeZone} • تاریخ امروز: {formatJalali(date)}
       </p>
 
@@ -386,5 +409,4 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
     </div>
   );
 }
-
 

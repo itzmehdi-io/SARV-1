@@ -19,14 +19,14 @@ import {
   updateStudentMembership,
 } from "~/.server/services/registrations";
 import {
-  membershipRangeSchema,
+  membershipEndSchema,
   paymentSchema,
   studentUpdateSchema,
 } from "~/shared/schemas";
 import { formatJalali, localTimeString, todayLocalDate } from "~/shared/date";
 import {
-  defaultMembershipRange,
-  membershipRangeText,
+  defaultMembershipEnd,
+  membershipEndText,
   membershipState,
 } from "~/shared/membership";
 import { toPersianDigits } from "~/shared/persian";
@@ -48,7 +48,6 @@ import {
   Toast,
 } from "~/components/ui";
 import { JalaliDatePicker } from "~/components/jalali-date-picker";
-import { DateRangePicker } from "~/components/date-range-picker";
 import { MoneyInput } from "~/components/money-input";
 import { StudentForm, type StudentFormValues } from "~/components/student-form";
 import { formatDurationFa } from "~/shared/date";
@@ -56,10 +55,6 @@ import { formatNationalId, formatToman } from "~/lib/format";
 import { PhoneNumber } from "~/components/phone-number";
 import { PasswordReveal } from "~/components/password-reveal";
 import { MembershipCard } from "~/components/membership-card";
-import {
-  CardCodeSwitch,
-  useCardCodeType,
-} from "~/components/card-code-switcher";
 import { buildState } from "~/shared/attendance";
 import { QuickAttendanceModal } from "~/components/quick-attendance";
 
@@ -183,19 +178,18 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   if (intent === "membership") {
-    const parsed = membershipRangeSchema.safeParse({
-      start: form.get("start"),
+    const parsed = membershipEndSchema.safeParse({
       end: form.get("end"),
     });
     if (!parsed.success) {
       return {
-        ...fail("بازه اعتبار معتبر نیست.", zodFieldErrors(parsed.error)),
+        ...fail("تاریخ پایان عضویت معتبر نیست.", zodFieldErrors(parsed.error)),
         intent,
       };
     }
     const result = await updateStudentMembership(id, parsed.data, admin);
     return result.ok
-      ? { ok: true as const, message: "بازه اعتبار عضویت ذخیره شد.", intent }
+      ? { ok: true as const, message: "تاریخ پایان عضویت ذخیره شد.", intent }
       : { ...fail(result.error), intent };
   }
 
@@ -233,7 +227,6 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
     cardToken,
     passUrl,
   } = loaderData;
-  const [codeType, setCodeType] = useCardCodeType();
   const [confirm, setConfirm] = useState<
     null | "toggle" | "reset" | "delete" | "card-token"
   >(null);
@@ -247,7 +240,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
     student.membershipEnd,
     today,
   );
-  const defaultRange = defaultMembershipRange(today);
+  const defaultEnd = defaultMembershipEnd(today);
 
   const values: StudentFormValues = {
     firstName: student.firstName,
@@ -290,8 +283,8 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
   }, [actionData]);
 
   return (
-    <div>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <LinkButton to="/admin/students" variant="outline" size="sm" icon="chevron-right">
           بازگشت به لیست اعضا
         </LinkButton>
@@ -319,7 +312,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
         title={`${student.firstName} ${student.lastName}`}
         description={`کد ملی ${formatNationalId(student.nationalId)} • صندلی ${toPersianDigits(student.seatNo)}`}
         actions={
-          <Badge tone={student.isActive ? "green" : "slate"} dot>
+          <Badge tone={student.isActive ? "green" : "red"} dot>
             {student.isActive ? "فعال" : "غیرفعال"}
           </Badge>
         }
@@ -339,8 +332,8 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
         </Toast>
       ) : null}
 
-      <div className="mb-4 grid gap-4 md:grid-cols-[1.6fr_1fr]">
-        <Card className="overflow-hidden">
+      <div className="grid gap-3 md:grid-cols-[1.6fr_1fr]">
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader title="اطلاعات عضو" icon="user" />
           <dl className="grid grid-cols-1 gap-px bg-ink-100 sm:grid-cols-2">
             {[
@@ -353,28 +346,28 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
               { label: "تاریخ عضویت", value: formatJalali(student.createdAt.slice(0, 10)) },
               { label: "آخرین ویرایش", value: formatJalali(student.updatedAt.slice(0, 10)) },
             ].map((row) => (
-              <div key={row.label} className="bg-white px-4 py-2.5">
-                <dt className="text-[10px] text-ink-400">{row.label}</dt>
+              <div key={row.label} className="bg-card px-3.5 py-2">
+                <dt className="text-[0.625rem] text-ink-500">{row.label}</dt>
                 <dd className="text-xs font-semibold text-ink-800 tabular">{row.value}</dd>
               </div>
             ))}
           </dl>
         </Card>
 
-        <Card className="overflow-hidden">
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader title="حساب کاربری" icon="shield" />
           <div className="divide-y divide-ink-100">
-            <div className="flex items-center justify-between gap-2 px-4 py-3">
-              <span className="text-[11px] text-ink-500">نام کاربری</span>
+            <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+              <span className="text-[0.6875rem] text-ink-500">نام کاربری</span>
               <span className="text-xs font-bold text-ink-800 tabular">
                 {formatNationalId(student.username)}
               </span>
             </div>
-            <div className="flex items-center justify-between gap-2 px-4 py-3">
-              <span className="text-[11px] text-ink-500">رمز عبور</span>
+            <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+              <span className="text-[0.6875rem] text-ink-500">رمز عبور</span>
               <PasswordReveal password={student.passwordPlain} />
             </div>
-            <div className="space-y-2 p-3">
+            <div className="space-y-2 p-2.5">
               <Button
                 type="button"
                 variant="outline"
@@ -410,7 +403,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
         </Card>
       </div>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-5">
         <Stat label="حضور امروز" value={<span className="text-base">{stateText(todayState)}</span>} icon="clock" tone="brand" />
         <Stat
           label="تاریخ آخرین پرداخت"
@@ -428,7 +421,10 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
         <Stat label="آخرین ورود" value={student.lastLoginAt ? formatJalali(student.lastLoginAt.slice(0, 10)) : "—"} icon="lock" tone="amber" />
       </div>
 
-      <Card className="mb-4 overflow-hidden">
+      {/* Latest attendance sits beside the membership card: the two boxes
+          complement each other and together take one row instead of two. */}
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+        <Card className="min-w-0 overflow-hidden">
         <CardHeader
           title="آخرین سوابق حضور"
           description={`${toPersianDigits(historyTotal)} رکورد`}
@@ -436,7 +432,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
           action={
             <Link
               to={`/admin/attendance?q=${encodeURIComponent(student.lastName)}&date=${today}`}
-              className="text-[11px] font-bold text-brand-700 hover:underline"
+              className="text-[0.6875rem] font-bold text-brand-700 hover:underline"
             >
               مدیریت حضور
             </Link>
@@ -456,37 +452,28 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
         ) : (
           <ul className="divide-y divide-ink-100">
             {history.slice(0, 6).map((row) => (
-              <li key={row.id} className="flex items-center justify-between gap-2 px-4 py-2.5">
+              <li key={row.id} className="flex items-center justify-between gap-2 px-3.5 py-2">
                 <div>
-                  <p className="text-[11px] font-bold text-ink-800">
+                  <p className="text-[0.6875rem] font-bold text-ink-800">
                     {formatJalali(row.localDate, "weekday")}
                   </p>
                 </div>
-                <span className="text-[10px] text-ink-500">{formatDurationFa(row.minutes)}</span>
+                <span className="text-[0.625rem] text-ink-500">{formatDurationFa(row.minutes)}</span>
               </li>
             ))}
           </ul>
         )}
-      </Card>
+        </Card>
 
-      {cardToken && passUrl ? (
-        <Card className="mb-4 overflow-hidden">
+        {cardToken && passUrl ? (
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader
             title="کارت عضویت"
-            description={membershipRangeText(
-              student.membershipStart,
-              student.membershipEnd,
-            )}
+            description={membershipEndText(student.membershipEnd)}
             icon="card"
           />
-          <div className="p-3 sm:p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-ink-600">
-                نوع کد روی کارت
-              </span>
-              <CardCodeSwitch value={codeType} onChange={setCodeType} />
-            </div>
-            <div className="mx-auto max-w-md">
+          <div className="p-3">
+            <div className="mx-auto w-full max-w-md">
               <MembershipCard
                 student={{
                   firstName: student.firstName,
@@ -499,12 +486,10 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
                   membershipEnd: student.membershipEnd,
                   token: cardToken,
                 }}
-                campName={settings.campName}
                 passUrl={passUrl}
-                codeType={codeType}
               />
             </div>
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
               <LinkButton
                 to={`/admin/students/${student.id}/card`}
                 variant="outline"
@@ -523,13 +508,13 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
                 بازتولید توکن کارت
               </Button>
             </div>
-            <p className="mt-2 text-center text-[10px] leading-5 text-ink-400">
+            <p className="mt-2 text-center text-[0.625rem] leading-5 text-ink-500">
               با بازتولید توکن، کارت و لینک ثبت سریع قبلی فوراً باطل می‌شوند.
             </p>
           </div>
         </Card>
       ) : (
-        <Card className="mb-4 overflow-hidden">
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader title="کارت عضویت" icon="card" />
           <EmptyState
             title="کارت عضویت صادر نشده"
@@ -537,17 +522,19 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
             icon="card"
           action={
             <Button type="button" size="sm" variant="outline" icon="seat" onClick={() => setMembershipOpen(true)}>
-              تعیین اعتبار عضویت
+              تعیین تاریخ پایان عضویت
             </Button>
           }
           />
         </Card>
       )}
+      </div>
 
-      <Card className="mb-4 overflow-hidden">
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        <Card className="min-w-0 overflow-hidden">
         <CardHeader
           title="اعتبار عضویت"
-          description={membershipRangeText(student.membershipStart, student.membershipEnd)}
+          description={membershipEndText(student.membershipEnd)}
           icon="ticket"
           action={
             <Button
@@ -557,29 +544,21 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
               icon="calendar"
               onClick={() => setMembershipOpen(true)}
             >
-              تعیین / ویرایش اعتبار
+              تعیین / ویرایش تاریخ پایان
             </Button>
           }
         />
-        <div className="grid gap-3 p-4 sm:grid-cols-3 sm:p-5">
-          <div className="rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-2.5">
-            <p className="text-[10px] text-ink-400">تاریخ شروع</p>
-            <p className="mt-0.5 text-xs font-bold text-ink-800 tabular">
-              {student.membershipStart
-                ? formatJalali(student.membershipStart, "numeric")
-                : "—"}
-            </p>
-          </div>
-          <div className="rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-2.5">
-            <p className="text-[10px] text-ink-400">تاریخ پایان</p>
+        <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2">
+          <div className="rounded-lg border border-ink-200 bg-ink-50/60 px-2.5 py-2">
+            <p className="text-[0.625rem] text-ink-500">تاریخ پایان عضویت</p>
             <p className="mt-0.5 text-xs font-bold text-ink-800 tabular">
               {student.membershipEnd
                 ? formatJalali(student.membershipEnd, "numeric")
                 : "—"}
             </p>
           </div>
-          <div className="rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-2.5">
-            <p className="text-[10px] text-ink-400">وضعیت</p>
+          <div className="rounded-lg border border-ink-200 bg-ink-50/60 px-2.5 py-2">
+            <p className="text-[0.625rem] text-ink-500">وضعیت</p>
             <p className="mt-0.5 text-xs font-bold text-ink-800">
               {membershipInfo.state === "active"
                 ? `${toPersianDigits(membershipInfo.daysLeft ?? 0)} روز باقی مانده`
@@ -589,27 +568,11 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
             </p>
           </div>
         </div>
-      </Card>
+        </Card>
 
-      <Card className="mb-4 overflow-hidden" id="student-edit">
-        <CardHeader title="ویرایش اطلاعات" icon="edit" />
-        <div className="p-4 sm:p-5">
-          <StudentForm
-            mode="edit"
-            values={values}
-            settings={settings}
-            fieldErrors={
-              actionData && !actionData.ok && "intent" in actionData && actionData.intent === "update"
-                ? actionData.fieldErrors
-                : undefined
-            }
-          />
-        </div>
-      </Card>
-
-      <Card className="mb-4 overflow-hidden">
-        <CardHeader
-          title="پرداخت‌ها"
+        <Card className="min-w-0 overflow-hidden">
+          <CardHeader
+            title="پرداخت‌ها"
           description={`مجموع ${formatToman(totalPaid)}`}
           icon="card"
           action={
@@ -632,24 +595,42 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
         ) : (
           <ul className="divide-y divide-ink-100">
             {payments.slice(0, 6).map((payment) => (
-              <li key={payment.id} className="flex items-center justify-between gap-2 px-4 py-3">
+              <li key={payment.id} className="flex items-center justify-between gap-2 px-3.5 py-2.5">
                 <div>
                   <p className="text-xs font-bold text-ink-800">{formatToman(payment.amount)}</p>
-                  <p className="text-[10px] text-ink-400">{formatJalali(payment.paidOn)}</p>
+                  <p className="text-[0.625rem] text-ink-500">{formatJalali(payment.paidOn)}</p>
                 </div>
                 {payment.note ? (
-                  <p className="max-w-40 truncate text-[10px] text-ink-400">{payment.note}</p>
+                  <p className="max-w-40 truncate text-[0.625rem] text-ink-500">{payment.note}</p>
                 ) : null}
               </li>
             ))}
           </ul>
         )}
-        <div className="border-t border-ink-100 px-4 py-2.5 text-center">
-          <Link to={`/admin/payments?studentId=${student.id}`} className="text-[11px] font-bold text-brand-700 hover:underline">
+        <div className="border-t border-ink-100 px-3.5 py-2 text-center">
+          <Link to={`/admin/payments?studentId=${student.id}`} className="text-[0.6875rem] font-bold text-brand-700 hover:underline">
             مشاهده همه پرداخت‌های این عضو
           </Link>
         </div>
+        </Card>
+      </div>
+
+      <Card className="min-w-0 overflow-hidden" id="student-edit">
+        <CardHeader title="ویرایش اطلاعات" icon="edit" />
+        <div className="p-3 sm:p-4">
+          <StudentForm
+            mode="edit"
+            values={values}
+            settings={settings}
+            fieldErrors={
+              actionData && !actionData.ok && "intent" in actionData && actionData.intent === "update"
+                ? actionData.fieldErrors
+                : undefined
+            }
+          />
+        </div>
       </Card>
+
 
       <Modal
         open={confirm !== null}
@@ -736,8 +717,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
         open={membershipOpen}
         onClose={() => setMembershipOpen(false)}
         today={today}
-        initialStart={student.membershipStart ?? defaultRange.start}
-        initialEnd={student.membershipEnd ?? defaultRange.end}
+        initialEnd={student.membershipEnd ?? defaultEnd}
         name={`${student.firstName} ${student.lastName}`}
       />
 
@@ -843,29 +823,24 @@ function MembershipModal({
   open,
   onClose,
   today,
-  initialStart,
   initialEnd,
   name,
 }: {
   open: boolean;
   onClose: () => void;
   today: string;
-  initialStart: string;
   initialEnd: string;
   name: string;
 }) {
   const fetcher = useFetcher<ActionResult>();
-  const [range, setRange] = useState({
-    start: initialStart,
-    end: initialEnd,
-  });
+  const [endDate, setEndDate] = useState(initialEnd);
   const handled = useRef<ActionResult | null>(null);
   const busy = fetcher.state !== "idle";
 
   useEffect(() => {
     if (!open) return;
-    setRange({ start: initialStart, end: initialEnd });
-  }, [open, initialStart, initialEnd]);
+    setEndDate(initialEnd);
+  }, [open, initialEnd]);
 
   useEffect(() => {
     const data = fetcher.data;
@@ -881,7 +856,7 @@ function MembershipModal({
         if (busy) return;
         onClose();
       }}
-      title="تعیین اعتبار عضویت"
+      title="تعیین تاریخ پایان عضویت"
       description={name}
       footer={
         <>
@@ -901,14 +876,13 @@ function MembershipModal({
               fetcher.submit(
                 {
                   intent: "membership",
-                  start: range.start,
-                  end: range.end,
+                  end: endDate,
                 },
                 { method: "post" },
               )
             }
           >
-            ذخیره اعتبار
+            ذخیره تاریخ پایان
           </Button>
         </>
       }
@@ -919,16 +893,13 @@ function MembershipModal({
             {fetcher.data.error}
           </Toast>
         ) : null}
-        <p className="text-[11px] leading-5 text-ink-500">
-          با انتخاب روز شروع، بازه ۳۰ روزه به‌صورت خودکار تنظیم می‌شود. برای بازه
-          دلخواه، روز پایان را انتخاب کنید.
+        <Field label="تاریخ پایان عضویت" required>
+          <JalaliDatePicker value={endDate} onChange={setEndDate} today={today} />
+        </Field>
+        <p className="text-[0.6875rem] leading-5 text-ink-500">
+          عضویت عضو تا این تاریخ فعال است؛ پیش‌فرض ۳۰ روز از امروز است و
+          می‌توانید آن را دلخواه تغییر دهید.
         </p>
-        <DateRangePicker
-          start={range.start}
-          end={range.end}
-          today={today}
-          onChange={(start, end) => setRange({ start, end })}
-        />
       </div>
     </Modal>
   );

@@ -193,7 +193,7 @@ export function ChartCard({
     <div
       {...slotProps?.root}
       className={cn(
-        "w-full max-w-lg rounded-[30px] bg-accent p-2.5 text-foreground smooth-shadow-ring-lg",
+        "w-full max-w-lg rounded-2xl border border-ink-200 bg-card p-2 text-card-foreground shadow-card",
         className,
         classNames?.root,
       )}
@@ -231,7 +231,7 @@ export function ChartCard({
                   >
                     {action.icon}
                     {action.badge !== undefined && action.badge !== null && (
-                      <span className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-destructive px-1 text-[11px] font-bold text-white ring-3 leading-none ring-accent">
+                      <span className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-destructive px-1 text-[0.6875rem] font-bold text-white ring-3 leading-none ring-accent">
                         {action.badge}
                       </span>
                     )}
@@ -243,7 +243,7 @@ export function ChartCard({
 
       {/* The header sits on the base; the figures and chart on a raised
           card, like the Date Range Picker's calendar. */}
-      <div className="rounded-[22px] bg-background p-5 shadow-subtle">
+      <div className="rounded-xl bg-background p-5">
         <p className="text-sm text-muted-foreground">{caption}</p>
         <p className="mt-1 text-5xl tracking-tight tabular-nums">
           <SplitNumber

@@ -373,20 +373,24 @@ export async function punchStudent(
 
   const workDay = workDayFor(settings, date);
   const currentTime = localTimeString(now, settings.timezone);
-  // A submitted time is a manual correction: it may be outside working hours
-  // or even on a disabled day, but it must never point to the future.
   const manual = Boolean(timeInput);
   const chosenTime = manual ? timeInput! : currentTime;
 
-  if (!manual) {
-    if (!workDay.enabled) {
-      return {
-        ok: false,
-        error: "کمپ مطالعاتی در این روز فعال نیست.",
-        state: before,
-        date,
-      };
-    }
+  // A day the camp is closed accepts no self-service punch at all — not even
+  // with a manually entered time. Only an admin at the desk (byAdmin) can
+  // record attendance on such a day.
+  if (!options.byAdmin && !workDay.enabled) {
+    return {
+      ok: false,
+      error: "کمپ مطالعاتی در این روز فعال نیست؛ ثبت ورود و خروج بسته است.",
+      state: before,
+      date,
+    };
+  }
+
+  // On an active day a submitted time is a manual correction: it may be
+  // outside working hours, but it must never point to the future.
+  if (!manual && !options.byAdmin) {
     const nowMinutes = clockToMinutes(currentTime);
     if (nowMinutes < clockToMinutes(workDay.start)) {
       return {

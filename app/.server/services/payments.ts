@@ -181,3 +181,73 @@ export async function createPayment(
 
   return { ok: true, data: { id } };
 }
+
+export async function updatePayment(
+  id: string,
+  input: { amount: number; paidOn: string; note: string | null },
+  actor: AdminSessionUser,
+  ip?: string,
+): Promise<ServiceResult<{ id: string }>> {
+  const before = await env.DB.prepare(
+    "SELECT id, student_id, amount, paid_on, note FROM payments WHERE id = ?",
+  )
+    .bind(id)
+    .first<{
+      id: string;
+      student_id: string;
+      amount: number;
+      paid_on: string;
+      note: string | null;
+    }>();
+  if (!before) return { ok: false, error: "پرداخت پیدا نشد." };
+
+  await env.DB.prepare(
+    "UPDATE payments SET amount = ?, paid_on = ?, note = ? WHERE id = ?",
+  )
+    .bind(input.amount, input.paidOn, input.note, id)
+    .run();
+
+  await logAudit({
+    actor,
+    action: "payment.update",
+    targetType: "payment",
+    targetId: id,
+    before,
+    after: input,
+    ip,
+  });
+
+  return { ok: true, data: { id } };
+}
+
+export async function deletePayment(
+  id: string,
+  actor: AdminSessionUser,
+  ip?: string,
+): Promise<ServiceResult> {
+  const before = await env.DB.prepare(
+    "SELECT id, student_id, amount, paid_on, note FROM payments WHERE id = ?",
+  )
+    .bind(id)
+    .first<{
+      id: string;
+      student_id: string;
+      amount: number;
+      paid_on: string;
+      note: string | null;
+    }>();
+  if (!before) return { ok: false, error: "پرداخت پیدا نشد." };
+
+  await env.DB.prepare("DELETE FROM payments WHERE id = ?").bind(id).run();
+
+  await logAudit({
+    actor,
+    action: "payment.delete",
+    targetType: "payment",
+    targetId: id,
+    before,
+    ip,
+  });
+
+  return { ok: true, data: undefined };
+}

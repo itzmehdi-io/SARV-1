@@ -7,8 +7,8 @@ import {
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
-import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router";
+import { Portal } from "../ui/overlay";
 import { Icon } from "../icons";
 import { cn } from "../ui";
 import { toPersianDigits } from "~/shared/persian";
@@ -305,9 +305,10 @@ export function TourHost({
         opacity: tip ? 1 : 0,
       };
 
-  return createPortal(
+  return (
+    <Portal>
     <div
-      className="fixed inset-0 z-[80]"
+      className="fixed inset-0 z-backdrop"
       role="dialog"
       aria-modal="true"
       aria-label={`${label} — مرحله ${toPersianDigits(index + 1)} از ${toPersianDigits(total)}`}
@@ -321,7 +322,7 @@ export function TourHost({
 
       {/* Waiting backdrop while the next page/target is being prepared. */}
       {!hole ? (
-        <div aria-hidden="true" className="absolute inset-0 bg-slate-950/60" />
+        <div aria-hidden="true" className="absolute inset-0 bg-scrim" />
       ) : null}
 
       {/* Spotlight: a transparent window with a giant shadow that dims the rest. */}
@@ -346,7 +347,7 @@ export function TourHost({
 
       {status === "waiting" ? (
         <div className="pointer-events-none absolute inset-x-0 top-6 flex justify-center">
-          <span className="tour-pill-in inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-2 text-[11px] font-bold text-ink-700 shadow-xl ring-1 ring-ink-900/10">
+          <span className="tour-pill-in inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-2 text-[0.6875rem] font-bold text-ink-700 shadow-xl ring-1 ring-ink-900/10">
             <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-brand-200 border-t-brand-600" />
             در حال رفتن به بخش بعدی…
           </span>
@@ -362,7 +363,7 @@ export function TourHost({
             aria-label="بخش در دسترس نیست"
             className="tour-tip-in w-full max-w-sm rounded-2xl border border-ink-200 bg-white p-5 text-center shadow-2xl outline-none"
           >
-            <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+            <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-warning-50 text-warning-700">
               <Icon name="warning" className="h-5 w-5" />
             </span>
             <p className="mt-3 text-sm font-bold text-ink-900">
@@ -403,7 +404,7 @@ export function TourHost({
           aria-live="polite"
           style={tipStyle}
           className={cn(
-            "tour-tip-in fixed z-[85] flex flex-col overflow-visible rounded-2xl border border-ink-200 bg-white p-4 text-start shadow-2xl outline-none ring-1 ring-ink-900/[0.04]",
+            "tour-tip-in fixed z-tooltip flex flex-col overflow-visible rounded-xl border border-ink-200 bg-popover p-4 text-start text-popover-foreground shadow-modal outline-none",
             isMobile
               ? "inset-x-3 bottom-3 max-h-[64vh] overflow-y-auto"
               : "max-h-[calc(100vh-24px)] overflow-y-auto",
@@ -413,7 +414,7 @@ export function TourHost({
             <span
               aria-hidden="true"
               className={cn(
-                "absolute h-3 w-3 rotate-45 border-ink-200 bg-white",
+                "absolute h-3 w-3 rotate-45 border-ink-200 bg-popover",
                 tip.placement === "bottom"
                   ? "-top-1.5 border-s border-t"
                   : "-bottom-1.5 border-b border-e",
@@ -428,10 +429,10 @@ export function TourHost({
                 <Icon name={step.icon ?? "info"} className="h-4.5 w-4.5" />
               </span>
               <div className="min-w-0">
-                <p className="text-[10px] font-bold text-brand-700 dark:text-brand-300">
+                <p className="text-[0.625rem] font-bold text-brand-700 dark:text-brand-300">
                   مرحله {toPersianDigits(index + 1)} از {toPersianDigits(total)}
                 </p>
-                <p className="truncate text-[10px] text-ink-400">
+                <p className="truncate text-[0.625rem] text-ink-500">
                   {tourTitle ?? `راهنمای ${total > 12 ? "کامل" : "سریع"} پنل`}
                 </p>
               </div>
@@ -440,7 +441,7 @@ export function TourHost({
               type="button"
               onClick={onClose}
               aria-label="بستن راهنما"
-              className="-me-1 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-400 transition hover:bg-ink-100 hover:text-ink-700"
+              className="-me-1 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-500 transition hover:bg-ink-100 hover:text-ink-700"
             >
               <Icon name="x" className="h-4 w-4" />
             </button>
@@ -454,7 +455,7 @@ export function TourHost({
           </p>
 
           {step.hint ? (
-            <p className="mt-2.5 flex items-start gap-1.5 rounded-xl bg-brand-50/70 px-2.5 py-2 text-[10px] leading-5 text-brand-800 dark:bg-brand-900/30 dark:text-brand-100">
+            <p className="mt-2.5 flex items-start gap-1.5 rounded-lg bg-brand-50 px-2.5 py-2 text-[0.6875rem] leading-5 text-brand-800">
               <Icon name="info" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               {step.hint}
             </p>
@@ -462,7 +463,7 @@ export function TourHost({
 
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-ink-100">
             <div
-              className="h-full rounded-full bg-gradient-to-l from-brand-400 to-brand-600 transition-all duration-500"
+              className="h-full rounded-full bg-cypress-600 transition-all duration-500"
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -471,7 +472,7 @@ export function TourHost({
             <button
               type="button"
               onClick={onClose}
-              className="shrink-0 text-[10px] font-semibold text-ink-400 transition hover:text-ink-700"
+              className="shrink-0 text-[0.625rem] font-semibold text-ink-500 transition hover:text-ink-700"
             >
               رد کردن تور
             </button>
@@ -480,7 +481,7 @@ export function TourHost({
                 type="button"
                 onClick={onPrev}
                 disabled={index === 0}
-                className="inline-flex h-9 items-center gap-1 rounded-lg border border-ink-300 bg-white px-3 text-[11px] font-bold text-ink-700 transition hover:border-brand-400 hover:text-brand-700 disabled:pointer-events-none disabled:opacity-40"
+                className="inline-flex h-9 items-center gap-1 rounded-lg border border-ink-300 bg-white px-3 text-[0.6875rem] font-bold text-ink-700 transition hover:border-brand-400 hover:text-brand-700 disabled:pointer-events-none disabled:opacity-40"
               >
                 <Icon name="chevron-right" className="h-3.5 w-3.5" />
                 قبلی
@@ -488,7 +489,7 @@ export function TourHost({
               <button
                 type="button"
                 onClick={onNext}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-700 px-3.5 text-[11px] font-bold text-white shadow-sm shadow-brand-600/20 transition hover:bg-brand-800"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-700 px-3.5 text-[0.6875rem] font-bold text-white shadow-sm shadow-brand-600/20 transition hover:bg-brand-800"
               >
                 {isLast ? "پایان تور" : "بعدی"}
                 <Icon
@@ -500,13 +501,13 @@ export function TourHost({
           </div>
 
           {!isMobile ? (
-            <p className="mt-2 text-center text-[9px] text-ink-300">
+            <p className="mt-2 text-center text-[0.6875rem] text-ink-500">
               کلیدهای ← و → برای جابه‌جایی · Esc برای بستن
             </p>
           ) : null}
         </div>
       ) : null}
-    </div>,
-    document.body,
+    </div>
+    </Portal>
   );
 }

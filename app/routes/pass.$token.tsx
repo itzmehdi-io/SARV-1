@@ -22,6 +22,7 @@ import { TodayTimeline } from "~/components/attendance";
 import { Alert, Badge, Button, Card, Modal, Toast, buttonClass } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { BrandLogo } from "~/components/shell";
+import { UserMenu } from "~/components/user-menu";
 import { TimeInput24 } from "~/components/time-input-24";
 
 /**
@@ -42,6 +43,8 @@ type PassDeniedInfo = {
 type PassGranted = {
   access: "admin" | "self";
   adminName: string | null;
+  /** Who is signed in and viewing the panel (drives the header dropdown). */
+  viewer: { role: "admin" | "student"; name: string };
   student: {
     firstName: string;
     lastName: string;
@@ -127,6 +130,15 @@ export async function loader({
     granted: {
       access,
       adminName: viewer?.role === "admin" ? viewer.displayName : null,
+      viewer: {
+        role: viewer?.role === "admin" ? "admin" : "student",
+        name:
+          viewer?.role === "admin"
+            ? viewer.displayName
+            : viewer?.role === "student"
+              ? `${viewer.firstName} ${viewer.lastName}`
+              : `${student.firstName} ${student.lastName}`,
+      },
       student: {
         firstName: student.firstName,
         lastName: student.lastName,
@@ -270,27 +282,27 @@ function PassDenied({
   const title = "شما به این صفحه دسترسی ندارید";
   return (
     <div className="min-h-screen bg-ink-100">
-      <header className="border-b border-ink-200 bg-white">
+      <header className="border-b border-ink-200 bg-card">
         <div className="mx-auto flex w-full max-w-2xl items-center gap-2 px-4 py-3 sm:max-w-3xl sm:px-6 lg:max-w-4xl">
           <BrandLogo compact />
           <div className="min-w-0 flex-1 leading-tight">
-            <p className="break-words text-[11px] font-extrabold leading-4 text-ink-800">
+            <p className="break-words text-[0.6875rem] font-extrabold leading-4 text-ink-800">
               {campName}
             </p>
-            <p className="text-[9px] text-ink-400">ثبت سریع حضور با کارت عضویت</p>
+            <p className="text-[0.5625rem] text-ink-500">ثبت سریع حضور با کارت عضویت</p>
           </div>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-xl px-4 py-8 sm:px-6">
         <Card className="overflow-hidden">
-          <div className="flex items-center gap-3 bg-rose-600 px-4 py-5 text-white">
+          <div className="flex items-center gap-3 bg-danger-600 px-4 py-5 text-white">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25">
               <Icon name="lock" className="h-5 w-5" />
             </span>
             <div className="min-w-0">
               <p className="text-base font-black leading-6">{title}</p>
-              <p className="mt-0.5 text-[10px] font-semibold text-rose-100">
+              <p className="mt-0.5 text-[0.625rem] font-semibold text-danger-100">
                 صفحه ثبت سریع هر عضو اختصاصی است
               </p>
             </div>
@@ -379,6 +391,9 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
   // hours window only guards self-service punches.
   const currentTimeAllowed =
     byAdmin || (today.workDay.enabled && isWithinWorkHours(today.workDay, nowTime));
+  // Members cannot record anything on a day the camp is closed — manual times
+  // included. Only the admin view keeps the buttons alive.
+  const dayClosed = !byAdmin && !today.workDay.enabled;
 
   useEffect(() => {
     const payload = fetcher.data;
@@ -409,6 +424,7 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
       : null;
 
   function openPunch(action: PunchAction) {
+    if (dayClosed) return;
     setMessage(null);
     setError(null);
     setManual(!currentTimeAllowed);
@@ -424,10 +440,10 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
 
   function validatePunch(action: PunchAction, chosen: string): string | null {
     const label = action.startsWith("entry") ? "ورود" : "خروج";
+    if (!byAdmin && !today.workDay.enabled) {
+      return "کمپ مطالعاتی در این روز فعال نیست؛ ثبت ورود و خروج بسته است.";
+    }
     if (!manual && !byAdmin) {
-      if (!today.workDay.enabled) {
-        return "ثبت با زمان فعلی در این روز فعال نیست؛ از «ورود دستی زمان» استفاده کنید.";
-      }
       if (!isWithinWorkHours(today.workDay, chosen)) {
         return `زمان ${label} با زمان فعلی باید داخل بازه ساعت کاری (${toPersianDigits(today.workDay.start)} تا ${toPersianDigits(today.workDay.end)}) باشد؛ برای ثبت خارج از این بازه از «ورود دستی زمان» استفاده کنید.`;
       }
@@ -505,6 +521,7 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
               type="button"
               variant={isEntry ? "success" : "danger"}
               loading={sending}
+              disabled={dayClosed}
               onClick={punch}
             >
               ثبت {label}
@@ -522,14 +539,12 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
             <Alert tone="info">
               ثبت با «زمان فعلی» فقط بین ساعت {toPersianDigits(today.workDay.start)}{" "}
               تا {toPersianDigits(today.workDay.end)} ممکن است. ثبت دستی زمان در
-              هر ساعتی از امروز — حتی خارج از این بازه یا در روز غیرفعال — ممکن
-              است؛ فقط نباید بعد از زمان فعلی باشد.
+              هر ساعتی از امروز (خارج از این بازه) ممکن است؛ فقط نباید بعد از
+              زمان فعلی باشد.
             </Alert>
           ) : (
-            <Alert tone="info">
-              امروز روز فعال نیست و ثبت با «زمان فعلی» بسته است. با «ورود دستی
-              زمان» می‌توانید ورود یا خروج امروز را ثبت کنید؛ زمان انتخابی نباید
-              بعد از زمان فعلی باشد.
+            <Alert tone="warning">
+              امروز روز فعال کمپ نیست و ثبت ورود و خروج بسته است.
             </Alert>
           )}
 
@@ -555,28 +570,29 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
               aria-pressed={!manual}
               className={!manual
                 ? "rounded-xl border-2 border-brand-500 bg-brand-50 px-3 py-3 text-center disabled:cursor-not-allowed disabled:opacity-50"
-                : "rounded-xl border border-ink-200 bg-white px-3 py-3 text-center hover:border-brand-300 disabled:cursor-not-allowed disabled:opacity-50"}
+                : "rounded-xl border border-ink-200 bg-card px-3 py-3 text-center hover:border-brand-300 disabled:cursor-not-allowed disabled:opacity-50"}
             >
               <span className="block text-xs font-bold text-ink-800">زمان فعلی</span>
               <span className="mt-1 block text-sm font-extrabold text-brand-700 tabular">
                 {toPersianDigits(nowTime)}
               </span>
               {!currentTimeAllowed ? (
-                <span className="mt-0.5 block text-[10px] text-rose-500">
+                <span className="mt-0.5 block text-[0.625rem] text-danger-500">
                   خارج از بازه مجاز
                 </span>
               ) : null}
             </button>
             <button
               type="button"
-              onClick={() => { setManual(true); setError(null); }}
+              onClick={() => { if (dayClosed) return; setManual(true); setError(null); }}
+              disabled={dayClosed}
               aria-pressed={manual}
               className={manual
-                ? "rounded-xl border-2 border-brand-500 bg-brand-50 px-3 py-3 text-center"
-                : "rounded-xl border border-ink-200 bg-white px-3 py-3 text-center hover:border-brand-300"}
+                ? "rounded-xl border-2 border-brand-500 bg-brand-50 px-3 py-3 text-center disabled:cursor-not-allowed disabled:opacity-50"
+                : "rounded-xl border border-ink-200 bg-card px-3 py-3 text-center hover:border-brand-300 disabled:cursor-not-allowed disabled:opacity-50"}
             >
               <span className="block text-xs font-bold text-ink-800">ورود دستی زمان</span>
-              <span className="mt-1 block text-[11px] text-ink-500">انتخاب ساعت ۲۴ ساعته</span>
+              <span className="mt-1 block text-[0.6875rem] text-ink-500">انتخاب ساعت ۲۴ ساعته</span>
             </button>
           </div>
           {manual ? (
@@ -589,7 +605,7 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
                   ariaLabel={"زمان " + label}
                 />
               </div>
-              <p className="mt-2 text-[10px] text-ink-400">قالب ۲۴ ساعته است؛ مثال: {toPersianDigits("14:30")}</p>
+              <p className="mt-2 text-[0.625rem] text-ink-500">قالب ۲۴ ساعته است؛ مثال: {toPersianDigits("14:30")}</p>
             </div>
           ) : (
             <div className="rounded-xl border border-ink-200 bg-ink-50/50 p-3 text-center text-xs text-ink-600">
@@ -605,22 +621,24 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
 
   return (
     <div className="min-h-screen bg-ink-100">
-      <header className="border-b border-ink-200 bg-white">
+      <header className="border-b border-ink-200 bg-card">
         <div className="mx-auto flex w-full max-w-2xl items-center gap-2 px-4 py-3 sm:max-w-3xl sm:px-6 lg:max-w-4xl">
           <BrandLogo compact />
           <div className="min-w-0 flex-1 leading-tight">
-            <p className="break-words text-[11px] font-extrabold leading-4 text-ink-800">
+            <p className="break-words text-[0.6875rem] font-extrabold leading-4 text-ink-800">
               {campName}
             </p>
-            <p className="text-[9px] text-ink-400">ثبت سریع حضور با کارت عضویت</p>
+            <p className="text-[0.5625rem] text-ink-500">ثبت سریع حضور با کارت عضویت</p>
           </div>
-          <Link
-            to={byAdmin ? "/admin" : "/"}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-3 text-xs font-bold text-ink-600 transition hover:border-brand-300 hover:text-brand-700"
-          >
-            <Icon name="arrow-left" className="h-3.5 w-3.5" />
-            {byAdmin ? "پنل مدیریت" : "بازگشت به صفحه اصلی"}
-          </Link>
+          <UserMenu
+            role={data.viewer.role}
+            name={data.viewer.name}
+            meta={
+              byAdmin
+                ? "پنل مدیریت"
+                : `صندلی ${toPersianDigits(student.seatNo)}`
+            }
+          />
         </div>
       </header>
 
@@ -643,18 +661,18 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
                 <p className="break-words text-base font-black leading-6">
                   {student.firstName} {student.lastName}
                 </p>
-                <p className="mt-0.5 text-[10px] font-semibold text-brand-200">
+                <p className="mt-0.5 text-[0.625rem] font-semibold text-brand-200">
                   {formatJalali(today.date, "weekday")}
                 </p>
               </div>
               <div className="shrink-0 rounded-xl bg-white/15 px-3 py-1.5 text-center ring-1 ring-white/25">
-                <p className="text-[8px] text-brand-200">صندلی</p>
+                <p className="text-[0.5rem] text-brand-200">صندلی</p>
                 <p className="text-lg font-black leading-6 tabular">
                   {toPersianDigits(student.seatNo)}
                 </p>
               </div>
             </div>
-            <p className="mt-3 inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[9px] font-semibold ring-1 ring-white/20">
+            <p className="mt-3 inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[0.5625rem] font-semibold ring-1 ring-white/20">
               <Icon name="ticket" className="h-3 w-3" />
               {membershipStatusText(
                 student.membershipStart,
@@ -697,8 +715,8 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
               <button
                 type="button"
                 onClick={() => entryAction && openPunch(entryAction)}
-                disabled={!entryAction || sending || expired}
-                className="flex h-16 flex-col items-center justify-center gap-1 rounded-lg bg-emerald-600 text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-ink-200 disabled:text-ink-400"
+                disabled={!entryAction || sending || expired || dayClosed}
+                className="flex h-16 flex-col items-center justify-center gap-1 rounded-lg bg-success-600 text-white transition hover:bg-success-700 disabled:cursor-not-allowed disabled:bg-ink-200 disabled:text-ink-500"
               >
                 <Icon name="clock" className="h-5 w-5" />
                 <span className="text-sm font-extrabold">ثبت ورود</span>
@@ -706,24 +724,30 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
               <button
                 type="button"
                 onClick={() => exitAction && openPunch(exitAction)}
-                disabled={!exitAction || sending || expired}
-                className="flex h-16 flex-col items-center justify-center gap-1 rounded-lg bg-rose-600 text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:bg-ink-200 disabled:text-ink-400"
+                disabled={!exitAction || sending || expired || dayClosed}
+                className="flex h-16 flex-col items-center justify-center gap-1 rounded-lg bg-danger-600 text-white transition hover:bg-danger-700 disabled:cursor-not-allowed disabled:bg-ink-200 disabled:text-ink-500"
               >
                 <Icon name="logout" className="h-5 w-5" />
                 <span className="text-sm font-extrabold">ثبت خروج</span>
               </button>
             </div>
 
+            {dayClosed ? (
+              <Alert tone="warning">
+                امروز روز فعال کمپ نیست؛ ثبت ورود و خروج بسته است.
+              </Alert>
+            ) : null}
+
             {sending ? (
-              <p className="text-center text-[11px] font-semibold text-brand-700">
+              <p className="text-center text-[0.6875rem] font-semibold text-brand-700">
                 در حال ثبت…
               </p>
             ) : state.completed ? (
-              <p className="text-center text-[11px] font-semibold text-emerald-700">
+              <p className="text-center text-[0.6875rem] font-semibold text-success-700">
                 تعداد دفعات مجاز ورود/خروج {"این عضو"} در این روز به اتمام رسیده است
               </p>
             ) : (
-              <p className="text-center text-[10px] text-ink-400">
+              <p className="text-center text-[0.625rem] text-ink-500">
                 مرحله بعد: ثبت {entryAction ? "ورود" : "خروج"} — با کلیک، پنجرهٔ
                 تعیین زمان باز می‌شود.
               </p>
@@ -734,7 +758,7 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
         {entryAction ? punchModal(entryAction) : null}
         {exitAction ? punchModal(exitAction) : null}
 
-        <div className="mt-4 flex items-center justify-between text-[10px] text-ink-400">
+        <div className="mt-4 flex items-center justify-between text-[0.625rem] text-ink-500">
           {byAdmin ? (
             <Link to="/admin/attendance" className="font-semibold text-brand-700 hover:underline">
               حضور و غیاب در پنل مدیریت

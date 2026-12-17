@@ -54,9 +54,9 @@ export default function StudentPayments({ loaderData }: Route.ComponentProps) {
               <li key={payment.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5 sm:px-5">
                 <div>
                   <p className="text-sm font-extrabold text-ink-900">{formatToman(payment.amount)}</p>
-                  <p className="mt-0.5 text-[11px] text-ink-500">{formatJalali(payment.paidOn, "weekday")}</p>
+                  <p className="mt-0.5 text-[0.6875rem] text-ink-500">{formatJalali(payment.paidOn, "weekday")}</p>
                   {payment.note ? (
-                    <p className="mt-1 text-[11px] leading-5 text-ink-400">{payment.note}</p>
+                    <p className="mt-1 text-[0.6875rem] leading-5 text-ink-500">{payment.note}</p>
                   ) : null}
                 </div>
                 <Badge tone="green">ثبت شده</Badge>
@@ -66,7 +66,7 @@ export default function StudentPayments({ loaderData }: Route.ComponentProps) {
         )}
       </Card>
 
-      <p className="mt-4 text-[10px] leading-5 text-ink-400">
+      <p className="mt-4 text-[0.625rem] leading-5 text-ink-500">
         در صورت مشاهده اختلاف در مبالغ، با مدیر کمپ تماس بگیرید.
       </p>
     </div>

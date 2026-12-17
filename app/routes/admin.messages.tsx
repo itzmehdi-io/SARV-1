@@ -262,7 +262,7 @@ export default function AdminMessages({ loaderData, actionData }: Route.Componen
                     </Badge>
                   </div>
                 </div>
-                <p className="text-[10px] text-ink-500">
+                <p className="text-[0.625rem] text-ink-500">
                   {AUDIENCES.find((item) => item.value === message.audience)?.label ?? message.audience}
                   {message.audience === "users"
                     ? ` • ${toPersianDigits(message.userIds.length)} عضو`
@@ -365,7 +365,7 @@ export default function AdminMessages({ loaderData, actionData }: Route.Componen
                           <span className="block text-xs font-bold text-ink-800">
                             {student.firstName} {student.lastName}
                           </span>
-                          <span className="mt-0.5 block text-[10px] text-ink-500">
+                          <span className="mt-0.5 block text-[0.625rem] text-ink-500">
                             صندلی {toPersianDigits(student.seatNo)}
                             {student.grade ? ` • ${student.grade}` : ""}
                           </span>
@@ -405,7 +405,7 @@ export default function AdminMessages({ loaderData, actionData }: Route.Componen
                 key={`${id}-${index}`}
                 className="flex items-center gap-2.5 rounded-xl border border-ink-100 bg-ink-50/50 px-3 py-2"
               >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white text-[10px] font-bold text-ink-500 ring-1 ring-ink-200">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-card text-[0.625rem] font-bold text-ink-500 ring-1 ring-ink-200">
                   {toPersianDigits(index + 1)}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-xs font-semibold text-ink-800">
@@ -441,9 +441,9 @@ function RecipientNames({
       type="button"
       onClick={onOpen}
       title="نمایش همه گیرندگان"
-      className="flex w-full max-w-2xl items-start gap-1.5 rounded-lg bg-ink-50/70 px-2.5 py-1.5 text-right text-[10px] text-ink-600 ring-1 ring-ink-200/70 transition hover:bg-ink-100/80 hover:ring-ink-300"
+      className="flex w-full max-w-2xl items-start gap-1.5 rounded-lg bg-ink-50/70 px-2.5 py-1.5 text-right text-[0.625rem] text-ink-600 ring-1 ring-ink-200/70 transition hover:bg-ink-100/80 hover:ring-ink-300"
     >
-      <Icon name="users" className="mt-0.5 h-3 w-3 shrink-0 text-ink-400" />
+      <Icon name="users" className="mt-0.5 h-3 w-3 shrink-0 text-ink-500" />
       <span className="min-w-0 leading-5">
         <span className="font-semibold text-ink-700">{preview.join("، ")}</span>
         {rest > 0 ? (

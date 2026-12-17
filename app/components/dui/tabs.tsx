@@ -64,9 +64,9 @@ export interface TabsProps<O extends TabsOptions = TabsOptions> extends Omit<
 }
 
 const SIZES = {
-  sm: "h-6 gap-1 px-2.5 text-[11px] [&_svg]:size-3.5",
-  md: "h-7 gap-1.5 px-3 text-[12px] [&_svg]:size-4",
-  lg: "h-8 gap-2 px-4 text-[13px] [&_svg]:size-4",
+  sm: "h-6 gap-1 px-2.5 text-[0.6875rem] [&_svg]:size-3.5",
+  md: "h-7 gap-1.5 px-3 text-[0.75rem] [&_svg]:size-4",
+  lg: "h-8 gap-2 px-4 text-[0.8125rem] [&_svg]:size-4",
 } as const;
 
 // A leading icon reads as padding of its own, so the left side gives some back.
@@ -180,7 +180,7 @@ function TabsInner(
             key={o.value}
             data-checked={checked || undefined}
             className={cn(
-              "relative flex shrink-0 cursor-pointer items-center justify-center rounded-full font-mono whitespace-nowrap select-none",
+              "relative flex shrink-0 cursor-pointer items-center justify-center rounded-full font-sans whitespace-nowrap select-none",
               "transition-colors duration-150 ease-out",
               "has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-ring",
               SIZES[size],

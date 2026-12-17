@@ -7,10 +7,6 @@ import { getSettings } from "~/.server/services/settings";
 import { Card } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { MembershipCard } from "~/components/membership-card";
-import {
-  CardCodeSwitch,
-  useCardCodeType,
-} from "~/components/card-code-switcher";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   await requireAdmin(request);
@@ -25,7 +21,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   return {
     student,
-    campName: settings.campName,
     token,
     passUrl: token ? `${origin}/pass/${token}` : null,
   };
@@ -38,15 +33,14 @@ export function meta() {
 export default function AdminCardPrintPage({
   loaderData,
 }: Route.ComponentProps) {
-  const { student, campName, token, passUrl } = loaderData;
-  const [codeType, setCodeType] = useCardCodeType();
+  const { student, token, passUrl } = loaderData;
 
   return (
     <div>
       <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2">
         <Link
           to={`/admin/students/${student.id}`}
-          className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline"
+          className="inline-flex items-center gap-1 text-[0.6875rem] font-bold text-brand-700 hover:underline"
         >
           <Icon name="chevron-right" className="h-3.5 w-3.5" />
           بازگشت به پروفایل عضو
@@ -58,13 +52,6 @@ export default function AdminCardPrintPage({
 
       {token && passUrl && student.seatNo > 0 ? (
         <>
-          <div className="no-print mx-auto mb-3 flex max-w-md flex-wrap items-center justify-between gap-2 rounded-2xl border border-ink-200 bg-white px-3 py-2">
-            <span className="text-[11px] font-semibold text-ink-600">
-              نوع کد روی کارت
-            </span>
-            <CardCodeSwitch value={codeType} onChange={setCodeType} />
-          </div>
-
           <div className="print-root mx-auto max-w-md">
             <MembershipCard
               student={{
@@ -78,9 +65,7 @@ export default function AdminCardPrintPage({
                 membershipEnd: student.membershipEnd,
                 token,
               }}
-              campName={campName}
               passUrl={passUrl}
-              codeType={codeType}
             />
             <div className="no-print mt-4 flex justify-center">
               <button

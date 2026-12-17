@@ -41,6 +41,7 @@ export function Barcode({
       ref={ref}
       role="img"
       aria-label={`بارکد عضویت ${value}`}
+      preserveAspectRatio="xMidYMid meet"
       className={cn("h-auto w-full", className)}
     />
   );

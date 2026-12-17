@@ -15,7 +15,7 @@ import { clientIp } from "~/.server/session";
 import { consumeRateLimit } from "~/.server/realtime/rate-limit";
 import { registrationRequestSchema } from "~/shared/schemas";
 import { todayLocalDate, formatJalali } from "~/shared/date";
-import { membershipRangeText, membershipState } from "~/shared/membership";
+import { membershipEndDateText, membershipEndText, membershipState } from "~/shared/membership";
 import {
   REQUEST_KIND_LABEL,
   REQUEST_STATUS_META,
@@ -462,7 +462,7 @@ export function MembershipPage({
             </p>
             <Link
               to="/apply?reapply=1#membership-form-card"
-              className="mt-2 inline-flex items-center gap-1 rounded-lg bg-danger-700 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-danger-800"
+              className="mt-2 inline-flex items-center gap-1 rounded-lg bg-danger-700 px-3 py-1.5 text-[0.6875rem] font-bold text-white transition hover:bg-danger-800"
             >
               <Icon name="plus" className="h-3.5 w-3.5" />
               ثبت درخواست مجدد
@@ -516,7 +516,7 @@ export function MembershipPage({
         <Steps
           steps={["ساخت حساب", "انتخاب صندلی و رسید", "تایید مدیر"]}
           current={pending ? 2 : 1}
-          className="mb-4 rounded-xl border border-ink-200 bg-white px-3 py-2.5"
+          className="mb-4 rounded-xl border border-ink-200 bg-card px-3 py-2.5"
         />
       ) : null}
 
@@ -547,20 +547,20 @@ export function MembershipPage({
           <CardHeader title="وضعیت عضویت فعلی" icon="ticket" />
           <div className="grid gap-3 p-4 sm:grid-cols-3 sm:p-5">
             <div className="rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-2.5">
-              <p className="text-[10px] text-ink-400">صندلی فعلی</p>
+              <p className="text-[0.625rem] text-ink-500">صندلی فعلی</p>
               <p className="text-lg font-extrabold text-ink-900 tabular">
                 {toPersianDigits(membership.seatNo)}
               </p>
             </div>
             <div className="rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-2.5">
-              <p className="text-[10px] text-ink-400">بازه اعتبار</p>
-              <p className="mt-0.5 text-[11px] font-bold text-ink-800">
-                {membershipRangeText(membership.start, membership.end)}
+              <p className="text-[0.625rem] text-ink-500">تاریخ پایان عضویت</p>
+              <p className="mt-0.5 text-[0.6875rem] font-bold text-ink-800">
+                {membershipEndDateText(membership.end)}
               </p>
             </div>
             <div className="rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-2.5">
-              <p className="text-[10px] text-ink-400">وضعیت</p>
-              <p className="mt-0.5 text-[11px] font-bold text-ink-800">
+              <p className="text-[0.625rem] text-ink-500">وضعیت</p>
+              <p className="mt-0.5 text-[0.6875rem] font-bold text-ink-800">
                 {membershipInfo?.state === "active"
                   ? `${toPersianDigits(membershipInfo.daysLeft ?? 0)} روز باقی مانده`
                   : membershipInfo?.state === "expired"
@@ -633,7 +633,7 @@ export function MembershipPage({
             className="space-y-4 p-4 sm:p-5"
           >
             <div
-              className="rounded-xl border border-ink-200 bg-white p-3 sm:p-4"
+              className="rounded-xl border border-ink-200 bg-card p-3 sm:p-4"
               data-tour-id="membership-seats"
             >
               <SeatBoard
@@ -741,7 +741,7 @@ export function MembershipPage({
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={compressing || busy}
-                      className="flex w-full flex-col items-center gap-1.5 rounded-lg px-3 py-4 text-center transition hover:bg-white/70 disabled:opacity-60"
+                      className="flex w-full flex-col items-center gap-1.5 rounded-lg px-3 py-4 text-center transition-colors hover:bg-ink-50 disabled:opacity-60"
                     >
                       <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-100 text-brand-700">
                         <Icon name="clipboard" className="h-4.5 w-4.5" />
@@ -749,7 +749,7 @@ export function MembershipPage({
                       <span className="text-xs font-bold text-ink-700">
                         انتخاب تصویر رسید
                       </span>
-                      <span className="text-[10px] text-ink-400">
+                      <span className="text-[0.625rem] text-ink-500">
                         برای انتخاب کلیک کنید یا فایل را اینجا رها کنید.
                       </span>
                     </button>
@@ -759,19 +759,19 @@ export function MembershipPage({
             </div>
 
             {compressing ? (
-              <p className="text-[11px] font-semibold text-brand-700">
+              <p className="text-[0.6875rem] font-semibold text-brand-700">
                 در حال فشرده‌سازی تصویر…
               </p>
             ) : null}
 
             {preview ? (
-              <div className="flex items-start gap-3 rounded-xl border border-ink-200 bg-white p-2.5">
+              <div className="flex items-start gap-3 rounded-xl border border-ink-200 bg-card p-2.5">
                 <img
                   src={preview}
                   alt="پیش‌نمایش رسید پرداخت"
                   className="h-24 w-24 rounded-lg object-cover ring-1 ring-ink-200"
                 />
-                <div className="min-w-0 text-[11px] text-ink-600">
+                <div className="min-w-0 text-[0.6875rem] text-ink-600">
                   <p className="truncate font-bold text-ink-800">{file?.name}</p>
                   <p className="mt-1 tabular">
                     {toPersianDigits(Math.ceil((file?.size ?? 0) / 1024))} کیلوبایت
@@ -781,7 +781,7 @@ export function MembershipPage({
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={compressing || busy}
-                      className="text-[10px] font-bold text-brand-700 hover:underline disabled:opacity-50"
+                      className="text-[0.625rem] font-bold text-brand-700 hover:underline disabled:opacity-50"
                     >
                       جایگزینی رسید
                     </button>
@@ -789,7 +789,7 @@ export function MembershipPage({
                       type="button"
                       onClick={clearFile}
                       disabled={compressing || busy}
-                      className="text-[10px] font-bold text-rose-600 hover:underline disabled:opacity-50"
+                      className="text-[0.625rem] font-bold text-danger-600 hover:underline disabled:opacity-50"
                     >
                       حذف رسید
                     </button>
@@ -798,7 +798,7 @@ export function MembershipPage({
               </div>
             ) : null}
 
-            <p className="text-[10px] leading-5 text-ink-400">
+            <p className="text-[0.625rem] leading-5 text-ink-500">
               پس از تایید مدیر، صندلی شما فعال و کارت عضویت صادر می‌شود.
             </p>
           </form>
@@ -833,7 +833,7 @@ export function MembershipPage({
             >
               ارسال درخواست برای بررسی
             </Button>
-            <p className="text-[10px] leading-5 text-ink-400">
+            <p className="text-[0.625rem] leading-5 text-ink-500">
               با ارسال، مدیر کمپ درخواست شما را بررسی میکند.
             </p>
           </div>
@@ -867,23 +867,23 @@ export function MembershipPage({
             <InfoItem label="سالن" value={hallName ?? "—"} />
           </div>
           {note ? (
-            <p className="rounded-xl bg-ink-50 px-3 py-2 text-[11px] leading-5 text-ink-600">
+            <p className="rounded-xl bg-ink-50 px-3 py-2 text-[0.6875rem] leading-5 text-ink-600">
               توضیحات شما: {note}
             </p>
           ) : null}
           {preview ? (
-            <div className="flex items-center gap-3 rounded-xl border border-ink-200 bg-white p-2.5">
+            <div className="flex items-center gap-3 rounded-xl border border-ink-200 bg-card p-2.5">
               <img
                 src={preview}
                 alt="پیش‌نمایش رسید پرداخت"
                 className="h-16 w-16 rounded-lg object-cover ring-1 ring-ink-200"
               />
-              <p className="text-[11px] leading-5 text-ink-600">
+              <p className="text-[0.6875rem] leading-5 text-ink-600">
                 تصویر رسید پرداخت پیوست شده است.
               </p>
             </div>
           ) : null}
-          <p className="rounded-xl border border-warning-200 bg-warning-50 px-3 py-2.5 text-[11px] leading-6 text-warning-800">
+          <p className="rounded-xl border border-warning-200 bg-warning-50 px-3 py-2.5 text-[0.6875rem] leading-6 text-warning-800">
             پس از ارسال، درخواست در وضعیت «در انتظار بررسی» قرار می‌گیرد و تا
             تایید مدیر، عضویت فعال و صندلی قابل استفاده نمی‌شود.
           </p>
@@ -907,7 +907,7 @@ export function MembershipPage({
           setCancelOpen(false);
         }}
       >
-        <p className="rounded-xl border border-danger-200 bg-danger-50 px-3 py-2.5 text-[11px] leading-6 text-danger-800">
+        <p className="rounded-xl border border-danger-200 bg-danger-50 px-3 py-2.5 text-[0.6875rem] leading-6 text-danger-800">
           پس از لغو، این درخواست در سوابق با وضعیت «لغوشده» می‌ماند و صندلی
           درخواستی آزاد می‌شود.
         </p>
@@ -918,16 +918,16 @@ export function MembershipPage({
   // The pending step is a full page outside the portal, so on phones the way
   // out of the session also sits at the bottom of the request list.
   const mobileLogout = (
-    <div className="mt-4 rounded-2xl border border-ink-200 bg-white p-4 sm:hidden">
-      <p className="text-[11px] font-bold text-ink-800">
+    <div className="mt-4 rounded-2xl border border-ink-200 bg-card p-4 sm:hidden">
+      <p className="text-[0.6875rem] font-bold text-ink-800">
         خارج شدن از حساب کاربری
       </p>
-      <p className="mt-1 text-[10px] leading-5 text-ink-500">
+      <p className="mt-1 text-[0.625rem] leading-5 text-ink-500">
         برای ورود با حساب دیگر یا تحویل دستگاه، از حساب خود خارج شوید.
       </p>
       <LogoutButton
         className="mt-3"
-        buttonClassName="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-ink-300 bg-white px-3 text-xs font-bold text-ink-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
+        buttonClassName="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-ink-300 bg-card px-3 text-xs font-bold text-ink-700 transition hover:border-danger-300 hover:bg-danger-50 hover:text-danger-700"
         label="خروج از حساب کاربری"
       />
     </div>
@@ -936,7 +936,14 @@ export function MembershipPage({
   return standalone ? (
     <AuthLayout
       aside={false}
-      account={{ name: `${user.firstName} ${user.lastName}` }}
+      account={{
+        name: `${user.firstName} ${user.lastName}`,
+        role: "student",
+        meta:
+          user.seatNo > 0
+            ? `صندلی ${toPersianDigits(user.seatNo)}`
+            : "در انتظار تایید",
+      }}
     >
       {content}
       {mobileLogout}
@@ -951,7 +958,7 @@ export default MembershipPage;
 function InfoItem({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-2.5">
-      <p className="text-[10px] text-ink-400">{label}</p>
+      <p className="text-[0.625rem] text-ink-500">{label}</p>
       <p className="mt-0.5 text-xs font-bold text-ink-800 tabular">{value}</p>
     </div>
   );
@@ -972,21 +979,21 @@ function RequestRow({
           {REQUEST_KIND_LABEL[request.kind]} — صندلی{" "}
           {toPersianDigits(request.seatNo)}
         </p>
-        <p className="mt-0.5 text-[10px] text-ink-400">
+        <p className="mt-0.5 text-[0.625rem] text-ink-500">
           {formatJalali(request.createdAt.slice(0, 10), "weekday")}
           {request.membershipEnd
-            ? ` • اعتبار تا ${formatJalali(request.membershipEnd, "numeric")}`
+            ? ` • ${membershipEndText(request.membershipEnd)}`
             : ""}
         </p>
         {request.adminNote ? (
-          <p className="mt-1 text-[10px] leading-5 text-ink-500">
+          <p className="mt-1 text-[0.625rem] leading-5 text-ink-500">
             یادداشت مدیر: {request.adminNote}
           </p>
         ) : null}
         {request.status === "rejected" ? (
           <Link
             to={reapplyHref}
-            className="mt-2 inline-flex text-[10px] font-bold text-brand-700 hover:underline"
+            className="mt-2 inline-flex text-[0.625rem] font-bold text-brand-700 hover:underline"
           >
             ثبت درخواست مجدد
           </Link>
@@ -1010,20 +1017,20 @@ function MembershipTimeline() {
       {steps.map((step, index) => (
         <li key={step.label} className="flex items-start gap-3">
           <span className={cn(
-            "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ring-1 ring-inset",
+            "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[0.625rem] font-bold ring-1 ring-inset",
             step.state === "done"
               ? "bg-success-700 text-white ring-success-700"
               : step.state === "current"
                 ? "bg-warning-100 text-warning-800 ring-warning-300"
-                : "bg-ink-50 text-ink-400 ring-ink-200",
+                : "bg-ink-50 text-ink-500 ring-ink-200",
           )}>
             <span aria-hidden="true">{index + 1}</span>
           </span>
           <div className="min-w-0">
-            <p className={cn("text-xs font-bold", step.state === "upcoming" ? "text-ink-400" : "text-ink-800")}>
+            <p className={cn("text-xs font-bold", step.state === "upcoming" ? "text-ink-500" : "text-ink-800")}>
               {step.label}
             </p>
-            <p className="mt-0.5 text-[11px] leading-5 text-ink-500">
+            <p className="mt-0.5 text-[0.6875rem] leading-5 text-ink-500">
               {step.state === "done"
                 ? "درخواست شما با موفقیت ثبت شد."
                 : step.state === "current"

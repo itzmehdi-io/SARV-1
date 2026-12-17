@@ -63,7 +63,7 @@ export default function StudentHistory({ loaderData }: Route.ComponentProps) {
             <div className="hidden overflow-x-auto sm:block">
               <table className="w-full min-w-[36rem] border-separate border-spacing-0 text-sm">
                 <thead>
-                  <tr className="bg-ink-50/80 text-[11px] text-ink-500">
+                  <tr className="bg-ink-50/80 text-[0.6875rem] text-ink-500">
                     <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">تاریخ</th>
                     <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">ورود</th>
                     <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">خروج</th>
@@ -73,7 +73,7 @@ export default function StudentHistory({ loaderData }: Route.ComponentProps) {
                 </thead>
                 <tbody>
                   {history.rows.map((row) => (
-                    <tr key={row.id} className="odd:bg-white even:bg-ink-50/40">
+                    <tr key={row.id} className="odd:bg-card even:bg-ink-50/40">
                       <td className="border-b border-ink-100 px-3 py-2.5 text-xs font-semibold text-ink-800">
                         {formatJalali(row.localDate, "weekday")}
                       </td>
@@ -83,7 +83,7 @@ export default function StudentHistory({ loaderData }: Route.ComponentProps) {
                       <td className="border-b border-ink-100 px-3 py-2.5 text-center text-xs tabular">
                         {row.exitAt ? toPersianDigits(new Date(row.exitAt).toLocaleTimeString("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" })) : "—"}
                       </td>
-                      <td className="border-b border-ink-100 px-3 py-2.5 text-center text-[11px] text-ink-600">
+                      <td className="border-b border-ink-100 px-3 py-2.5 text-center text-[0.6875rem] text-ink-600">
                         {formatMinutes(row.minutes)}
                       </td>
                       <td className="border-b border-ink-100 px-3 py-2.5 text-center">
@@ -109,7 +109,7 @@ export default function StudentHistory({ loaderData }: Route.ComponentProps) {
                       {formatJalali(row.localDate, "weekday")}
                     </p>
                   </div>
-                  <div className="mt-1.5 flex items-center justify-between text-[11px] text-ink-500">
+                  <div className="mt-1.5 flex items-center justify-between text-[0.6875rem] text-ink-500">
                     <span className="tabular">
                       {formatMinutes(row.minutes)}
                     </span>
@@ -127,7 +127,7 @@ export default function StudentHistory({ loaderData }: Route.ComponentProps) {
       {history.total > history.pageSize ? (
         <div className="mt-4 flex items-center justify-between gap-2">
           <PagerLink page={page - 1} disabled={page <= 1} label="قبلی" icon="chevron-right" />
-          <span className="text-[11px] text-ink-500">
+          <span className="text-[0.6875rem] text-ink-500">
             صفحه {toPersianDigits(page)} از {toPersianDigits(Math.max(1, Math.ceil(history.total / history.pageSize)))}
           </span>
           <PagerLink
@@ -155,7 +155,7 @@ function PagerLink({
 }) {
   if (disabled) {
     return (
-      <span className={buttonClass({ variant: "outline", size: "sm", className: "pointer-events-none opacity-40" })}>
+      <span className="inline-flex h-9 select-none items-center justify-center gap-1.5 rounded-[10px] border border-ink-200 bg-ink-100 px-3 text-xs font-semibold text-ink-600">
         <Icon name={icon} className="h-3.5 w-3.5" />
         {label}
       </span>

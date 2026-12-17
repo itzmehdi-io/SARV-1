@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { createPortal } from "react-dom";
+import { Portal } from "../ui/overlay";
 import { Icon } from "../icons";
 import { BrandMark } from "../brand-mark";
 import { cn } from "../ui";
@@ -83,9 +83,10 @@ export function Welcome({
     }
   };
 
-  return createPortal(
+  return (
+    <Portal>
     <div
-      className="fixed inset-0 z-[90] overflow-y-auto bg-slate-950/70 p-3 backdrop-blur-md sm:p-6"
+      className="fixed inset-0 z-modal overflow-y-auto bg-scrim p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label={`${ROLE_LABEL[role]} — خوش آمدید`}
@@ -95,7 +96,7 @@ export function Welcome({
           ref={cardRef}
           tabIndex={-1}
           onKeyDown={trapFocus}
-          className="onboard-card relative w-full max-w-5xl overflow-hidden rounded-[28px] border border-white/10 bg-white shadow-2xl outline-none"
+          className="onboard-card relative w-full max-w-5xl overflow-hidden rounded-2xl border border-ink-200 bg-card text-card-foreground shadow-modal outline-none"
         >
           <button
             type="button"
@@ -115,17 +116,17 @@ export function Welcome({
                     <BrandMark className="h-7 w-7" />
                   </span>
                   <div className="leading-tight">
-                    <p className="text-[11px] font-extrabold text-ink-900">
+                    <p className="text-[0.6875rem] font-extrabold text-ink-900">
                       سامانه هوشمند حضور و غیاب
                     </p>
-                    <p className="mt-0.5 text-[10px] font-medium text-ink-400">
+                    <p className="mt-0.5 text-[0.625rem] font-medium text-ink-500">
                       {ROLE_LABEL[role]} · راهنمای شروع
                     </p>
                   </div>
                 </div>
 
                 <div key={slide.id} className="onboard-slide mt-7">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-[10px] font-bold text-brand-700 ring-1 ring-inset ring-brand-100">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-[0.625rem] font-bold text-brand-700 ring-1 ring-inset ring-brand-100">
                     <Icon name={slide.icon} className="h-3.5 w-3.5" />
                     {slide.eyebrow}
                   </span>
@@ -140,10 +141,10 @@ export function Welcome({
                     {slide.points.map((point, pointIndex) => (
                       <li
                         key={point}
-                        className="onboard-point flex items-center gap-2.5 text-[11px] font-semibold text-ink-700 sm:text-xs"
+                        className="onboard-point flex items-center gap-2.5 text-[0.6875rem] font-semibold text-ink-700 sm:text-xs"
                         style={{ animationDelay: `${120 + pointIndex * 70}ms` }}
                       >
-                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-100">
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-success-50 text-success-700 ring-1 ring-inset ring-success-100">
                           <Icon name="check" className="h-3 w-3" />
                         </span>
                         {point}
@@ -176,14 +177,14 @@ export function Welcome({
                         />
                       </button>
                     ))}
-                    <span className="ms-2 text-[10px] font-semibold text-ink-400">
+                    <span className="ms-2 text-[0.625rem] font-semibold text-ink-500">
                       {toPersianDigits(index + 1)} از {toPersianDigits(slides.length)}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={onSkip}
-                    className="text-[11px] font-semibold text-ink-400 transition hover:text-ink-700"
+                    className="text-[0.6875rem] font-semibold text-ink-500 transition hover:text-ink-700"
                   >
                     رد کردن
                   </button>
@@ -222,7 +223,7 @@ export function Welcome({
                   </button>
                 </div>
 
-                <p className="mt-3 text-center text-[10px] leading-5 text-ink-400">
+                <p className="mt-3 text-center text-[0.625rem] leading-5 text-ink-500">
                   اگر الان وقت نداری، «رد کردن» را بزن؛ هر وقت خواستی از دکمه
                   «راهنمای پنل» در هدر تور را اجرا کن.
                 </p>
@@ -230,24 +231,24 @@ export function Welcome({
             </div>
 
             {/* Animated preview (left column in RTL) */}
-            <div className="relative hidden overflow-hidden bg-gradient-to-br from-brand-800 via-brand-900 to-slate-950 md:block">
+            <div className="relative hidden overflow-hidden bg-navy md:block">
+              <div aria-hidden="true" className="sarv-stars pointer-events-none absolute inset-0 opacity-[0.05]" />
               <Preview kind={slide.preview} userName={userName} />
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-slate-950/60 to-transparent" />
-              <p className="absolute bottom-5 start-6 text-[10px] font-semibold text-white/50">
+              <p className="absolute bottom-5 start-6 text-[0.6875rem] font-medium text-navy-200">
                 {ROLE_LABEL[role]} · کمپ مطالعاتی
               </p>
             </div>
           </div>
 
           {/* Mobile preview strip */}
-          <div className="relative overflow-hidden bg-gradient-to-br from-brand-800 via-brand-900 to-slate-950 md:hidden">
+          <div className="relative overflow-hidden bg-navy md:hidden">
             <div className="scale-[0.78]">
               <Preview kind={slide.preview} userName={userName} />
             </div>
           </div>
         </div>
       </div>
-    </div>,
-    document.body,
+    </div>
+    </Portal>
   );
 }

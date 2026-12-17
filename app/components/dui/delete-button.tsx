@@ -362,7 +362,7 @@ export function DeleteButton({
         style={{ borderRadius: INNER_RADIUS }}
         className={cn(
           "relative grid size-12 shrink-0 cursor-pointer place-items-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-          phase === "done" ? "text-emerald-500" : "text-foreground",
+          phase === "done" ? "text-success-500" : "text-foreground",
           classNames?.tile,
         )}
       >
@@ -436,7 +436,7 @@ export function DeleteButton({
                   },
                 );
               }}
-              className="text-red-500"
+              className="text-danger-600"
             >
               <CheckGlyph />
             </ActionButton>
