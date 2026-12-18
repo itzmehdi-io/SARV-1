@@ -231,12 +231,44 @@ export function MembershipPage({
     seatNo: number;
     hall: string | null;
   } | null>(null);
+  // Status refresh: after an admin approves, the member sees a success toast.
+  const [checking, setChecking] = useState(false);
+  const pendingBeforeRefresh = useRef<string | null>(null);
+  const sawLoading = useRef(false);
 
   const busy = fetcher.state !== "idle";
   const data = fetcher.data;
   const hallName = seatNo
     ? SEAT_HALLS.find((hall) => hall.id === hallForSeat(seatNo))?.name ?? null
     : null;
+
+  function refreshStatus() {
+    pendingBeforeRefresh.current = pending?.id ?? null;
+    sawLoading.current = false;
+    setChecking(true);
+    revalidator.revalidate();
+  }
+
+  // Wait for the revalidation to actually run (loading → idle) before reading
+  // the refreshed request list, so the click's own render does not end it early.
+  useEffect(() => {
+    if (!checking) return;
+    if (revalidator.state === "loading") {
+      sawLoading.current = true;
+      return;
+    }
+    if (revalidator.state !== "idle" || !sawLoading.current) return;
+    sawLoading.current = false;
+    setChecking(false);
+    const requestId = pendingBeforeRefresh.current;
+    pendingBeforeRefresh.current = null;
+    if (!requestId) return;
+    const latest = requests.find((row) => row.id === requestId);
+    if (latest?.status === "approved") {
+      setSubmitted(null);
+      setSuccess("درخواست شما با موفقیت تایید شد");
+    }
+  }, [revalidator.state, checking, requests]);
 
   useEffect(() => {
     if (!data || data === handled.current) return;
@@ -592,7 +624,13 @@ export function MembershipPage({
             </div>
             <MembershipTimeline />
             <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" icon="list" onClick={() => revalidator.revalidate()}>
+              <Button
+                type="button"
+                variant="outline"
+                icon="list"
+                loading={checking}
+                onClick={refreshStatus}
+              >
                 به روزرسانی وضعیت
               </Button>
             </div>
@@ -608,16 +646,28 @@ export function MembershipPage({
           />
           <div className="space-y-4 p-4 sm:p-5">
             <MembershipTimeline />
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              icon="x"
-              disabled={cancelFetcher.state !== "idle"}
-              onClick={() => setCancelOpen(true)}
-            >
-              لغو درخواست
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                icon="list"
+                loading={checking}
+                onClick={refreshStatus}
+              >
+                به روزرسانی وضعیت
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                icon="x"
+                disabled={cancelFetcher.state !== "idle"}
+                onClick={() => setCancelOpen(true)}
+              >
+                لغو درخواست
+              </Button>
+            </div>
           </div>        </Card>
       ) : formVisible ? (
         <div className="mb-4 space-y-4">

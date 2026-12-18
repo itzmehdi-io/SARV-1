@@ -16,13 +16,15 @@ type MembershipLoaderArgs = Parameters<typeof membershipLoader>[0];
 export async function loader(args: Route.LoaderArgs) {
   const data = await membershipLoader(args as unknown as MembershipLoaderArgs);
   // Active members belong in the panel — including one with a pending renewal,
-  // who follows the request on the renewal page instead of /apply.
+  // who follows the request on the renewal page instead of /apply. When the
+  // request was just approved, the dashboard shows the success message.
   if (
     data.membership &&
     membershipState(data.membership.start, data.membership.end, data.today)
       .state === "active"
   ) {
-    throw redirect("/me");
+    const approved = data.requests.some((row) => row.status === "approved");
+    throw redirect(approved ? "/me?approved=1" : "/me");
   }
   return data;
 }

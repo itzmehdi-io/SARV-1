@@ -307,6 +307,27 @@
   background-repeat: repeat;
 }
 
+/* Faded shamseh lattice for the bottom of the navy sidebar: the star tiling
+   is strongest at the bottom edge and fades out toward the top. */
+.sarv-stars-fade {
+  background-image: url("/sarv-pattern.svg");
+  background-size: 96px 96px;
+  background-repeat: repeat;
+  opacity: 0.1;
+  -webkit-mask-image: linear-gradient(
+    to top,
+    #000 0%,
+    rgb(0 0 0 / 0.55) 45%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to top,
+    #000 0%,
+    rgb(0 0 0 / 0.55) 45%,
+    transparent 100%
+  );
+}
+
 /* ── Sidebar active plate ──────────────────────────────────────────────────
    The sidebar is a fixed navy brand surface in both themes, so its active
    item stays an ivory pill carrying the exact palette colours (navy label,

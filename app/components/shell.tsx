@@ -221,9 +221,14 @@ function DrawerNav({
           aria-label="منوی اصلی"
           tabIndex={-1}
           onKeyDown={trapFocus}
-          className="drawer-in fixed inset-y-0 start-0 z-modal flex w-[min(320px,88vw)] flex-col bg-navy text-white shadow-modal outline-none"
+          className="drawer-in fixed inset-y-0 start-0 z-modal flex w-[min(320px,88vw)] flex-col overflow-hidden bg-navy text-white shadow-modal outline-none"
         >
-          <div className="flex h-16 items-center justify-between gap-2 border-b border-white/10 px-4">
+          {/* Faded star lattice along the bottom quarter of the menu. */}
+          <div
+            aria-hidden="true"
+            className="sarv-stars-fade pointer-events-none absolute inset-x-0 bottom-0 h-1/4"
+          />
+          <div className="relative z-10 flex h-16 items-center justify-between gap-2 border-b border-white/10 px-4">
             <Link to="/" onClick={onClose} className="min-w-0" aria-label="صفحه اصلی">
               <BrandLogo compact light />
             </Link>
@@ -240,13 +245,13 @@ function DrawerNav({
 
           <nav
             aria-label="منوی اصلی"
-            className="mt-4 flex-1 overflow-y-auto px-3 pb-4"
+            className="relative z-10 mt-4 flex-1 overflow-y-auto px-3 pb-4"
           >
             <NavList nav={nav} onNavigate={onClose} />
           </nav>
 
           {onHelp ? (
-            <div className="border-t border-white/10 px-4 py-3">
+            <div className="relative z-10 border-t border-white/10 px-4 py-3">
               <button
                 type="button"
                 onClick={onHelp}
@@ -300,9 +305,14 @@ export function PortalShell({
       ) : null}
 
       {/* ── Desktop sidebar (right column in RTL) ───────────────────────── */}
-      <aside className="no-print sticky top-0 hidden h-screen flex-col bg-navy text-white lg:flex">
+      <aside className="no-print relative sticky top-0 hidden h-screen flex-col overflow-hidden bg-navy text-white lg:flex">
+        {/* Faded star lattice along the bottom quarter of the menu. */}
+        <div
+          aria-hidden="true"
+          className="sarv-stars-fade pointer-events-none absolute inset-x-0 bottom-0 h-1/4"
+        />
         {/* Sidebar head shows only the official SARV lockup. */}
-        <div className="flex h-16 shrink-0 items-center border-b border-white/10 px-4">
+        <div className="relative z-10 flex h-16 shrink-0 items-center border-b border-white/10 px-4">
           <Link
             to="/"
             aria-label="صفحه اصلی"
@@ -315,7 +325,7 @@ export function PortalShell({
 
         <nav
           aria-label="منوی اصلی"
-          className="mt-4 flex-1 overflow-y-auto px-3 pb-4"
+          className="relative z-10 mt-4 flex-1 overflow-y-auto px-3 pb-4"
         >
           <NavList nav={nav} />
         </nav>

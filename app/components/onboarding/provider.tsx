@@ -20,7 +20,7 @@ import {
   markWelcomeSeen,
   saveProgress,
 } from "./storage";
-import type { TourRole, TourSpec, TourStep, WelcomeSlide } from "./types";
+import type { OnboardingCard, TourRole, TourSpec, TourStep, WelcomeSlide } from "./types";
 
 type OnboardingContextValue = {
   start: () => void;
@@ -42,6 +42,7 @@ export function OnboardingProvider({
   steps,
   slides,
   userName,
+  card,
   secondary,
   homePath,
   children,
@@ -53,6 +54,8 @@ export function OnboardingProvider({
   slides: WelcomeSlide[];
   /** Shown on the sample membership card inside the welcome preview. */
   userName?: string;
+  /** The real membership card shown on the guide's card slide. */
+  card?: OnboardingCard | null;
   /** Optional one-off tour (e.g. the first attendance after activation). */
   secondary?: TourSpec | null;
   /** Where to land after the tour ends (e.g. the panel dashboard). */
@@ -192,6 +195,7 @@ export function OnboardingProvider({
           role={role}
           slides={slides}
           userName={userName}
+          card={card}
           onStart={() => completeWelcome(true)}
           onSkip={() => completeWelcome(false)}
         />

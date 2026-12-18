@@ -1,5 +1,6 @@
 import type { Route } from "./+types/me.dashboard";
-import { Link } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { requireStudent } from "~/.server/guards";
 import { getTodayForStudent, getStudentHistory } from "~/.server/services/attendance";
 import { getStudentPayments } from "~/.server/services/payments";
@@ -14,7 +15,7 @@ import {
   membershipStatusText,
 } from "~/shared/membership";
 import { TodayTimeline } from "~/components/attendance";
-import { LinkButton, Card, CardHeader, PageHeader, Stat, Badge, EmptyState, cn } from "~/components/ui";
+import { LinkButton, Card, CardHeader, PageHeader, Stat, Badge, EmptyState, Toast, cn } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { MembershipCard } from "~/components/membership-card";
 import { formatToman } from "~/lib/format";
@@ -63,6 +64,18 @@ export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
     passUrl,
   } = loaderData;
   const { state, timeZone } = today;
+  const [params, setParams] = useSearchParams();
+  // Arriving from /apply right after approval: show the success message once,
+  // then drop the query flag so a reload does not repeat it.
+  const [approvedToast, setApprovedToast] = useState(
+    () => params.get("approved") === "1",
+  );
+  useEffect(() => {
+    if (params.get("approved") !== "1") return;
+    const next = new URLSearchParams(params);
+    next.delete("approved");
+    setParams(next, { replace: true });
+  }, [params, setParams]);
   const membershipInfo = membershipState(
     student?.membershipStart ?? user.membershipStart,
     student?.membershipEnd ?? user.membershipEnd,
@@ -71,6 +84,9 @@ export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
 
   return (
     <div>
+      {approvedToast ? (
+        <Toast tone="success">درخواست شما با موفقیت تایید شد</Toast>
+      ) : null}
       {membershipInfo.state === "expired" || membershipInfo.state === "none" ? (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-warning-200 bg-warning-50 px-4 py-3">
           <p className="flex items-center gap-2 text-[0.6875rem] font-semibold text-warning-800">

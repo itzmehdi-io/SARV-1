@@ -1,7 +1,8 @@
 import { Icon, type IconName } from "../icons";
-import type { PreviewKind } from "./types";
+import type { OnboardingCard, PreviewKind } from "./types";
 import { cn } from "../ui";
 import { Barcode } from "../barcode";
+import { MembershipCard } from "../membership-card";
 
 function Decor() {
   return (
@@ -126,7 +127,21 @@ function PunchPreview() {
   );
 }
 
-function CardPreview({ userName }: { userName?: string }) {
+function CardPreview({
+  userName,
+  card,
+}: {
+  userName?: string;
+  card?: OnboardingCard | null;
+}) {
+  // The real redesigned membership card, when the signed-in member has one.
+  if (card) {
+    return (
+      <div className="onboard-float w-full max-w-[340px]">
+        <MembershipCard student={card} passUrl={card.passUrl} />
+      </div>
+    );
+  }
   const displayName = userName?.trim() || "عضو نمونه";
   return (
     <div className="relative">
@@ -308,17 +323,19 @@ function ReportsPreview() {
 export function Preview({
   kind,
   userName,
+  card,
 }: {
   kind: PreviewKind;
   userName?: string;
+  card?: OnboardingCard | null;
 }) {
   return (
     <div className="relative flex h-full min-h-[340px] w-full items-center justify-center overflow-hidden px-8 py-10">
       <Decor />
-      <div className="relative z-10">
+      <div className="relative z-10 flex w-full justify-center">
         {kind === "timeline" ? <TimelinePreview /> : null}
         {kind === "punch" ? <PunchPreview /> : null}
-        {kind === "card" ? <CardPreview userName={userName} /> : null}
+        {kind === "card" ? <CardPreview userName={userName} card={card} /> : null}
         {kind === "requests" ? <RequestsPreview /> : null}
         {kind === "seats" ? <SeatsPreview /> : null}
         {kind === "reports" ? <ReportsPreview /> : null}
