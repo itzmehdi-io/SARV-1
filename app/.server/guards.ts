@@ -39,14 +39,9 @@ export async function requireStudent(
     throw redirect(`/login?next=${encodeURIComponent(next)}`);
   }
   if (user.role !== "student") throw redirect("/admin");
-  // The initial password is the national ID itself, which classmates may
-  // know. Until it is changed, the member can only reach the password page
-  // and the registration/renewal step — no punching, payments or profile.
-  if (user.isDefaultPassword) {
-    const { pathname } = new URL(request.url);
-    const allowed = ["/me/password", "/apply", "/me/membership"];
-    if (!allowed.includes(pathname)) throw redirect("/me/password");
-  }
+  // Product decision: the default password is the member's national ID and
+  // members may keep using it with full panel access (they forget custom
+  // passwords). Changing it stays available but optional.
   return user;
 }
 
@@ -72,18 +67,6 @@ export async function requireApiStudent(
       JSON.stringify({ ok: false, error: "برای انجام این عملیات وارد شوید." }),
       {
         status: 401,
-        headers: { "Content-Type": "application/json; charset=utf-8" },
-      },
-    );
-  }
-  if (user.role === "student" && user.isDefaultPassword) {
-    throw new Response(
-      JSON.stringify({
-        ok: false,
-        error: "ابتدا رمز عبور پیش‌فرض خود را تغییر دهید.",
-      }),
-      {
-        status: 403,
         headers: { "Content-Type": "application/json; charset=utf-8" },
       },
     );

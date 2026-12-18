@@ -8,7 +8,6 @@ import { countStudentAttendance } from "~/.server/services/attendance";
 import { todayLocalDate } from "~/shared/date";
 import { membershipState } from "~/shared/membership";
 import { PortalShell, type NavItem } from "~/components/shell";
-import { Toast } from "~/components/ui";
 import { MessageBanners } from "~/components/message-banners";
 import { OnboardingProvider } from "~/components/onboarding";
 import {
@@ -89,16 +88,6 @@ export default function MeLayout({ loaderData }: Route.ComponentProps) {
       homePath="/me"
     >
       <PortalShell user={user} nav={NAV} campName={campName} date={date}>
-        {user.isDefaultPassword ? (
-          <Toast
-            tone="warning"
-            title="رمز عبور پیش‌فرض"
-            autoHideMs={8000}
-          >
-            رمز فعلی شما همان کد ملی است. برای امنیت حساب، از بخش «پروفایل» آن را
-            عوض کنید.
-          </Toast>
-        ) : null}
         <MessageBanners messages={showBanners ? messages : []} />
         <Outlet />
       </PortalShell>
