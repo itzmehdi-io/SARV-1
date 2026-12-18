@@ -11,7 +11,7 @@ function requestWith(headers: Record<string, string>): Request {
   return new Request("http://localhost/test", { headers });
 }
 
-describe("clientIp (nginx-only)", () => {
+describe("clientIp (trusts only nginx, direct or behind CDN)", () => {
   it("uses the single X-Forwarded-For value nginx supplies", () => {
     expect(clientIp(requestWith({ "X-Forwarded-For": "203.0.113.7" }))).toBe(
       "203.0.113.7",
@@ -27,7 +27,7 @@ describe("clientIp (nginx-only)", () => {
     ).toBe("203.0.113.7");
   });
 
-  it("never trusts CF-Connecting-IP (no Cloudflare in front)", () => {
+  it("never trusts CF-Connecting-IP itself (nginx resolves it in CDN mode)", () => {
     expect(clientIp(requestWith({ "CF-Connecting-IP": "198.51.100.9" }))).toBe(
       "local",
     );
