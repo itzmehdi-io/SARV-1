@@ -673,7 +673,7 @@ function RowActions({ id, active, name }: { id: string; active: boolean; name: s
       >
         {confirm === "reset" ? (
           <Alert tone="warning">
-            رمز عبور این عضو به کد ملی بازنشانی می‌شود و باید بعد از ورود آن را تغییر دهد. نشست‌های فعال او بسته می‌شود.
+            رمز عبور این عضو به کد ملی بازنشانی می‌شود و نشست‌های فعال او بسته می‌شود. عضو می‌تواند با همان رمز پیش‌فرض وارد شود؛ تغییر رمز اختیاری است.
           </Alert>
         ) : confirm === "delete" ? (
           <Alert tone="warning">

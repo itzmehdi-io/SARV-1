@@ -13,7 +13,7 @@ import {
 } from "~/.server/session";
 import {
   consumeRateLimit,
-  resetRateLimit,
+  refundRateLimit,
 } from "~/.server/realtime/rate-limit";
 import {
   fail,
@@ -71,8 +71,10 @@ export async function action({ request }: Route.ActionArgs) {
     );
   }
 
-  // Only failed attempts should count toward the per-IP registration cap.
-  await resetRateLimit(rateKey);
+  // Only failed attempts count toward the per-IP cap: refund this success's
+  // own unit, but never clear the shared IP bucket — that would erase other
+  // callers' failures and let the cap be bypassed in a fail/succeed cycle.
+  await refundRateLimit(rateKey);
   const session = await createSession("student", result.data.id, request);
   return redirect("/apply?welcome=1", {
     headers: { "Set-Cookie": session.cookie },

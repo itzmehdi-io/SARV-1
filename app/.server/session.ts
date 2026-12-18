@@ -3,6 +3,7 @@ import { SESSION_COOKIE } from "~/shared/constants";
 import type { SessionUser } from "~/shared/types";
 import { getSettings } from "./services/settings";
 import { randomToken, sha256Hex } from "./password";
+import { clientIpFromHeaders } from "./client-ip";
 
 type SessionRow = {
   id: string;
@@ -69,19 +70,10 @@ export function isSecureRequest(request: Request): boolean {
 }
 
 export function clientIp(request: Request): string {
-  // `server.mjs` overwrites X-Forwarded-For from the socket address for direct
-  // connections and nginx replaces it with `$remote_addr`, so the first entry
-  // is the real client. The Cloudflare header is only a fallback.
-  const forwarded = request.headers
-    .get("X-Forwarded-For")
-    ?.split(",")[0]
-    ?.trim();
-  if (forwarded) return forwarded;
-  const cf = request.headers
-    .get("CF-Connecting-IP")
-    ?.split(",")[0]
-    ?.trim();
-  return cf || "local";
+  // nginx-only deployment: `server.mjs` is the trust boundary and hands the
+  // app a single normalised X-Forwarded-For. CF-Connecting-IP is never
+  // trusted (no Cloudflare in front; clients can spoof it freely).
+  return clientIpFromHeaders(request.headers);
 }
 
 export async function createSession(

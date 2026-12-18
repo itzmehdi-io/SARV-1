@@ -6,7 +6,6 @@ import { requireStudent } from "~/.server/guards";
 import { getSettings } from "~/.server/services/settings";
 import { countStudentAttendance } from "~/.server/services/attendance";
 import { getStudent } from "~/.server/services/students";
-import { ensureCardToken } from "~/.server/services/registrations";
 import { todayLocalDate } from "~/shared/date";
 import { membershipState } from "~/shared/membership";
 import { PortalShell, type NavItem } from "~/components/shell";
@@ -39,18 +38,18 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (!membershipActive && pathname !== "/me/password") {
     throw redirect("/apply");
   }
-  const [attendanceCount, student] = await Promise.all([
-    membershipActive ? countStudentAttendance(user.studentId) : Promise.resolve(0),
-    getStudent(user.studentId),
-  ]);
-  const token =
-    student && student.seatNo > 0
-      ? await ensureCardToken(user.studentId)
-      : null;
-  // The member's real membership card, shown in the panel guide preview.
+  const attendanceCount = membershipActive
+    ? await countStudentAttendance(user.studentId)
+    : 0;
+  // The guide's real-card preview only renders on the dashboard/card pages,
+  // so the card token and national ID are only sent there — not in every
+  // panel page's loader payload, and never minted from the layout loader.
+  // (The dashboard/card loaders mint a token when one is still missing.)
+  const showCard = pathname === "/me" || pathname === "/me/card";
+  const student = showCard ? await getStudent(user.studentId) : null;
   const origin = new URL(request.url).origin;
   const card =
-    student && student.seatNo > 0 && token
+    student && student.seatNo > 0 && student.cardToken
       ? {
           firstName: student.firstName,
           lastName: student.lastName,
@@ -60,12 +59,14 @@ export async function loader({ request }: Route.LoaderArgs) {
           school: student.school,
           membershipStart: student.membershipStart,
           membershipEnd: student.membershipEnd,
-          token,
-          passUrl: `${origin}/pass/${token}`,
+          token: student.cardToken,
+          passUrl: `${origin}/pass/${student.cardToken}`,
         }
       : null;
   return {
-    user,
+    // The shell only needs name/seat; keep the national ID and card token
+    // out of the layout payload entirely.
+    user: { ...user, nationalId: "", cardToken: null },
     campName: settings.campName,
     date,
     messages,

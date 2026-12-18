@@ -87,6 +87,22 @@ export async function consumeRateLimit(
   }
 }
 
+/**
+ * Returns ONE consumed unit to a bucket — e.g. a successful registration
+ * should not count toward the failed-attempt cap, but it must not erase
+ * other callers' failures sharing the same IP bucket either.
+ */
+export async function refundRateLimit(key: string): Promise<void> {
+  try {
+    const bucket = buckets.get(key);
+    if (!bucket || bucket.resetAt <= Date.now()) return;
+    bucket.count = Math.max(0, bucket.count - 1);
+    if (bucket.count === 0) buckets.delete(key);
+  } catch (error) {
+    console.error("rate limit refund failed", error);
+  }
+}
+
 export async function resetRateLimit(key: string): Promise<void> {
   try {
     buckets.delete(key);

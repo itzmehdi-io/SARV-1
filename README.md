@@ -16,7 +16,7 @@
 | اجرا | Node.js (سرور HTTP خودِ پروژه + هندلر React Router) |
 | دیتابیس | SQLite در `data/camp-attendance.db` (`better-sqlite3`) با SQL مستقیم (بدون ORM؛ `drizzle-orm` در وابستگی‌ها نیست) |
 | بلادرنگ | هاب WebSocket داخل پروسه + polling جایگزین |
-| رمزنگاری | PBKDF2-SHA256 (۱۰۰٬۰۰۰ دور) + نشست در همان دیتابیس |
+| رمزنگاری | PBKDF2-SHA256 (۶۰۰٬۰۰۰ دور) + نشست در همان دیتابیس |
 | خروجی اکسل | نویسنده XLSX اختصاصی (بدون وابستگی سنگین) |
 
 ## پیش‌نیازها
@@ -85,7 +85,7 @@ npm run build && npm start
 | سرویس | `camp-attendance.service` (systemd، enabled) |
 | شنود | `127.0.0.1:3000` — فقط nginx بیرونی است |
 | دامنه | `https://rendan.pannexo.ir` |
-| زنجیره | مرورگر ← Cloudflare ← nginx ← node |
+| زنجیره | مرورگر ← nginx ← node (بدون Cloudflare یا هر پروکسی دیگری) |
 
 ```bash
 # نصب و راه‌اندازی از صفر
@@ -127,12 +127,19 @@ server {
         proxy_set_header Connection $connection_upgrade;
         proxy_set_header Host $host;
         proxy_cache_bypass $http_upgrade;
+        # جایگزین، نه افزودن: nginx تنها پروکسی مورد اعتماد است و آدرس
+        # مشاهده‌شده خودش ($remote_addr) را می‌فرستد؛ بقیه هدرهای
+        # قابل‌جعل پاک می‌شوند. Cloudflareای در کار نیست.
         proxy_set_header X-Real-IP $remote_addr;
-        # جایگزین، نه افزودن: اپ اولین مقدار X-Forwarded-For را آدرس کلاینت
-        # می‌داند، پس زنجیرهٔ الحاقیِ قابل‌جعل را قبول نمی‌کند.
         proxy_set_header X-Forwarded-For $remote_addr;
-        proxy_set_header CF-Connecting-IP "";
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header CF-Connecting-IP "";
+        proxy_set_header Forwarded "";
+        proxy_set_header X-Forwarded-Host "";
+        proxy_set_header X-Forwarded-Port "";
+        proxy_set_header X-Original-Forwarded-For "";
+        proxy_set_header True-Client-IP "";
+        proxy_set_header X-Client-IP "";
         proxy_read_timeout 3600s;   # سوکت بین ping های ۳٠ ثانیه‌ای کلاینت
         proxy_send_timeout 3600s;
         # رسید به‌صورت base64 می‌آید؛ محدودیت پیش‌فرض ۱ مگابایتِ nginx آن را رد می‌کند.
@@ -144,19 +151,25 @@ server {
 - اتصال WebSocket به `/api/public/live` از همین `location` رد می‌شود؛ بدون
   `Upgrade` و `Connection` تابلوی زنده خودکار به polling ۱۵ ثانیه‌ای برمی‌گردد
   و از کار نمی‌افتد.
-- `clientIp` اول `X-Forwarded-For` را می‌خواند (nginx آن را با `$remote_addr`
-  جایگزین می‌کند و هدر `CF-Connecting-IP` را پاک می‌کند) و بعد به
-  `CF-Connecting-IP` برمی‌گردد. `server.mjs` برای اتصال مستقیمِ غیرلوپ‌بک این
-  هدرها را با آدرس سوکت جایگزین می‌کند تا قابل جعل نباشند.
-- TLS هم در Cloudflare و هم در nginx تمام می‌شود؛ گواهی nginx با
-  `certbot --nginx -d <domain>` تمدید می‌شود.
+- تشخیص IP مشتری مخصوص استقرار nginx-only است: Node فقط روی loopback گوش
+  می‌دهد و nginx تنها پروکسی مورد اعتماد است. nginx هدر `X-Forwarded-For`
+  را با `$remote_addr` **جایگزین** می‌کند (نه الحاق) و هدرهای
+  `CF-Connecting-IP`، `Forwarded` و مشابه را پاک می‌کند؛ `server.mjs` هم
+  قبل از رسیدن درخواست به اپ همه این هدرها را نرمال می‌کند: از اتصال
+  مستقیم غیرلوپ‌بک هیچ هدر فورواردی قبول نمی‌شود و آدرس سوکت ملاک است، و
+  اگر زنجیره‌ای برسد فقط آخرین حلقه (همانی که nginx دیده) معتبر است.
+  `CF-Connecting-IP` هرگز خوانده نمی‌شود، چون Cloudflareای جلوی سایت نیست
+  و مشتری می‌تواند آن را جعل کند.
+- TLS فقط در nginx تمام می‌شود؛ گواهی با `certbot --nginx -d <domain>`
+  تمدید می‌شود. رکورد DNS دامنه باید مستقیم به سرور اشاره کند
+  (بدون پروکسی Cloudflare).
 
 ### عوض کردن دامنه
 
-1. رکورد A دامنهٔ جدید را به `46.105.244.191` بزنید.
+1. رکورد A/AAAA دامنهٔ جدید را مستقیم به IP سرور بزنید (بدون پروکسی
+   Cloudflare یا هر CDN دیگری؛ زنجیره فقط nginx است).
 2. `server_name` را در `sites-available` عوض کنید، بعد `nginx -t && systemctl reload nginx`.
-3. `certbot --nginx -d <domain>` برای گواهی.
-4. دامنه را در پنل Cloudflare اضافه کنید (SSL mode: **Full strict**).
+3. `certbot --nginx -d <domain>` برای گواهی TLS روی خود nginx.
 
 ## اسکنر کارت (اپ اندروید «کمپ دستغیب»)
 
@@ -255,7 +268,7 @@ gradle assembleDebug --no-daemon
 
 ## امنیت
 
-- رمز ورود با PBKDF2-SHA256 (۱۰۰٬۰۰۰ دور — سقف Web Crypto در Workers) و salt تصادفی هش می‌شود و نشست‌ها فقط با هش بررسی می‌شوند. رمز پیش‌فرض عضو (کد ملی) در ستون `student_accounts.password_plain` نگه داشته و در پروفایل مدیر نمایش داده می‌شود تا مدیر ورود اولیه را توضیح دهد؛ اما رمزی که خود عضو تعیین می‌کند هرگز به‌صورت متن ساده ذخیره نمی‌شود و ستون در همان لحظه خالی (`NULL`) می‌شود.
+- رمز ورود با PBKDF2-SHA256 (۶۰۰٬۰۰۰ دور برای هش‌های جدید) و salt تصادفی هش می‌شود و نشست‌ها فقط با هش بررسی می‌شوند. رمز پیش‌فرض عضو (کد ملی) در ستون `student_accounts.password_plain` نگه داشته و در پروفایل مدیر نمایش داده می‌شود تا مدیر ورود اولیه را توضیح دهد؛ اما رمزی که خود عضو تعیین می‌کند هرگز به‌صورت متن ساده ذخیره نمی‌شود و ستون در همان لحظه خالی (`NULL`) می‌شود.
 - توکن نشست تصادفی است و فقط هش SHA-256 آن در جدول `sessions` ذخیره می‌شود.
 - کوکی `camp_sid` با `HttpOnly`، `SameSite=Lax` و در HTTPS با `Secure` ارسال می‌شود.
 - درخواست‌های تغییر داده دارای محافظ CSRF/Origin و محدودیت نرخ هستند؛ ورود، ثبت‌نام، تغییر رمز، ثبت حضور و صفحه کارت هم محدودیت نرخ جداگانه دارند و در صورت خطای سرویس محدودیت‌کننده، به‌صورت امن (fail-closed) بسته می‌شوند.
