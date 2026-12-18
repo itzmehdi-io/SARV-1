@@ -34,7 +34,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   // Only members without an active membership are held on the registration
   // step. An active member who renews keeps full access to the panel and sees
   // the pending request on the renewal page instead.
-  if (!membershipActive) throw redirect("/apply");
+  const { pathname } = new URL(request.url);
+  if (!membershipActive && pathname !== "/me/password") {
+    throw redirect("/apply");
+  }
   const attendanceCount = membershipActive
     ? await countStudentAttendance(user.studentId)
     : 0;

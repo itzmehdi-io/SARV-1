@@ -1,9 +1,9 @@
-// 100,000 iterations was the ceiling of Cloudflare Workers' Web Crypto, which
-// is where the hashes already in the database came from. `verifyPassword`
-// reads the count out of the stored value, so old and new hashes verify
-// either way — the constant is kept only so freshly created accounts match
-// the ones that already exist.
-const ITERATIONS = 100_000;
+// New hashes use the OWASP-recommended PBKDF2-HMAC-SHA256 count. The old
+// 100,000 was the Cloudflare Workers Web Crypto ceiling; `verifyPassword`
+// reads the count out of the stored value, so existing hashes keep working
+// and are upgraded naturally whenever a password is set again.
+const ITERATIONS = 600_000;
+const MAX_VERIFY_ITERATIONS = 2_000_000;
 const KEY_LENGTH_BITS = 256;
 
 /**
@@ -12,7 +12,7 @@ const KEY_LENGTH_BITS = 256;
  * account existence cannot be inferred from the response time.
  */
 export const DUMMY_PASSWORD_HASH =
-  "pbkdf2$100000$UOsBBZpQMbi1bzOCLs44pQ==$KGPqd/nqGYA3ATmIGJIdYF3RqG7CXRw3DGGmIZzsF/A=";
+  "pbkdf2$600000$u6XniiQ3zkygz256qjjZ9g==$jc8SS8F+qUy6KqPcvz9I2VtBK5KETLP6SE3Bl6gFRSU=";
 
 type Bytes = Uint8Array<ArrayBuffer>;
 
@@ -67,7 +67,13 @@ export async function verifyPassword(
   const parts = stored.split("$");
   if (parts.length !== 4 || parts[0] !== "pbkdf2") return false;
   const iterations = Number(parts[1]);
-  if (!Number.isFinite(iterations) || iterations < 1) return false;
+  if (
+    !Number.isFinite(iterations) ||
+    iterations < 1 ||
+    iterations > MAX_VERIFY_ITERATIONS
+  ) {
+    return false;
+  }
   let salt: Bytes;
   let expected: Bytes;
   try {

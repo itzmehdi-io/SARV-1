@@ -1,5 +1,5 @@
 import { env } from "~/.server/env";
-import { buildSortKey, normalizeName } from "~/shared/persian";
+import { buildSortKey, normalizeName, searchLikePattern } from "~/shared/persian";
 import type {
   AdminSessionUser,
   StudentListItem,
@@ -117,9 +117,9 @@ export async function listStudents(filters: StudentFilters): Promise<{
 
   const q = filters.q?.trim();
   if (q) {
-    const like = `%${q}%`;
+    const like = searchLikePattern(q);
     where.push(
-      "(s.name_norm LIKE ? OR s.national_id LIKE ? OR CAST(s.seat_no AS TEXT) LIKE ? OR s.phone LIKE ?)",
+      "(s.name_norm LIKE ? ESCAPE '\\' OR s.national_id LIKE ? ESCAPE '\\' OR CAST(s.seat_no AS TEXT) LIKE ? ESCAPE '\\' OR s.phone LIKE ? ESCAPE '\\')",
     );
     params.push(like, like, like, like);
   }
@@ -533,11 +533,22 @@ export async function setStudentActive(
   }
 
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "UPDATE students SET is_active = ?, deactivated_at = ?, updated_at = ? WHERE id = ?",
-  )
-    .bind(active ? 1 : 0, active ? null : now, now, id)
-    .run();
+  try {
+    await env.DB.prepare(
+      "UPDATE students SET is_active = ?, deactivated_at = ?, updated_at = ? WHERE id = ?",
+    )
+      .bind(active ? 1 : 0, active ? null : now, now, id)
+      .run();
+  } catch (error) {
+    if (String(error).includes("students_seat") || String(error).includes("seat")) {
+      return {
+        ok: false,
+        error:
+          "شماره صندلی این عضو اکنون توسط عضو فعال دیگری استفاده می‌شود. ابتدا شماره صندلی را تغییر دهید.",
+      };
+    }
+    throw error;
+  }
 
   if (!active) {
     await revokeSessionsFor("student", id);
@@ -592,7 +603,7 @@ export async function getStudentAttendanceDays(studentId: string): Promise<numbe
   const row = await env.DB.prepare(
     `SELECT COUNT(DISTINCT local_date) AS days
      FROM attendance_sessions
-     WHERE student_id = ? AND entry_at IS NOT NULL`,
+     WHERE student_id = ? AND entry_at IS NOT NULL AND entry_status = 'approved'`,
   )
     .bind(studentId)
     .first<{ days: number }>();

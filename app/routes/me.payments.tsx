@@ -19,8 +19,11 @@ export function meta() {
 
 export default function StudentPayments({ loaderData }: Route.ComponentProps) {
   const { payments, total } = loaderData;
+  const jalaliYear = (date: string) =>
+    formatJalali(date, "numeric").split("/")[0];
+  const currentJalaliYear = jalaliYear(new Date().toISOString().slice(0, 10));
   const thisYear = payments
-    .filter((p) => p.paidOn.slice(0, 4) === new Date().toISOString().slice(0, 4))
+    .filter((p) => jalaliYear(p.paidOn) === currentJalaliYear)
     .reduce((sum, p) => sum + p.amount, 0);
 
   return (

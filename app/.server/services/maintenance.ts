@@ -46,12 +46,13 @@ export async function purgeData(
     )
       .bind(...(target ? [target] : []))
       .first<{ n: number }>();
-    deleted = count?.n ?? 0;
-    await env.DB.prepare(
+    void count;
+    const result = await env.DB.prepare(
       `DELETE FROM payments ${target ? "WHERE student_id = ?" : ""}`,
     )
       .bind(...(target ? [target] : []))
       .run();
+    deleted = result.meta?.changes ?? 0;
   } else if (kind === "attendance") {
     const ids = await env.DB.prepare(
       `SELECT DISTINCT student_id FROM attendance_sessions ${target ? "WHERE student_id = ?" : ""}`,
@@ -63,12 +64,13 @@ export async function purgeData(
     )
       .bind(...(target ? [target] : []))
       .first<{ n: number }>();
-    deleted = count?.n ?? 0;
-    await env.DB.prepare(
+    void count;
+    const result = await env.DB.prepare(
       `DELETE FROM attendance_sessions ${target ? "WHERE student_id = ?" : ""}`,
     )
       .bind(...(target ? [target] : []))
       .run();
+    deleted = result.meta?.changes ?? 0;
     for (const row of ids.results) {
       await publishLive({ kind: "remove", date, ref: row.student_id });
     }

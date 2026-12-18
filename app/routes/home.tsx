@@ -30,7 +30,9 @@ export async function loader({ request }: Route.LoaderArgs) {
     listActiveMessages({ surface: "home" }),
     getSettings(),
   ]);
-  const seatMap = await getPublicSeatMap(payload.date);
+  const seatMap = settings.showPublicSeats
+    ? await getPublicSeatMap(payload.date)
+    : { occupied: [], present: [], names: {} };
   return {
     ...payload,
     seatMap,

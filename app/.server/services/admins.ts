@@ -137,6 +137,15 @@ export async function updateAdmin(
   if (!target) return { ok: false, error: "مدیر پیدا نشد." };
 
   const isSelf = target.id === actor.adminId;
+  if (isSelf && input.password) {
+    // Own password changes must go through changeOwnAdminPassword, which
+    // verifies the current password and is rate-limited.
+    return {
+      ok: false,
+      error: "برای تغییر رمز خودتان از بخش «تغییر رمز عبور» استفاده کنید.",
+      field: "password",
+    };
+  }
   if (!isSelf && !actor.isPrimary) {
     return { ok: false, error: "فقط مدیر اصلی می‌تواند مدیران دیگر را تغییر دهد." };
   }

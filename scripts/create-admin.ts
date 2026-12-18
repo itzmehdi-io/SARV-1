@@ -17,8 +17,10 @@ import { resolve } from "node:path";
 import { openSqlite } from "../app/.server/db/d1-compat.ts";
 import { hashPassword } from "../app/.server/password.ts";
 
-const positional = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
-const [username, password, ...rest] = positional;
+const positional = process.argv.slice(2);
+const [username, passwordArg, ...rest] = positional;
+// Prefer ADMIN_PASSWORD env so the secret stays out of shell history and ps.
+const password = process.env.ADMIN_PASSWORD ?? passwordArg;
 const displayName = rest[0] ?? "مدیر کمپ";
 
 if (!username || !password) {
@@ -40,6 +42,18 @@ const db = openSqlite({ path });
 const normalized = username.toLowerCase();
 
 try {
+  const clash = await db
+    .prepare(
+      "SELECT username FROM admins WHERE lower(username) = ? AND username <> ?",
+    )
+    .bind(normalized, normalized)
+    .first<{ username: string }>();
+  if (clash) {
+    console.error(
+      `✗ an admin named "${clash.username}" already exists (usernames are case-insensitive at login)`,
+    );
+    process.exit(1);
+  }
   const passwordHash = await hashPassword(password);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
@@ -58,6 +72,18 @@ try {
     )
     .bind(id, normalized, displayName, passwordHash, now)
     .run();
+
+  // A password reset must kill existing sessions for that admin.
+  const existing = await db
+    .prepare("SELECT id FROM admins WHERE lower(username) = ?")
+    .bind(normalized)
+    .first<{ id: string }>();
+  if (existing) {
+    await db
+      .prepare("DELETE FROM sessions WHERE role = 'admin' AND subject_id = ?")
+      .bind(existing.id)
+      .run();
+  }
 
   const row = await db
     .prepare(

@@ -44,7 +44,10 @@ const NAV: NavItem[] = [
 
 export default function AdminLayout({ loaderData }: Route.ComponentProps) {
   const { user, campName, date, pendingRequests, pendingPunches } = loaderData;
-  const nav = NAV.map((item) => {
+  const navItems = user.isPrimary
+    ? [...NAV, { to: "/log", label: "رویدادها", icon: "shield" as const }]
+    : NAV;
+  const nav = navItems.map((item) => {
     if (item.to === "/admin/requests") return { ...item, badge: pendingRequests };
     if (item.to === "/admin/attendance") return { ...item, badge: pendingPunches };
     return item;

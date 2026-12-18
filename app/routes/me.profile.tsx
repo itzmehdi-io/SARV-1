@@ -14,7 +14,7 @@ import { ChangePasswordForm } from "~/components/change-password-form";
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireStudent(request);
   const student = await getStudent(user.studentId);
-  return { student };
+  return { student: student ? { ...student, passwordPlain: null } : student };
 }
 
 export function meta() {

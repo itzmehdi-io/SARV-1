@@ -104,7 +104,7 @@ export function parseJalaliDateString(value: string): string | null {
   const jy = Number(match[1]);
   const jm = Number(match[2]);
   const jd = Number(match[3]);
-  if (jm < 1 || jm > 12 || jd < 1 || jd > jalaaliMonthLength(jy, jm)) {
+  if (jy < 1200 || jy > 1600 || jm < 1 || jm > 12 || jd < 1 || jd > jalaaliMonthLength(jy, jm)) {
     return null;
   }
   const g = toGregorian(jy, jm, jd);
@@ -314,5 +314,11 @@ export function resolveReportRange(
   if (isDateString(get("from"))) from = get("from");
   if (isDateString(get("to"))) to = get("to");
   if (from > to) [from, to] = [to, from];
+  // Cap the window so an accidental multi-year range cannot load every
+  // session into memory on the single server process.
+  const MAX_REPORT_DAYS = 366;
+  if (inclusiveDays(from, to) > MAX_REPORT_DAYS) {
+    from = addDaysToDateString(to, -(MAX_REPORT_DAYS - 1));
+  }
   return { from, to };
 }

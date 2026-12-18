@@ -82,3 +82,20 @@ describe("membership text helpers", () => {
     expect(membershipEndDateText(null)).toBe("—");
   });
 });
+
+describe("renewalDefaultMembershipEnd", () => {
+  it("extends from the current end when renewing early", async () => {
+    const { renewalDefaultMembershipEnd } = await import("./membership");
+    // 60 days left: default must not cut membership back to today+29.
+    expect(renewalDefaultMembershipEnd("2026-12-18", "2027-02-16")).toBe(
+      "2027-03-17",
+    );
+  });
+  it("falls back to today when expired or unset", async () => {
+    const { renewalDefaultMembershipEnd } = await import("./membership");
+    expect(renewalDefaultMembershipEnd("2026-12-18", "2026-12-01")).toBe(
+      "2027-01-16",
+    );
+    expect(renewalDefaultMembershipEnd("2026-12-18", null)).toBe("2027-01-16");
+  });
+});

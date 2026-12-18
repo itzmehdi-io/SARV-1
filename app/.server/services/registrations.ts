@@ -51,6 +51,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export function isValidDateString(value: string): boolean {
   if (!DATE_RE.test(value)) return false;
   const [y, m, d] = value.split("-").map(Number);
+  if (y < 1900 || y > 2100) return false;
   const dt = new Date(Date.UTC(y, m - 1, d));
   return (
     dt.getUTCFullYear() === y &&
@@ -109,6 +110,24 @@ export async function isSeatAvailable(
 ): Promise<boolean> {
   const taken = await getTakenSeats(excludeStudentId);
   return !taken.includes(seatNo);
+}
+
+/**
+ * Approval-time seat check: only an active member actually holding the seat
+ * blocks approval. Other *pending* requests for the same seat must not —
+ * otherwise two pending requests for one seat deadlock each other and
+ * neither can ever be approved.
+ */
+export async function isSeatFreeForApproval(
+  seatNo: number,
+  excludeStudentId: string,
+): Promise<boolean> {
+  const holder = await env.DB.prepare(
+    "SELECT id FROM students WHERE is_active = 1 AND seat_no = ? AND id <> ? LIMIT 1",
+  )
+    .bind(seatNo, excludeStudentId)
+    .first<{ id: string }>();
+  return !holder;
 }
 
 export async function getPendingRequestCount(): Promise<number> {
@@ -519,7 +538,20 @@ export async function listActiveCardStudents(): Promise<ActiveCardStudent[]> {
       ).bind(token, now, row.id),
     );
   }
-  if (updates.length > 0) await env.DB.batch(updates);
+  if (updates.length > 0) {
+    await env.DB.batch(updates);
+    // Re-read the stored tokens: a concurrent ensureCardToken may have won
+    // the race for a row, in which case our generated token was never stored
+    // and printing it would produce a dead card.
+    const stored = await env.DB.prepare(
+      "SELECT id, card_token FROM students WHERE is_active = 1 AND seat_no > 0",
+    ).all<{ id: string; card_token: string | null }>();
+    const storedById = new Map(stored.results.map((r) => [r.id, r.card_token]));
+    for (const row of rows.results) {
+      row.card_token = storedById.get(row.id) ?? row.card_token;
+    }
+    newTokens.clear();
+  }
 
   return rows.results
     .map((row) => ({
@@ -559,7 +591,7 @@ export async function approveRegistrationRequest(
     return { ok: false, error: "مبلغ پرداختی باید بزرگ‌تر از صفر باشد." };
   }
 
-  if (!(await isSeatAvailable(request.seatNo, request.studentId))) {
+  if (!(await isSeatFreeForApproval(request.seatNo, request.studentId))) {
     return {
       ok: false,
       error: "این صندلی در این فاصله توسط عضو دیگری رزرو شده است. درخواست را رد کنید یا صندلی را تغییر دهید.",
@@ -568,11 +600,32 @@ export async function approveRegistrationRequest(
 
   const student = await getStudent(request.studentId);
   if (!student) return { ok: false, error: "عضو پیدا نشد." };
+  if (!student.isActive) {
+    return {
+      ok: false,
+      error: "این عضو غیرفعال است؛ ابتدا او را فعال کنید، بعد درخواست را تایید کنید.",
+    };
+  }
 
   // Membership is defined by its end date; the start column only records the
   // day the membership was first granted.
   const settings = await getSettings();
   const today = localDateString(new Date(), settings.timezone);
+  if (membership.end < today) {
+    return {
+      ok: false,
+      error: "تاریخ پایان عضویت نمی‌تواند در گذشته باشد.",
+      field: "end",
+    };
+  }
+  if (student.membershipEnd && membership.end < student.membershipEnd) {
+    return {
+      ok: false,
+      error:
+        "تاریخ پایان جدید از اعتبار فعلی عضو کوتاه‌تر است و عضویت او را کم می‌کند. تاریخ دیرتری انتخاب کنید.",
+      field: "end",
+    };
+  }
   const cardToken = student.cardToken ?? generateCardToken();
   const paymentId = crypto.randomUUID();
   const now = new Date().toISOString();
@@ -657,7 +710,7 @@ export async function approveRegistrationRequest(
     after: {
       status: "approved",
       membershipEnd: membership.end,
-      cardToken,
+      cardTokenSuffix: cardToken.slice(-4),
       paymentId,
       payment,
     },
@@ -769,9 +822,18 @@ export async function updateStudentMembership(
 
   const student = await getStudent(studentId);
   if (!student) return { ok: false, error: "عضو پیدا نشد." };
+  if (!student.isActive || student.seatNo <= 0) {
+    return {
+      ok: false,
+      error: "برای عضو غیرفعال یا بدون صندلی نمی‌توان اعتبار عضویت تعیین کرد.",
+    };
+  }
 
   const settings = await getSettings();
   const today = localDateString(new Date(), settings.timezone);
+  if (membership.end < today) {
+    return { ok: false, error: "تاریخ پایان عضویت نمی‌تواند در گذشته باشد." };
+  }
   const cardToken = student.cardToken ?? generateCardToken();
   const now = new Date().toISOString();
   await env.DB.prepare(
@@ -792,7 +854,7 @@ export async function updateStudentMembership(
       membershipStart: student.membershipStart,
       membershipEnd: student.membershipEnd,
     },
-    after: { membershipEnd: membership.end, cardToken },
+    after: { membershipEnd: membership.end, cardTokenSuffix: cardToken.slice(-4) },
     ip,
   });
 

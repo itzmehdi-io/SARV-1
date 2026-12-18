@@ -10,8 +10,15 @@ import {
 } from "./hub";
 import { resetAllRateLimits } from "./rate-limit";
 
+const settingsMock = vi.hoisted(() => ({
+  showPublicAttendance: true,
+}));
+
 vi.mock("../services/settings", () => ({
-  getSettings: vi.fn(async () => ({ timezone: "Asia/Tehran" })),
+  getSettings: vi.fn(async () => ({
+    timezone: "Asia/Tehran",
+    showPublicAttendance: settingsMock.showPublicAttendance,
+  })),
 }));
 
 vi.mock("../services/attendance", () => ({
@@ -65,6 +72,7 @@ function fakeSocket() {
 const today = () => localDateString(new Date(), "Asia/Tehran");
 
 beforeEach(() => {
+  settingsMock.showPublicAttendance = true;
   resetAllRateLimits();
   resetLiveBridgeForTests();
   vi.clearAllMocks();
@@ -206,6 +214,24 @@ describe("LiveHub", () => {
       date: today(),
       ref: "student-1",
     });
+    hub.closeAll();
+  });
+});
+
+describe("LiveHub public-board toggle", () => {
+  it("streams no rows and clears boards when switched off", async () => {
+    const hub = new LiveHub();
+    const board = fakeSocket();
+    hub.attach(board.socket);
+    await vi.waitFor(() => expect(board.sent).toHaveLength(1));
+
+    settingsMock.showPublicAttendance = false;
+    await hub.publish({ kind: "upsert", date: today(), row: ROW });
+
+    await vi.waitFor(() => expect(board.sent.length).toBeGreaterThan(1));
+    const last = board.messages().at(-1) as { type: string; rows: unknown[] };
+    expect(last.type).toBe("snapshot");
+    expect(last.rows).toEqual([]);
     hub.closeAll();
   });
 });

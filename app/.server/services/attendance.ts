@@ -34,6 +34,7 @@ import {
 } from "~/shared/attendance";
 import { getSettings } from "./settings";
 import { publishLive } from "../realtime/publish";
+import { searchLikePattern } from "~/shared/persian";
 import { logAudit } from "./audit";
 
 type BasicStudent = {
@@ -210,7 +211,9 @@ export async function getPublicPayload() {
     date,
     timeZone: settings.timezone,
     campName: settings.campName,
-    rows: await loadPublicRows(date),
+    // The public-board toggle is a privacy gate, not just a display switch:
+    // when it is off the rows are not served to anyone through public paths.
+    rows: settings.showPublicAttendance ? await loadPublicRows(date) : [],
   };
 }
 
@@ -341,6 +344,15 @@ export async function punchStudent(
     };
   }
 
+  if (!membership.membership_end && !options.byAdmin) {
+    return {
+      ok: false,
+      error: "اعتبار عضویت شما تعیین نشده است. برای پیگیری با مدیر کمپ تماس بگیرید.",
+      state: before,
+      date,
+    };
+  }
+
   if (membership.membership_end && date > membership.membership_end) {
     return {
       ok: false,
@@ -351,6 +363,15 @@ export async function punchStudent(
   }
 
   if (before.nextAction !== action) {
+    if (before.pendingAction && before.pendingAction !== action) {
+      return {
+        ok: false,
+        error:
+          "ثبت قبلی شما در انتظار تایید مدیر است؛ بعد از تایید می‌توانید مرحله بعدی را ثبت کنید.",
+        state: before,
+        date,
+      };
+    }
     const nextOrder = before.nextAction ? ACTION_ORDER[before.nextAction] : 5;
     if (nextOrder > ACTION_ORDER[action]) {
       return {
@@ -702,8 +723,9 @@ export async function adminCreateAttendance(
 
   const id = crypto.randomUUID();
   const nowIso = now.toISOString();
-  await env.DB.prepare(
-    `INSERT INTO attendance_sessions
+  try {
+    await env.DB.prepare(
+      `INSERT INTO attendance_sessions
      (id, student_id, local_date, slot, entry_at, exit_at, entry_source, exit_source, created_by, updated_by, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, 'admin', ?, ?, ?, ?, ?)`,
   )
@@ -717,10 +739,19 @@ export async function adminCreateAttendance(
       exitIso ? "admin" : null,
       admin.adminId,
       admin.adminId,
-      nowIso,
-      nowIso,
-    )
-    .run();
+        nowIso,
+        nowIso,
+      )
+      .run();
+  } catch (error) {
+    if (String(error).includes("attendance_sessions")) {
+      return {
+        ok: false,
+        error: "برای این عضو در این روز رکوردی ثبت شده است؛ صفحه را تازه کنید.",
+      };
+    }
+    throw error;
+  }
 
   await logAudit({
     actor: admin,
@@ -822,7 +853,7 @@ export async function adminUpdateAttendance(
   }
 
   const nowIso = now.toISOString();
-  await env.DB.prepare(
+  const updated = await env.DB.prepare(
     `UPDATE attendance_sessions
      SET entry_at = ?, exit_at = ?, exit_source = ?,
          entry_status = 'approved', exit_status = ?,
@@ -839,6 +870,9 @@ export async function adminUpdateAttendance(
       row.id,
     )
     .run();
+  if ((updated.meta?.changes ?? 0) === 0) {
+    return { ok: false, error: "رکورد پیدا نشد؛ شاید هم‌زمان حذف شده باشد." };
+  }
 
   await logAudit({
     actor: admin,
@@ -870,9 +904,29 @@ export async function adminDeleteAttendance(
     }>();
   if (!row) return { ok: false, error: "رکورد پیدا نشد." };
 
-  await env.DB.prepare("DELETE FROM attendance_sessions WHERE id = ?")
+  if (row.slot === 1) {
+    const slot2 = await env.DB.prepare(
+      "SELECT id FROM attendance_sessions WHERE student_id = ? AND local_date = ? AND slot = 2",
+    )
+      .bind(row.student_id, row.local_date)
+      .first<{ id: string }>();
+    if (slot2) {
+      return {
+        ok: false,
+        error:
+          "ابتدا رکورد ورود مجدد (نوبت دوم) را حذف کنید؛ حذف نوبت اول به‌تنهایی وضعیت روز را ناسازگار می‌کند.",
+      };
+    }
+  }
+
+  const deleted = await env.DB.prepare(
+    "DELETE FROM attendance_sessions WHERE id = ?",
+  )
     .bind(id)
     .run();
+  if ((deleted.meta?.changes ?? 0) === 0) {
+    return { ok: false, error: "رکورد پیدا نشد؛ شاید هم‌زمان حذف شده باشد." };
+  }
 
   await logAudit({
     actor: admin,
@@ -1090,7 +1144,7 @@ export async function getAdminAttendance(
   query = "",
 ): Promise<AdminAttendanceRow[]> {
   const q = query.trim();
-  const like = `%${q}%`;
+  const like = searchLikePattern(q);
   const result = await env.DB.prepare(
     `SELECT a.id, a.student_id, a.local_date, a.slot, a.entry_at, a.exit_at,
             a.entry_source, a.exit_source, a.entry_status, a.exit_status,
@@ -1098,12 +1152,12 @@ export async function getAdminAttendance(
      FROM attendance_sessions a
      JOIN students s ON s.id = a.student_id
      WHERE a.local_date = ?
-       ${q ? "AND (s.name_norm LIKE ? OR s.national_id LIKE ? OR CAST(s.seat_no AS TEXT) LIKE ?)" : ""}
+       ${q ? "AND (s.name_norm LIKE ? ESCAPE '\\' OR s.national_id LIKE ? ESCAPE '\\' OR CAST(s.seat_no AS TEXT) LIKE ? ESCAPE '\\')" : ""}
      ORDER BY s.name_sort_key, s.seat_no, a.slot`,
   )
     .bind(
       date,
-      ...(q ? [like, `%${q}%`, `%${q}%`] : []),
+      ...(q ? [like, like, like] : []),
     )
     .all<RawAttendanceJoin>();
 

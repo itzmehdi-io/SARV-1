@@ -162,7 +162,13 @@ export async function loader({ request }: { request: Request }) {
         row.state.entry2 ? stamp(row.state.entry2) : "",
         row.state.exit2 ? stamp(row.state.exit2) : "",
         row.minutes,
-        row.state.entry1 ? (row.state.completed ? "تکمیل شده" : "ناقص") : "ثبت‌نشده",
+        row.state.pendingAction
+          ? "در انتظار تایید"
+          : row.state.entry1
+            ? row.state.completed
+              ? "تکمیل شده"
+              : "ناقص"
+            : "ثبت‌نشده",
       ]),
     };
     filename = `attendance-daily-${date}.xlsx`;

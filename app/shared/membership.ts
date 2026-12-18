@@ -44,3 +44,16 @@ export function membershipEndDateText(end: string | null): string {
 export function defaultMembershipEnd(today: string): string {
   return addDaysToDateString(today, 29);
 }
+
+/**
+ * Default end date for approving a renewal: extend from whichever is later,
+ * the member's current end or today, so an early renewal never silently
+ * eats the days the member already paid for.
+ */
+export function renewalDefaultMembershipEnd(
+  today: string,
+  currentEnd: string | null,
+): string {
+  const base = currentEnd && currentEnd > today ? currentEnd : today;
+  return addDaysToDateString(base, 29);
+}

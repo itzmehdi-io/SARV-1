@@ -10,7 +10,7 @@
  *   node scripts/backup-db.ts
  *   DATABASE_PATH=/srv/camp/app.db node scripts/backup-db.ts
  */
-import { mkdirSync, statSync } from "node:fs";
+import { chmodSync, mkdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { openSqlite } from "../app/.server/db/d1-compat.ts";
 
@@ -33,12 +33,16 @@ try {
 
   await db.raw.prepare("VACUUM INTO ?").run(output);
 
+  // The snapshot contains password hashes, receipts and card tokens.
+  chmodSync(output, 0o600);
   const bytes = statSync(output).size;
   console.log(`✓ backup written to ${output}`);
   console.log(
     `  ${bytes} bytes — ${counts?.students ?? "?"} students, ${counts?.attendance ?? "?"} attendance rows, ${counts?.admins ?? "?"} admins`,
   );
-  console.log(`  restore with: cp ${output} ${source}`);
+  console.log(
+    `  restore: stop the server first, remove ${source}-wal/-shm if present, then cp ${output} ${source}`,
+  );
 } catch (error) {
   console.error("✗ backup failed:", error);
   process.exitCode = 1;

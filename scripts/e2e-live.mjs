@@ -1,8 +1,10 @@
 /**
  * End-to-end check of the live attendance board over a real WebSocket.
  *
- *   node scripts/e2e-live.mjs
- *   BASE=https://rendan.pannexo.ir node scripts/e2e-live.mjs
+ *   ADMIN_USER=... ADMIN_PASS=... node scripts/e2e-live.mjs
+ *
+ * Refuses non-localhost targets unless E2E_ALLOW_REMOTE=1, and requires
+ * credentials from the environment (no built-in defaults).
  *
  * Exercises the whole path: handshake, snapshot, ping/pong, resync, origin
  * rejection, and a real attendance change fanning out to every open socket.
@@ -17,6 +19,20 @@ import { createRequire } from "node:module";
 import WebSocket from "ws";
 
 const BASE = process.env.BASE ?? "http://127.0.0.1:3000";
+{
+  const host = new URL(BASE).hostname;
+  const local = ["127.0.0.1", "localhost", "::1"].includes(host);
+  if (!local && process.env.E2E_ALLOW_REMOTE !== "1") {
+    console.error(
+      `refusing non-localhost BASE ${BASE}; set E2E_ALLOW_REMOTE=1 to override`,
+    );
+    process.exit(1);
+  }
+  if (!process.env.ADMIN_USER || !process.env.ADMIN_PASS) {
+    console.error("ADMIN_USER and ADMIN_PASS environment variables are required");
+    process.exit(1);
+  }
+}
 const ORIGIN = BASE;
 const WS_URL = `${BASE.replace(/^http/, "ws")}/api/public/live`;
 const DB_PATH = process.env.DATABASE_PATH ?? "data/camp-attendance.db";
@@ -101,8 +117,8 @@ async function adminLogin() {
     method: "POST",
     headers: { "Content-Type": "application/json", Origin: ORIGIN },
     body: JSON.stringify({
-      username: process.env.ADMIN_USER ?? "admin1",
-      password: process.env.ADMIN_PASS ?? "TestPass!123",
+      username: process.env.ADMIN_USER,
+      password: process.env.ADMIN_PASS,
     }),
     redirect: "manual",
   });
@@ -156,7 +172,7 @@ function findExistingRow(date) {
   return withDb((db) =>
     db
       .prepare(
-        `SELECT a.id, a.student_id, a.entry_at FROM attendance_sessions a
+        `SELECT a.id, a.student_id, a.entry_at, a.exit_at FROM attendance_sessions a
          JOIN students s ON s.id = a.student_id
          WHERE a.local_date = ? AND s.is_active = 1
          ORDER BY a.entry_at LIMIT 1`,
@@ -257,6 +273,9 @@ async function main() {
     if (!row) throw new Error("no attendance row available to exercise");
     expectedRef = row.student_id;
     const restore = localClock(row.entry_at, snapshot.timeZone);
+    const restoreExit = row.exit_at
+      ? localClock(row.exit_at, snapshot.timeZone)
+      : "";
     changedStatus = await attendanceAction(cookie, {
       intent: "update",
       id: row.id,
@@ -270,7 +289,7 @@ async function main() {
         intent: "update",
         id: row.id,
         entryTime: restore,
-        exitTime: "",
+        exitTime: restoreExit,
       });
     };
   }
@@ -281,15 +300,17 @@ async function main() {
     // snapshot; that still proves the publish reached the socket.
     (m.type === "snapshot" && m.date === snapshot.date);
 
-  const onFirst = await board.waitFor(isExpected, 15_000);
-  const onSecond = await second.waitFor(isExpected, 15_000);
-  check(
-    "attendance change reaches every open board",
-    changedStatus < 400 && onFirst.type === onSecond.type,
-    `action=${changedStatus} mode=${mode} first=${onFirst.type} second=${onSecond.type}`,
-  );
-
-  await cleanup();
+  try {
+    const onFirst = await board.waitFor(isExpected, 15_000);
+    const onSecond = await second.waitFor(isExpected, 15_000);
+    check(
+      "attendance change reaches every open board",
+      changedStatus < 400 && onFirst.type === onSecond.type,
+      `action=${changedStatus} mode=${mode} first=${onFirst.type} second=${onSecond.type}`,
+    );
+  } finally {
+    await cleanup();
+  }
   check("fixture cleaned up", true, mode);
 
   board.close();

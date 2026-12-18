@@ -25,7 +25,7 @@ import {
 } from "~/shared/schemas";
 import { formatJalali, localTimeString, todayLocalDate } from "~/shared/date";
 import {
-  defaultMembershipEnd,
+  renewalDefaultMembershipEnd,
   membershipEndText,
   membershipState,
 } from "~/shared/membership";
@@ -59,7 +59,7 @@ import { buildState } from "~/shared/attendance";
 import { QuickAttendanceModal } from "~/components/quick-attendance";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
-  await requireAdmin(request);
+  const admin = await requireAdmin(request);
   const id = params.id;
   const url = new URL(request.url);
   const [student, settings, history, payments, attendanceDays] = await Promise.all([
@@ -74,7 +74,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     student.seatNo > 0 ? await ensureCardToken(student.id) : null;
   const origin = new URL(request.url).origin;
   return {
-    student,
+    // Only the primary admin may see a member's initial password.
+    student: admin.isPrimary
+      ? student
+      : { ...student, passwordPlain: null },
     settings,
     history: history.rows,
     historyTotal: history.total,
@@ -240,7 +243,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
     student.membershipEnd,
     today,
   );
-  const defaultEnd = defaultMembershipEnd(today);
+  const defaultEnd = renewalDefaultMembershipEnd(today, student.membershipEnd);
 
   const values: StudentFormValues = {
     firstName: student.firstName,
