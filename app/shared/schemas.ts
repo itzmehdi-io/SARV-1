@@ -139,28 +139,16 @@ export const registrationRequestSchema = z.object({
   note: optionalText(300).transform((v) => v ?? null),
 });
 
-export const membershipRangeSchema = z
-  .object({
-    start: dateField,
-    end: dateField,
-  })
-  .refine((data) => data.end >= data.start, {
-    message: "تاریخ پایان باید بعد از تاریخ شروع باشد",
-    path: ["end"],
-  });
+export const membershipEndSchema = z.object({
+  end: dateField,
+});
 
-export const approveRequestSchema = z
-  .object({
-    start: dateField,
-    end: dateField,
-    amount: moneyNumber("مبلغ پرداختی باید بزرگ‌تر از صفر باشد"),
-    paidOn: dateField,
-    note: optionalText(300).transform((v) => v ?? null),
-  })
-  .refine((data) => data.end >= data.start, {
-    message: "تاریخ پایان باید بعد از تاریخ شروع باشد",
-    path: ["end"],
-  });
+export const approveRequestSchema = z.object({
+  end: dateField,
+  amount: moneyNumber("مبلغ پرداختی باید بزرگ‌تر از صفر باشد"),
+  paidOn: dateField,
+  note: optionalText(300).transform((v) => v ?? null),
+});
 
 export const rejectRequestSchema = z.object({
   adminNote: z
@@ -172,6 +160,13 @@ export const rejectRequestSchema = z.object({
 
 export const paymentSchema = z.object({
   studentId: z.string().min(1, "عضو را انتخاب کنید"),
+  amount: moneyNumber("مبلغ باید بزرگ‌تر از صفر باشد"),
+  paidOn: dateField,
+  note: optionalText(300).transform((v) => v ?? null),
+});
+
+/** Editing an existing payment: the student never changes, only the record. */
+export const paymentUpdateSchema = z.object({
   amount: moneyNumber("مبلغ باید بزرگ‌تر از صفر باشد"),
   paidOn: dateField,
   note: optionalText(300).transform((v) => v ?? null),
@@ -301,6 +296,8 @@ export const settingsSchema = z.object({
     .array(z.enum(["hall1", "hall2", "hall3", "olympiad"]))
     .max(4)
     .default([]),
+  showPublicAttendance: z.boolean().default(true),
+  showPublicSeats: z.boolean().default(true),
 });
 
 const adminUsernameField = z

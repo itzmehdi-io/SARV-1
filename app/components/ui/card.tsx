@@ -14,7 +14,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-ink-200 bg-white shadow-sm shadow-ink-900/[0.04]",
+        "rounded-2xl border border-ink-200 bg-card text-card-foreground shadow-card",
         className,
       )}
       {...rest}
@@ -36,17 +36,19 @@ export function CardHeader({
   icon?: IconName;
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-ink-100 px-4 py-4 sm:px-5">
-      <div className="flex items-start gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 px-4 py-4 sm:px-5">
+      <div className="flex min-w-0 items-center gap-3">
         {icon ? (
-          <span className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-100">
-            <Icon name={icon} className="h-4.5 w-4.5" />
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+            <Icon name={icon} className="h-[1.125rem] w-[1.125rem]" />
           </span>
         ) : null}
-        <div>
-          <h2 className="text-sm font-bold text-ink-900 sm:text-base">{title}</h2>
+        <div className="min-w-0">
+          <h2 className="text-[0.9375rem] font-bold leading-6 text-ink-900">
+            {title}
+          </h2>
           {description ? (
-            <p className="mt-1 text-xs leading-5 text-ink-500">{description}</p>
+            <p className="mt-0.5 text-xs leading-5 text-ink-500">{description}</p>
           ) : null}
         </div>
       </div>
@@ -55,6 +57,19 @@ export function CardHeader({
   );
 }
 
+const STAT_TONES: Record<Tone, { icon: string; bar: string }> = {
+  brand: { icon: "bg-brand-50 text-brand-700", bar: "bg-brand-600" },
+  green: { icon: "bg-cypress-50 text-cypress-700", bar: "bg-cypress-600" },
+  amber: { icon: "bg-warning-50 text-warning-700", bar: "bg-warning-500" },
+  red: { icon: "bg-danger-50 text-danger-700", bar: "bg-danger-500" },
+  slate: { icon: "bg-ink-100 text-ink-600", bar: "bg-ink-400" },
+  sky: { icon: "bg-info-50 text-info-700", bar: "bg-info-500" },
+};
+
+/**
+ * KPI tile. A slim tone rail on the start edge, an icon plate on the end edge
+ * and the value set large in ink — the same anatomy on every dashboard.
+ */
 export function Stat({
   label,
   value,
@@ -70,41 +85,36 @@ export function Stat({
   icon?: IconName;
   valueTitle?: string;
 }) {
-  const iconTones: Record<Tone, string> = {
-    brand: "bg-brand-50 text-brand-700 ring-brand-100",
-    green: "bg-success-50 text-success-700 ring-success-100",
-    amber: "bg-warning-50 text-warning-700 ring-warning-100",
-    red: "bg-danger-50 text-danger-700 ring-danger-100",
-    slate: "bg-ink-100 text-ink-600 ring-ink-200",
-    sky: "bg-info-50 text-info-700 ring-info-100",
-  };
+  const palette = STAT_TONES[tone];
   return (
-    <div className="relative rounded-2xl border border-ink-200 bg-white p-4 shadow-sm shadow-ink-900/[0.03]">
-      <div className="flex items-center gap-3">
-        {icon ? (
-          <span
-            className={cn(
-              "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset sm:h-10 sm:w-10",
-              iconTones[tone],
-            )}
-          >
-            <Icon name={icon} className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
-          </span>
-        ) : null}
+    <div className="relative overflow-hidden rounded-2xl border border-ink-200 bg-card p-4 ps-5 shadow-card">
+      <span
+        aria-hidden="true"
+        className={cn("absolute inset-y-4 start-0 w-1 rounded-e-full", palette.bar)}
+      />
+      <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-[11px] font-medium leading-4 text-ink-500">{label}</p>
+          <p className="text-xs font-medium leading-5 text-ink-500">{label}</p>
           <p
             title={valueTitle}
-            className="mt-0.5 text-lg font-extrabold leading-7 tracking-tight text-ink-900 tabular"
+            className="mt-1 truncate text-xl font-bold leading-8 tracking-tight text-ink-900 tabular"
           >
             {value}
           </p>
           {hint ? (
-            <p className="mt-1 text-[11px] font-medium leading-4 text-ink-500">
-              {hint}
-            </p>
+            <p className="mt-1 text-[0.6875rem] leading-5 text-ink-500">{hint}</p>
           ) : null}
         </div>
+        {icon ? (
+          <span
+            className={cn(
+              "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
+              palette.icon,
+            )}
+          >
+            <Icon name={icon} className="h-[1.125rem] w-[1.125rem]" />
+          </span>
+        ) : null}
       </div>
     </div>
   );

@@ -336,7 +336,7 @@ export default function AdminAdmins({
           <div className="overflow-x-auto">
             <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-sm">
               <thead>
-                <tr className="bg-ink-50 text-[11px] text-ink-500">
+                <tr className="bg-ink-50 text-[0.6875rem] text-ink-500">
                   <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">
                     نام نمایشی
                   </th>
@@ -363,7 +363,7 @@ export default function AdminAdmins({
                   return (
                     <tr
                       key={row.id}
-                      className="odd:bg-white even:bg-ink-50/40"
+                      className="odd:bg-card even:bg-ink-50/40"
                     >
                       <td className="border-b border-ink-100 px-3 py-3">
                         <span className="text-xs font-bold text-ink-900">
@@ -386,17 +386,17 @@ export default function AdminAdmins({
                           {row.role === "owner" ? "مدیر اصلی" : "مدیر"}
                         </Badge>
                       </td>
-                      <td className="border-b border-ink-100 px-3 py-3 text-center text-[11px] text-ink-500">
+                      <td className="border-b border-ink-100 px-3 py-3 text-center text-[0.6875rem] text-ink-500">
                         {row.lastLoginAt
                           ? formatJalali(row.lastLoginAt.slice(0, 10))
                           : "—"}
                       </td>
-                      <td className="border-b border-ink-100 px-3 py-3 text-center text-[11px] text-ink-500">
+                      <td className="border-b border-ink-100 px-3 py-3 text-center text-[0.6875rem] text-ink-500">
                         {formatJalali(row.createdAt.slice(0, 10))}
                       </td>
                       <td className="border-b border-ink-100 px-3 py-3">
                         {isSelf ? (
-                          <p className="text-center text-[10px] text-ink-400">
+                          <p className="text-center text-[0.625rem] text-ink-500">
                             از بخش «حساب من» ویرایش کنید
                           </p>
                         ) : (

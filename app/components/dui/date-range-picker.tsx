@@ -137,7 +137,7 @@ export interface DateRangePickerMessages {
 
 export const DATE_RANGE_PICKER_MESSAGES: DateRangePickerMessages = {
   emptyDate: "Add date",
-  emptyRange: "Add dates",
+  emptyRange: "انتخاب تاریخ",
   pickEnd: (endLabel) => `Pick ${endLabel.toLowerCase()}`,
   nights: (count) =>
     `${count} ${plural.select(count) === "one" ? "night" : "nights"}`,
@@ -350,7 +350,7 @@ function Field({
     >
       <span
         className={cn(
-          "block text-[10.5px]/4 font-medium tracking-[0.08em] text-muted-foreground uppercase",
+          "block text-[0.65625rem]/4 font-medium tracking-[0.08em] text-muted-foreground uppercase",
           labelClassName,
         )}
       >
@@ -360,7 +360,7 @@ function Field({
         id={date ? date.getTime() : "empty"}
         reduced={reduced}
         className={cn(
-          "mt-0.75 text-[16px]/6 tracking-[-0.01em]",
+          "mt-0.75 text-[1rem]/6 tracking-[-0.01em]",
           date
             ? "font-semibold text-foreground"
             : "font-normal text-muted-foreground",
@@ -689,7 +689,7 @@ export function DateRangePicker({
     <motion.div
       {...(slotProps?.root as HTMLMotionProps<"div">)}
       className={cn(
-        "flex w-105 max-w-full flex-col rounded-[26px] bg-accent p-2.5 smooth-shadow-ring-lg",
+        "flex w-105 max-w-full flex-col rounded-2xl border border-ink-200 bg-card p-2 shadow-card",
         slotProps?.root?.className,
         className,
         classNames?.root,
@@ -703,17 +703,17 @@ export function DateRangePicker({
         variants={APPEAR_ROW}
         className="flex h-11.25 items-center justify-between gap-3 px-3.75"
       >
-        <div className="truncate text-[15px]/6 font-semibold tracking-[-0.01em] text-foreground">
+        <div className="truncate text-[0.9375rem]/6 font-semibold tracking-[-0.01em] text-foreground">
           {title}
         </div>
         <motion.div
           layout
           transition={reduced ? INSTANT : defaultTransition}
           className={cn(
-            "flex h-5.5 shrink-0 items-center overflow-hidden rounded-full px-2.5 text-[11.5px] leading-none font-medium transition-colors duration-300 ease-out",
+            "flex h-5.5 shrink-0 items-center overflow-hidden rounded-full px-2.5 text-[0.71875rem] leading-none font-medium transition-colors duration-300 ease-out",
             badge.value.accent
               ? "bg-foreground/10 text-foreground"
-              : "bg-border text-muted-foreground",
+              : "bg-border text-ink-600 dark:text-muted-foreground",
             classNames?.badge,
           )}
         >
@@ -733,7 +733,7 @@ export function DateRangePicker({
         </motion.div>
       </motion.div>
 
-      <div className="rounded-[18px] bg-background px-4.5 pt-4.5 pb-4 shadow-subtle">
+      <div className="rounded-xl bg-background px-4.5 pt-4.5 pb-4">
         <LayoutGroup id={instanceId}>
           <motion.div
             variants={APPEAR_ROW}
@@ -776,7 +776,7 @@ export function DateRangePicker({
             variants={APPEAR_ROW}
             className="flex items-center justify-between pt-3.75"
           >
-            <div className="text-[16px]/6 font-bold tracking-[-0.01em] text-foreground">
+            <div className="text-[1rem]/6 font-bold tracking-[-0.01em] text-foreground">
               <RollingText id={monthTime} reduced={reduced}>
                 {month.toLocaleDateString(locale, MONTH_NAME)}{" "}
                 <span className="text-muted-foreground">
@@ -812,7 +812,7 @@ export function DateRangePicker({
             <motion.div
               role="row"
               variants={APPEAR_ROW}
-              className="grid grid-cols-7 text-center text-[10px]/4 font-medium text-muted-foreground"
+              className="grid grid-cols-7 text-center text-[0.625rem]/4 font-medium text-muted-foreground"
             >
               {weekdays.map(([short, full]) => (
                 <div key={full} role="columnheader" aria-label={full}>
@@ -919,7 +919,7 @@ export function DateRangePicker({
                 transition={SPRING_PRESS}
                 onClick={() => applyPreset(preset)}
                 className={cn(
-                  "h-7.25 cursor-pointer rounded-full border px-3.25 text-[11.5px] font-medium whitespace-nowrap transition-colors duration-200 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "h-7.25 cursor-pointer rounded-full border px-3.25 text-[0.71875rem] font-medium whitespace-nowrap transition-colors duration-200 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   active
                     ? "border-transparent bg-foreground/15 text-foreground"
                     : "border-border bg-card text-foreground/80 hover:bg-background",
@@ -935,7 +935,7 @@ export function DateRangePicker({
           type="button"
           onClick={handleClear}
           className={cn(
-            "shrink-0 cursor-pointer rounded-md text-[11.5px] font-medium text-muted-foreground transition-colors duration-150 ease-out outline-none hover:text-foreground hover:underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring",
+            "shrink-0 cursor-pointer rounded-md text-[0.71875rem] font-medium text-muted-foreground transition-colors duration-150 ease-out outline-none hover:text-foreground hover:underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring",
             classNames?.clearButton,
           )}
         >
@@ -1147,7 +1147,7 @@ function DayCell({
         onFocus={onFocusDate}
         onKeyDown={onKeyDown}
         className={cn(
-          "relative grid size-9 cursor-pointer place-items-center rounded-full text-[13.5px] transition-colors duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring border border-transparent",
+          "relative grid size-9 cursor-pointer place-items-center rounded-full text-[0.84375rem] transition-colors duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring border border-transparent",
           disabled
             ? "cursor-not-allowed text-muted-foreground/70"
             : circle

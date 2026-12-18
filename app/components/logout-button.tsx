@@ -29,7 +29,7 @@ export function LogoutButton({
   // item), so the default button chrome is not layered underneath it.
   const classes =
     buttonClassName ??
-    "inline-flex h-9 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-2 text-[11px] font-semibold text-ink-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-60 sm:px-2.5";
+    "inline-flex h-9 items-center gap-1.5 rounded-lg border border-ink-200 bg-card px-2 text-[0.6875rem] font-semibold text-ink-600 transition hover:border-danger-200 hover:bg-danger-50 hover:text-danger-700 disabled:opacity-60 sm:px-2.5";
 
   return (
     <form

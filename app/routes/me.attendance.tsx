@@ -109,6 +109,8 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
   const nowTime = currentTimeInZone(timeZone);
   const currentTimeAllowed =
     workDay.enabled && isWithinWorkHours(workDay, nowTime);
+  // A closed day accepts no member punch at all, not even a manual time.
+  const dayClosed = !workDay.enabled;
 
   function showMessage(tone: "success" | "error" | "info", text: string) {
     setMessage({ tone, text, id: Date.now() });
@@ -141,10 +143,11 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
       : null;
 
   function openPunch(action: PunchAction) {
+    if (dayClosed) return;
     const now = currentTimeInZone(timeZone);
     setError(null);
-    // Manual corrections are always available, even on a disabled day or
-    // outside the working window. Only a future timestamp is forbidden.
+    // On an active day manual corrections are available outside the working
+    // window too; only a future timestamp is forbidden.
     const canUseCurrentTime =
       workDay.enabled && isWithinWorkHours(workDay, now);
     setManual(!canUseCurrentTime);
@@ -165,10 +168,10 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
 
   function validatePunch(action: PunchAction, chosen: string): string | null {
     const label = action.startsWith("entry") ? "ورود" : "خروج";
+    if (!workDay.enabled) {
+      return "کمپ مطالعاتی در این روز فعال نیست؛ ثبت ورود و خروج بسته است.";
+    }
     if (!manual) {
-      if (!workDay.enabled) {
-        return "ثبت با زمان فعلی در این روز فعال نیست؛ از «ورود دستی زمان» استفاده کنید.";
-      }
       if (!isWithinWorkHours(workDay, chosen)) {
         return `زمان ${label} با زمان فعلی باید داخل بازه ساعت کاری (${toPersianDigits(workDay.start)} تا ${toPersianDigits(workDay.end)}) باشد؛ برای ثبت خارج از این بازه از «ورود دستی زمان» استفاده کنید.`;
       }
@@ -256,7 +259,12 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
           ساعت کاری امروز: {toPersianDigits(workDay.start)} تا{" "}
           {toPersianDigits(workDay.end)}
         </Alert>
-      ) : null}
+      ) : (
+        <Alert tone="warning" className="mb-4" title="امروز روز فعال کمپ نیست">
+          در روزهای غیرفعال امکان ثبت ورود و خروج وجود ندارد. در روزهای فعال
+          می‌توانید حضور خود را ثبت کنید.
+        </Alert>
+      )}
 
       {state.pendingAction ? (
         <Alert tone="warning" className="mb-4">
@@ -284,14 +292,14 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
       </Card>
 
       <div className="grid gap-3 sm:grid-cols-2" data-tour-id="punch-actions">
-        <div className="rounded-2xl border border-emerald-200 bg-white p-4">
-          <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-              <Icon name="check-circle" className="h-4.5 w-4.5" />
+        <div className="rounded-2xl border border-ink-200 bg-card p-4 shadow-card">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cypress-50 text-cypress-700 ring-1 ring-inset ring-cypress-100">
+              <Icon name="check-circle" className="h-[1.125rem] w-[1.125rem]" />
             </span>
             <div>
-              <p className="text-sm font-bold text-ink-800">ثبت ورود</p>
-              <p className="text-[10px] text-ink-400 tabular">
+              <p className="text-sm font-extrabold text-ink-900">ثبت ورود</p>
+              <p className="text-[0.625rem] text-ink-500 tabular">
                 {state.entry1
                   ? `آخرین ورود: ${formatClockFa(state.entry2 ?? state.entry1, timeZone)}`
                   : "بدون ورود"}
@@ -301,7 +309,7 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
           <Button
             type="button"
             onClick={() => entryAction && openPunch(entryAction)}
-            disabled={!entryAction}
+            disabled={!entryAction || dayClosed}
             variant="success"
             className="mt-3 w-full"
             size="lg"
@@ -310,14 +318,14 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
           </Button>
         </div>
 
-        <div className="rounded-2xl border border-rose-200 bg-white p-4">
-          <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
-              <Icon name="logout" className="h-4.5 w-4.5" />
+        <div className="rounded-2xl border border-ink-200 bg-card p-4 shadow-card">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-100">
+              <Icon name="logout" className="h-[1.125rem] w-[1.125rem]" />
             </span>
             <div>
-              <p className="text-sm font-bold text-ink-800">ثبت خروج</p>
-              <p className="text-[10px] text-ink-400 tabular">
+              <p className="text-sm font-extrabold text-ink-900">ثبت خروج</p>
+              <p className="text-[0.625rem] text-ink-500 tabular">
                 {state.exit1
                   ? `آخرین خروج: ${formatClockFa(state.exit2 ?? state.exit1, timeZone)}`
                   : "بدون خروج"}
@@ -327,8 +335,8 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
           <Button
             type="button"
             onClick={() => exitAction && openPunch(exitAction)}
-            disabled={!exitAction}
-            variant="danger"
+            disabled={!exitAction || dayClosed}
+            variant="primary"
             className="mt-3 w-full"
             size="lg"
           >
@@ -386,6 +394,7 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
               type="button"
               variant={modalAction?.startsWith("entry") ? "success" : "danger"}
               loading={sending}
+              disabled={dayClosed}
               onClick={submitPunch}
             >
               ثبت {actionLabel}
@@ -398,14 +407,12 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
             <Alert tone="info">
               ثبت با «زمان فعلی» فقط بین ساعت {toPersianDigits(workDay.start)}{" "}
               تا {toPersianDigits(workDay.end)} ممکن است. ثبت دستی زمان در هر
-              ساعتی از امروز — حتی خارج از این بازه یا در روز غیرفعال — ممکن
-              است؛ فقط نباید بعد از زمان فعلی باشد.
+              ساعتی از امروز (خارج از این بازه) ممکن است؛ فقط نباید بعد از زمان
+              فعلی باشد.
             </Alert>
           ) : (
-            <Alert tone="info">
-              امروز روز فعال نیست و ثبت با «زمان فعلی» بسته است. با «ورود دستی
-              زمان» می‌توانید ورود یا خروج امروز را ثبت کنید؛ زمان انتخابی نباید
-              بعد از زمان فعلی باشد.
+            <Alert tone="warning">
+              امروز روز فعال کمپ نیست و ثبت ورود و خروج بسته است.
             </Alert>
           )}
 
@@ -433,7 +440,7 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
               className={
                 !manual
                   ? "rounded-xl border-2 border-brand-500 bg-brand-50 px-3 py-3 text-center disabled:cursor-not-allowed disabled:opacity-50"
-                  : "rounded-xl border border-ink-200 bg-white px-3 py-3 text-center hover:border-brand-300 disabled:cursor-not-allowed disabled:opacity-50"
+                  : "rounded-xl border border-ink-200 bg-card px-3 py-3 text-center hover:border-brand-300 disabled:cursor-not-allowed disabled:opacity-50"
               }
             >
               <span className="block text-xs font-bold text-ink-800">زمان فعلی</span>
@@ -441,7 +448,7 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
                 {toPersianDigits(nowTime)}
               </span>
               {!currentTimeAllowed ? (
-                <span className="mt-0.5 block text-[10px] text-rose-500">
+                <span className="mt-0.5 block text-[0.625rem] text-danger-500">
                   خارج از بازه مجاز
                 </span>
               ) : null}
@@ -449,18 +456,20 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
             <button
               type="button"
               onClick={() => {
+                if (dayClosed) return;
                 setManual(true);
                 setError(null);
               }}
+              disabled={dayClosed}
               aria-pressed={manual}
               className={
                 manual
-                  ? "rounded-lg border-2 border-brand-500 bg-brand-50 px-3 py-3 text-center"
-                  : "rounded-lg border border-ink-200 bg-white px-3 py-3 text-center hover:border-brand-300"
+                  ? "rounded-lg border-2 border-brand-500 bg-brand-50 px-3 py-3 text-center disabled:cursor-not-allowed disabled:opacity-50"
+                  : "rounded-lg border border-ink-200 bg-card px-3 py-3 text-center hover:border-brand-300 disabled:cursor-not-allowed disabled:opacity-50"
               }
             >
               <span className="block text-xs font-bold text-ink-800">ورود دستی زمان</span>
-              <span className="mt-1 block text-[11px] text-ink-500">
+              <span className="mt-1 block text-[0.6875rem] text-ink-500">
                 انتخاب ساعت ۲۴ ساعته
               </span>
             </button>
@@ -482,7 +491,7 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
                   ariaLabel={`زمان ${actionLabel}`}
                 />
               </div>
-              <p className="mt-2 text-[10px] text-ink-400">
+              <p className="mt-2 text-[0.625rem] text-ink-500">
                 قالب ۲۴ ساعته است؛ مثال: {toPersianDigits("14:30")}
               </p>
             </div>
@@ -497,7 +506,7 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
             </div>
           )}
 
-          <div className="rounded-xl border border-ink-100 bg-white px-3 py-2 text-[11px] text-ink-500">
+          <div className="rounded-xl border border-ink-100 bg-card px-3 py-2 text-[0.6875rem] text-ink-500">
             {modalAction === "exit1" || modalAction === "exit2" ? (
               <span>
                 ساعت {actionLabel} باید بعد از{" "}

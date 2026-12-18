@@ -4,7 +4,7 @@ import { requireAdmin, mutationGuard, fail, zodFieldErrors } from "~/.server/gua
 import { createStudent } from "~/.server/services/students";
 import { getSettings } from "~/.server/services/settings";
 import { studentCreateSchema } from "~/shared/schemas";
-import { PageHeader } from "~/components/ui";
+import { LinkButton, PageHeader } from "~/components/ui";
 import { StudentForm, type StudentFormValues } from "~/components/student-form";
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -80,6 +80,11 @@ export default function NewStudent({ loaderData, actionData }: Route.ComponentPr
 
   return (
     <div>
+      <div className="mb-3 flex justify-start">
+        <LinkButton to="/admin/students" variant="outline" size="sm" icon="chevron-right">
+          بازگشت به لیست اعضا
+        </LinkButton>
+      </div>
       <PageHeader
         eyebrow="اعضا"
         title="افزودن عضو جدید"

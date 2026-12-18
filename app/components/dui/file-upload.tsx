@@ -167,16 +167,16 @@ type Glyph = typeof IconArchiveUp;
 /** Badge color and glyph by extension. Families, not brands: every archive
  *  is amber, every image blue, so a list scans by kind at a glance. */
 const FAMILIES: [RegExp, string, Glyph][] = [
-  [/^(zip|7z|tar|gz|tgz|bz2|xz)$/, "bg-amber-500", IconArchiveUp],
-  [/^rar$/, "bg-violet-500", IconArchiveUp],
-  [/^pdf$/, "bg-red-600", IconDocumentText],
-  [/^(ai|eps|psd|cdr|fig|sketch|svg|indd)$/, "bg-orange-500", IconPenTool],
-  [/^(png|jpe?g|gif|webp|avif|heic|bmp|tiff?)$/, "bg-blue-500", IconGallery],
-  [/^(mp4|mov|webm|mkv|avi)$/, "bg-pink-500", IconVideo],
-  [/^(mp3|wav|flac|aac|ogg|m4a)$/, "bg-sky-500", IconMusicNote],
-  [/^(docx?|txt|rtf|md|pages|odt)$/, "bg-indigo-500", IconDocumentText],
-  [/^(xlsx?|csv|numbers|ods)$/, "bg-emerald-500", IconGrid2x2],
-  [/^(pptx?|key|odp)$/, "bg-orange-600", IconPresentationGraph],
+  [/^(zip|7z|tar|gz|tgz|bz2|xz)$/, "bg-warning-500", IconArchiveUp],
+  [/^rar$/, "bg-brand-500", IconArchiveUp],
+  [/^pdf$/, "bg-danger-600", IconDocumentText],
+  [/^(ai|eps|psd|cdr|fig|sketch|svg|indd)$/, "bg-warning-600", IconPenTool],
+  [/^(png|jpe?g|gif|webp|avif|heic|bmp|tiff?)$/, "bg-info-500", IconGallery],
+  [/^(mp4|mov|webm|mkv|avi)$/, "bg-brand-700", IconVideo],
+  [/^(mp3|wav|flac|aac|ogg|m4a)$/, "bg-cypress-500", IconMusicNote],
+  [/^(docx?|txt|rtf|md|pages|odt)$/, "bg-brand-600", IconDocumentText],
+  [/^(xlsx?|csv|numbers|ods)$/, "bg-cypress-600", IconGrid2x2],
+  [/^(pptx?|key|odp)$/, "bg-warning-500", IconPresentationGraph],
 ];
 
 const familyOf = (ext: string) => {
@@ -228,7 +228,7 @@ function FileBadge({
     >
       <span className="absolute top-0 right-0 size-2.5 rounded-bl-[3px] bg-white/40" />
       <Glyph variant="Bold" className="size-3.5" />
-      <span className="text-[8px] leading-none font-bold tracking-wide uppercase">
+      <span className="text-[0.5rem] leading-none font-bold tracking-wide uppercase">
         {ext.slice(0, 4) || "file"}
       </span>
     </div>
@@ -288,7 +288,7 @@ export type FileUploadStatus =
   | "error";
 
 const TONES: Record<FileUploadStatus, string> = {
-  queued: "text-amber-600 dark:text-amber-500",
+  queued: "text-warning-600 dark:text-warning-500",
   uploading: "text-primary",
   paused: "text-muted-foreground",
   completed: "text-foreground",
@@ -450,7 +450,7 @@ export function FileUpload({
             </p>
             <div
               className={cn(
-                "mt-0.5 flex items-center overflow-hidden text-[13px] whitespace-nowrap tabular-nums text-muted-foreground",
+                "mt-0.5 flex items-center overflow-hidden text-[0.8125rem] whitespace-nowrap tabular-nums text-muted-foreground",
                 classNames?.status,
               )}
             >
@@ -465,7 +465,7 @@ export function FileUpload({
                     {done ? (
                       <IconCheckCircle
                         variant="Bold"
-                        className="mr-1 size-4 text-emerald-500"
+                        className="mr-1 size-4 text-success-500"
                       />
                     ) : (
                       <IconAlertCircle
@@ -597,7 +597,7 @@ export function FileUpload({
                   {...pop}
                   transition={move(SPRING_SWAP)}
                   whileTap={tap}
-                  className="h-6 rounded-full px-2 text-[13px] font-semibold text-destructive outline-none hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring"
+                  className="h-6 rounded-full px-2 text-[0.8125rem] font-semibold text-destructive outline-none hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {retryLabel}
                 </motion.button>
@@ -1116,7 +1116,7 @@ export function FileDropzone({
       <div className="min-w-0 flex-1">
         <p
           className={cn(
-            "text-[15px] font-semibold tracking-tight",
+            "text-[0.9375rem] font-semibold tracking-tight",
             state === "disabled" ? "text-muted-foreground" : "text-foreground",
             classNames?.label,
           )}
@@ -1577,14 +1577,14 @@ export function FileUploader({
       role="group"
       aria-labelledby={title ? titleId : undefined}
       className={cn(
-        "relative w-full rounded-[34px] bg-accent p-2.5 smooth-shadow-ring-lg",
+        "relative w-full rounded-2xl border border-ink-200 bg-card p-2 shadow-card",
         className,
         classNames?.root,
       )}
     >
       <div
         className={cn(
-          "rounded-3xl bg-background text-foreground shadow-subtle",
+          "rounded-xl bg-background text-foreground",
           classNames?.panel,
         )}
       >
@@ -1602,7 +1602,7 @@ export function FileUploader({
               {title && (
                 <h2
                   id={titleId}
-                  className="text-[15px] font-semibold tracking-tight"
+                  className="text-[0.9375rem] font-semibold tracking-tight"
                 >
                   {title}
                 </h2>

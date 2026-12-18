@@ -1,6 +1,6 @@
 import type { Route } from "./+types/admin.attendance";
 import { useState, useEffect, useRef } from "react";
-import { Link, useFetcher, useNavigation, useSearchParams } from "react-router";
+import { Link, useFetcher, useNavigate, useNavigation, useSearchParams } from "react-router";
 import { requireAdmin, getParam, mutationGuard, fail, zodFieldErrors } from "~/.server/guards";
 import {
   adminCreateAttendance,
@@ -43,6 +43,7 @@ import {
 import { Icon } from "~/components/icons";
 import { JalaliDatePicker } from "~/components/jalali-date-picker";
 import { TimeInput24 } from "~/components/time-input-24";
+import { isRowNavigationClick } from "~/lib/row-click";
 import { formatMinutes } from "~/lib/format";
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -221,6 +222,13 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
   const [exitRowId, setExitRowId] = useState<string | null>(presetExitId);
   const [dateValue, setDateValue] = useState(date);
   const approvalFetcher = useFetcher<ActionResult>();
+  const navigate = useNavigate();
+
+  // Clicking a record row (outside its controls) opens the member page.
+  const openRow = (studentId: string) => (event: React.MouseEvent) => {
+    if (!isRowNavigationClick(event)) return;
+    navigate(`/admin/students/${studentId}`);
+  };
 
   const exitRow = exitRowId
     ? rows.find((row) => row.id === exitRowId && !row.exitAt) ?? null
@@ -278,7 +286,7 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
           <span
             className={
               requireApproval
-                ? "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200"
+                ? "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-success-50 text-success-700 ring-1 ring-inset ring-success-200"
                 : "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-ink-100 text-ink-500 ring-1 ring-inset ring-ink-200"
             }
           >
@@ -288,7 +296,7 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
             <p className="text-xs font-bold text-ink-900">
               الزام تایید ورود و خروج توسط مدیر
             </p>
-            <p className="mt-0.5 text-[11px] leading-5 text-ink-500">
+            <p className="mt-0.5 text-[0.6875rem] leading-5 text-ink-500">
               {requireApproval
                 ? "فعال است: هر ثبت ورود یا خروج تا بررسی مدیر نهایی نمی‌شود و در آمار حاضرین شمرده نمی‌شود."
                 : "غیرفعال است: ورود و خروج اعضا بلافاصله ثبت و در آمار لحاظ می‌شود."}
@@ -317,7 +325,7 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
           <Field label="جستجوی عضو" htmlFor="attendance-search" className="min-w-44 flex-1">
             <div className="relative">
               <Input id="attendance-search" name="q" defaultValue={q} placeholder="نام، کد ملی یا صندلی" className="pl-10" />
-              <Icon name="search" className="pointer-events-none absolute left-3 top-3 h-4.5 w-4.5 text-ink-400" />
+              <Icon name="search" className="pointer-events-none absolute left-3 top-3 h-4.5 w-4.5 text-ink-500" />
             </div>
           </Field>
           <div className="flex flex-wrap items-center gap-2">
@@ -365,7 +373,7 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
       </div>
 
       {pending.length > 0 ? (
-        <Card className="mb-4 overflow-hidden border-amber-200">
+        <Card className="mb-4 overflow-hidden border-warning-200">
           <CardHeader
             title="در انتظار تایید"
             description={`${toPersianDigits(pending.length)} ثبت خودکار برای ${formatJalali(date, "weekday")}`}
@@ -386,8 +394,8 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
       <Card className="overflow-hidden" data-tour-id="attendance-records">
         <CardHeader title="رکوردهای حضور" description={formatJalali(date, "weekday")} icon="clock" />
         {pending.length > 0 ? (
-          <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 sm:hidden">
-            <p className="text-[11px] font-semibold text-amber-800">
+          <div className="border-b border-warning-200 bg-warning-50 px-4 py-2 sm:hidden">
+            <p className="text-[0.6875rem] font-semibold text-warning-800">
               {toPersianDigits(pending.length)} ثبت در انتظار تایید — بخش «در انتظار تایید» را در بالای صفحه ببینید.
             </p>
           </div>
@@ -407,7 +415,7 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
           <div className="overflow-x-auto">
             <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-sm">
               <thead>
-                <tr className="bg-ink-50/80 text-[11px] text-ink-500">
+                <tr className="bg-ink-50/80 text-[0.6875rem] text-ink-500">
                   <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">عضو</th>
                   <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">صندلی</th>
                   <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">ورود</th>
@@ -419,7 +427,11 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
               </thead>
               <tbody>
                 {rows.map((row) => (
-                  <tr key={row.id} className="odd:bg-white even:bg-ink-50/40">
+                  <tr
+                    key={row.id}
+                    onClick={openRow(row.studentId)}
+                    className="cursor-pointer odd:bg-card even:bg-ink-50/40 hover:bg-brand-50/40"
+                  >
                     <td className="border-b border-ink-100 px-3 py-2.5">
                       <Link to={`/admin/students/${row.studentId}`} className="text-xs font-bold text-ink-900 hover:text-brand-700">
                         {row.firstName} {row.lastName}
@@ -434,7 +446,7 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
                     <td className="border-b border-ink-100 px-3 py-2.5 text-center text-xs tabular">
                       {row.exitAt ? toPersianDigits(localTimeString(row.exitAt, timeZone)) : "—"}
                     </td>
-                    <td className="border-b border-ink-100 px-3 py-2.5 text-center text-[11px] text-ink-600">
+                    <td className="border-b border-ink-100 px-3 py-2.5 text-center text-[0.6875rem] text-ink-600">
                       {formatMinutes(row.minutes)}
                     </td>
                     <td className="border-b border-ink-100 px-3 py-2.5 text-center">
@@ -490,11 +502,18 @@ function PendingPunchRow({
   timeZone: string;
 }) {
   const fetcher = useFetcher<ActionResult>();
+  const navigate = useNavigate();
   const busy = fetcher.state !== "idle";
   return (
-    <li className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+    <li
+      onClick={(event) => {
+        if (!isRowNavigationClick(event)) return;
+        navigate(`/admin/students/${item.studentId}`);
+      }}
+      className="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-3 transition-colors hover:bg-brand-50/40"
+    >
       <div className="flex min-w-0 items-center gap-2.5">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-100 text-[10px] font-bold text-amber-800">
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-warning-100 text-[0.625rem] font-bold text-warning-800">
           {toPersianDigits(item.seatNo)}
         </span>
         <div className="min-w-0">
@@ -504,7 +523,7 @@ function PendingPunchRow({
           >
             {item.firstName} {item.lastName}
           </Link>
-          <p className="text-[10px] text-ink-500">
+          <p className="text-[0.625rem] text-ink-500">
             {PUNCH_STEP_LABELS[item.action]} • ساعت {toPersianDigits(localTimeString(item.at, timeZone))}
           </p>
         </div>
@@ -528,7 +547,7 @@ function PendingPunchRow({
         </fetcher.Form>
       </div>
       {fetcher.data && !fetcher.data.ok ? (
-        <p className="w-full text-[10px] font-semibold text-rose-600">
+        <p className="w-full text-[0.625rem] font-semibold text-danger-600">
           {fetcher.data.error}
         </p>
       ) : null}
@@ -579,35 +598,35 @@ function RowMenu({
   };
 
   return (
-    <div className="flex items-center justify-center gap-1">
+    <div className="flex items-center justify-center gap-1.5">
       {!row.exitAt ? (
         <button
           type="button"
           onClick={onExit}
-          className="rounded-lg p-1.5 text-ink-400 hover:bg-emerald-50 hover:text-emerald-700"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-success-50 hover:text-success-700"
           aria-label="ثبت خروج"
           title="ثبت خروج"
         >
-          <Icon name="logout" className="h-4 w-4" />
+          <Icon name="logout" className="h-5 w-5" />
         </button>
       ) : null}
       <button
         type="button"
         onClick={openEdit}
-        className="rounded-lg p-1.5 text-ink-400 hover:bg-ink-100 hover:text-brand-700"
+        className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-ink-100 hover:text-brand-700"
         aria-label="ویرایش"
         title="ویرایش"
       >
-        <Icon name="edit" className="h-4 w-4" />
+        <Icon name="edit" className="h-5 w-5" />
       </button>
       <button
         type="button"
         onClick={() => setDeleteOpen(true)}
-        className="rounded-lg p-1.5 text-ink-400 hover:bg-rose-50 hover:text-rose-600"
+        className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-danger-50 hover:text-danger-600"
         aria-label="حذف"
         title="حذف"
       >
-        <Icon name="trash" className="h-4 w-4" />
+        <Icon name="trash" className="h-5 w-5" />
       </button>
 
       <Modal
@@ -941,12 +960,12 @@ function ExitAttendanceModal({
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-3 rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-2.5">
           <div>
-            <p className="text-[10px] text-ink-400">ساعت ورود ثبت‌شده</p>
+            <p className="text-[0.625rem] text-ink-500">ساعت ورود ثبت‌شده</p>
             <p className="mt-0.5 text-sm font-extrabold text-ink-800 tabular">
               {toPersianDigits(entryTime)}
             </p>
           </div>
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-emerald-600 ring-1 ring-ink-200">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-card text-success-600 ring-1 ring-ink-200">
             <Icon name="logout" className="h-4 w-4" />
           </span>
         </div>
@@ -960,7 +979,7 @@ function ExitAttendanceModal({
           />
         </Field>
 
-        <p className="text-[10px] leading-5 text-ink-400">
+        <p className="text-[0.625rem] leading-5 text-ink-500">
           ساعت خروج باید بعد از ساعت ورود باشد. پس از ثبت، عضو از فهرست حاضران
           خارج می‌شود.
         </p>

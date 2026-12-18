@@ -32,7 +32,7 @@ function normalize(value: string): string {
 }
 
 const inputClass =
-  "w-7 rounded-md bg-transparent text-center text-sm font-bold tabular text-ink-800 outline-none placeholder:font-medium placeholder:text-ink-300 disabled:text-ink-400";
+  "w-7 rounded-md bg-transparent text-center text-sm font-bold tabular text-ink-800 outline-none placeholder:font-medium placeholder:text-ink-500 disabled:text-ink-500";
 
 /**
  * ورودی ساعت ۲۴ ساعته و فشرده.
@@ -126,7 +126,7 @@ export function TimeInput24({
   return (
     <div
       dir="ltr"
-      className="inline-flex items-center gap-0.5 rounded-xl border border-ink-300 bg-white px-1.5 py-1 shadow-sm transition focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-500/10"
+      className="inline-flex items-center gap-0.5 rounded-xl border border-ink-300 bg-card px-1.5 py-1 shadow-sm transition focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-500/10"
     >
       {name ? (
         <input type="hidden" name={name} value={normalize(value)} />
@@ -147,7 +147,7 @@ export function TimeInput24({
         onBlur={(event) => blurHour(event.target.value)}
         className={inputClass}
       />
-      <span aria-hidden="true" className="text-sm font-bold text-ink-400">
+      <span aria-hidden="true" className="text-sm font-bold text-ink-500">
         :
       </span>
       <input

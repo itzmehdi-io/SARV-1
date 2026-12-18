@@ -214,19 +214,19 @@ export default function LoginPage({ loaderData }: Route.ComponentProps) {
       <div className="mb-3 flex justify-start">
         <Link
           to="/"
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-3 text-xs font-bold text-ink-600 transition hover:border-brand-300 hover:text-brand-700"
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-ink-200 bg-card px-3 text-xs font-semibold text-ink-600 transition-colors hover:border-ink-300 hover:bg-ink-50 hover:text-ink-900"
         >
-          <Icon name="arrow-left" className="h-3.5 w-3.5" />
+          <Icon name="arrow-right" className="h-3.5 w-3.5" />
           بازگشت به صفحه اصلی
         </Link>
       </div>
 
       <div className="mb-5">
-        <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-brand-700 text-white">
+        <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-700 text-white">
           <Icon name="lock" className="h-5 w-5" />
         </span>
-        <h1 className="text-xl font-black text-ink-900">ورود به حساب کاربری</h1>
-        <p className="mt-1.5 text-xs leading-6 text-ink-500">
+        <h1 className="text-2xl font-extrabold tracking-tight text-ink-900">ورود به حساب کاربری</h1>
+        <p className="mt-1.5 text-[0.8125rem] leading-6 text-ink-500">
           برای مشاهده حضور، پرداخت‌ها و کارت عضویت وارد شوید.
         </p>
       </div>
@@ -263,7 +263,7 @@ export default function LoginPage({ loaderData }: Route.ComponentProps) {
             />
             <Icon
               name="user"
-              className="pointer-events-none absolute left-3.5 top-4 h-4.5 w-4.5 text-ink-400"
+              className="pointer-events-none absolute left-3.5 top-4 h-4.5 w-4.5 text-ink-500"
             />
           </div>
         </Field>
@@ -287,7 +287,7 @@ export default function LoginPage({ loaderData }: Route.ComponentProps) {
             <button
               type="button"
               onClick={() => setShowPassword((value) => !value)}
-              className="absolute left-2.5 top-2.5 rounded-lg p-1.5 text-ink-400 transition hover:bg-ink-100 hover:text-ink-600"
+              className="absolute left-2.5 top-2.5 rounded-lg p-1.5 text-ink-500 transition hover:bg-ink-100 hover:text-ink-600"
               aria-label={showPassword ? "پنهان کردن رمز" : "نمایش رمز"}
             >
               <Icon
@@ -303,10 +303,10 @@ export default function LoginPage({ loaderData }: Route.ComponentProps) {
         </Button>
       </form>
 
-      <div className="mt-6 flex items-center justify-between border-t border-ink-100 pt-4 text-[11px]">
+      <div className="mt-6 flex items-center justify-between border-t border-ink-100 pt-4 text-[0.6875rem]">
         <Link
           to="/register"
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-3 text-xs font-bold text-ink-600 transition hover:border-brand-300 hover:text-brand-700"
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#dce3ef] bg-white! px-3 text-xs font-semibold text-[#0b2d5b] transition-colors hover:border-[#b9c7df] hover:bg-[#eef2f8]!"
         >
           <Icon name="user" className="h-3.5 w-3.5" />
           ثبت نام عضو جدید

@@ -54,7 +54,7 @@ export function ExportButton({
         {label}
       </Button>
       {error ? (
-        <span className="text-[10px] font-semibold text-rose-600">{error}</span>
+        <span className="text-[0.625rem] font-semibold text-danger-600">{error}</span>
       ) : null}
     </div>
   );

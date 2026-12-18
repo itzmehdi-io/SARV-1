@@ -87,7 +87,7 @@ export function ChangePasswordForm({
           <button
             type="button"
             onClick={() => setShow((value) => !value)}
-            className="absolute left-2 top-2 rounded-lg p-1.5 text-ink-400 hover:bg-ink-100"
+            className="absolute left-2 top-2 rounded-lg p-1.5 text-ink-500 hover:bg-ink-100"
             aria-label={show ? "پنهان کردن رمز" : "نمایش رمز"}
           >
             <Icon name={show ? "eye-off" : "eye"} className="h-4.5 w-4.5" />

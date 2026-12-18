@@ -1,8 +1,9 @@
 import { QRCodeSVG } from "qrcode.react";
 import { formatJalali } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
-import { BrandMark } from "./brand-mark";
+import { BrandMark, BrandTile } from "./brand-mark";
 import { Barcode } from "./barcode";
+import { cn } from "./ui";
 
 export type MembershipCardData = {
   firstName: string;
@@ -16,170 +17,191 @@ export type MembershipCardData = {
   token: string;
 };
 
-export type CardCodeType = "barcode" | "qr";
+/** Issuing body printed above the record rows (top-left corner). */
+const ISSUER_NAME = "سازمان ملی پرورش استعداد های درخشان";
 
 /**
- * Printable membership card. On screen it uses the camp palette; when printed
- * the `print-bw` class turns the whole card into black & white while keeping
- * the exact same layout.
+ * Human-readable card code printed under the barcode. It is the random card
+ * token itself (grouped in fours), never a seat-based serial, so the code on
+ * the card cannot be guessed and is exactly what opens `/pass/<token>`.
+ */
+function cardCode(token: string): string {
+  return token.replace(/(.{4})(?=.)/g, "$1 ");
+}
+
+/**
+ * Printable SARV membership card.
  *
- * The card can carry either a Code128 barcode or a square QR code. Because the
- * QR is 1:1, the QR variant uses a side-by-side layout so the square never gets
- * stretched while the rest of the card stays readable.
+ * Landscape ivory plate (448 × 284 design units, scaled to its container with
+ * container-query units) modelled on the official card mockup: navy title pill
+ * between the issuing-body mark and the vertical SARV lockup, the holder's name
+ * in display weight, the record rows separated by cypress bars, and a bottom
+ * band carrying the QR pass, the Code128 barcode and — anchored in the
+ * bottom-right corner — the seat number badge.
+ *
+ * The card is a physical brand surface, so it keeps the same palette in light
+ * and dark themes. When printed, `print-bw` turns it into a crisp black & white
+ * card while preserving the layout and the outlined seat badge.
  */
 export function MembershipCard({
   student,
-  campName,
   passUrl,
-  codeType = "barcode",
   className,
 }: {
   student: MembershipCardData;
-  campName: string;
   passUrl: string;
-  codeType?: CardCodeType;
   className?: string;
 }) {
-  const isQr = codeType === "qr";
-  const validityStart = student.membershipStart
-    ? formatJalali(student.membershipStart, "numeric")
-    : "—";
   const validityEnd = student.membershipEnd
     ? formatJalali(student.membershipEnd, "numeric")
     : "—";
+  const fullName = `${student.firstName} ${student.lastName}`.trim();
+  const nationalId = student.nationalId
+    ? toPersianDigits(student.nationalId)
+    : "—";
+  const grade = student.grade?.trim() || "—";
+  const school = student.school?.trim() || "—";
+
+  const serial = cardCode(student.token);
 
   return (
-    <div
-      className={`membership-card print-bw relative overflow-hidden rounded-3xl border border-white/20 bg-gradient-to-br from-brand-700 via-brand-800 to-ink-900 text-white shadow-xl shadow-brand-950/25 ring-1 ring-white/10 ${className ?? ""}`}
-    >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-l from-transparent via-white/40 to-transparent"
-      />
-      <div className="pointer-events-none absolute -left-16 -top-20 h-52 w-52 rounded-full bg-brand-400/25 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-24 right-6 h-56 w-56 rounded-full bg-sky-400/10 blur-3xl" />
+    <div className={cn("sarv-card-frame", className)}>
+      <div className="sarv-card print-bw" dir="rtl">
+        {/* ── Decorative plate: diagonal tint, pale SARV logo, corners ──── */}
+        <div aria-hidden="true" className="sarv-card__decor">
+          <span className="sarv-card__shade" />
+          <BrandTile className="sarv-card__watermark" />
+          <span className="sarv-card__corner sarv-card__corner--tl" />
+          <span className="sarv-card__corner sarv-card__corner--br" />
+        </div>
 
-      <div className="relative p-4 sm:p-5">
-        <div className="flex items-start gap-2.5">
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-2 ring-white/25">
-            <BrandMark className="h-9 w-9" />
-          </span>
-          <div className="min-w-0 flex-1 leading-tight">
-            <p className="break-words text-[10px] font-extrabold leading-4 sm:text-[11px]">
-              {campName}
-            </p>
-            <p className="mt-0.5 text-[9px] font-semibold text-brand-200">
-              کارت عضویت کمپ مطالعاتی
-            </p>
-          </div>
-          <span className="mt-0.5 shrink-0 rounded-full bg-white/15 px-2 py-0.5 text-[9px] font-bold ring-1 ring-white/20">
-            عضو فعال
+        {/* ── Top-right: official SARV logo (logo.svg) + wordmark ───────── */}
+        <div className="sarv-card__brand">
+          <BrandTile className="sarv-card__brand-logo" />
+          <span className="sarv-card__brand-fa">سرو</span>
+          <span className="sarv-card__brand-en" dir="ltr">
+            SARV
           </span>
         </div>
 
-        {isQr ? (
-          <div className="mt-4 flex items-stretch gap-3">
-            <div className="min-w-0 flex-1">
-              <p className="text-[9px] font-semibold text-brand-200">
-                نام و نام خانوادگی
-              </p>
-              <p className="break-words text-lg font-black leading-7 sm:text-xl">
-                {student.firstName} {student.lastName}
-              </p>
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-semibold text-brand-100">
-                <span>
-                  کد ملی:{" "}
-                  <span dir="ltr" className="tabular">
-                    {toPersianDigits(student.nationalId)}
-                  </span>
-                </span>
-                {student.grade ? <span>پایه {student.grade}</span> : null}
-                {student.school ? (
-                  <span className="break-words">{student.school}</span>
-                ) : null}
-              </div>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-2.5 py-1.5 ring-1 ring-white/25">
-                  <span className="text-[8px] font-bold text-brand-200">صندلی</span>
-                  <span className="text-base font-black leading-5 tabular">
-                    {toPersianDigits(student.seatNo)}
-                  </span>
-                </span>
-                <span className="rounded-xl bg-white/10 px-2.5 py-1.5 text-[9px] font-semibold leading-4 text-brand-100">
-                  اعتبار {validityStart} تا {validityEnd}
-                </span>
-              </div>
-            </div>
+        {/* ── Top-left: issuing-body mark + name ────────────────────────── */}
+        <div className="sarv-card__issuer">
+          <BrandMark className="sarv-card__issuer-mark" />
+          <span className="sarv-card__issuer-name" title={ISSUER_NAME}>
+            {ISSUER_NAME}
+          </span>
+        </div>
 
-            <div className="flex w-[7.5rem] shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl bg-white p-2 text-center shadow-sm">
-              <QRCodeSVG
-                value={passUrl}
-                size={96}
-                level="M"
-                marginSize={0}
-                bgColor="#ffffff"
-                fgColor="#0b1220"
-                title="کیوآر کد ثبت حضور"
-              />
-              <p className="text-[7px] font-bold leading-3 text-ink-500">
-                برای ثبت حضور اسکن کنید
-              </p>
-            </div>
+        {/* ── Title pill with hairline rules to both marks ──────────────── */}
+        <div className="sarv-card__title" dir="ltr">
+          <span
+            aria-hidden="true"
+            className="sarv-card__rule sarv-card__rule--left"
+          />
+          <span className="sarv-card__pill">کارت عضویت</span>
+          <span
+            aria-hidden="true"
+            className="sarv-card__rule sarv-card__rule--right"
+          />
+        </div>
+
+        <p className="sarv-card__name" title={fullName}>
+          {fullName}
+        </p>
+
+        {/* ── Record rows: identity, then membership details ────────────── */}
+        <div className="sarv-card__fields">
+          <div className="sarv-card__row">
+            <span className="sarv-card__label">نام</span>
+            <span aria-hidden="true" className="sarv-card__bar" />
+            <span className="sarv-card__value" title={student.firstName}>
+              {student.firstName}
+            </span>
           </div>
-        ) : (
-          <>
-            <div className="mt-4 flex items-end justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[9px] font-semibold text-brand-200">
-                  نام و نام خانوادگی
-                </p>
-                <p className="truncate text-lg font-black leading-7 sm:text-xl">
-                  {student.firstName} {student.lastName}
-                </p>
-                <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] font-semibold text-brand-100">
-                  <span>
-                    کد ملی:{" "}
-                    <span dir="ltr" className="tabular">
-                      {toPersianDigits(student.nationalId)}
-                    </span>
-                  </span>
-                  {student.grade ? <span>پایه {student.grade}</span> : null}
-                  {student.school ? (
-                    <span className="break-words leading-tight">
-                      {student.school}
-                    </span>
-                  ) : null}
-                </p>
-              </div>
+          <div className="sarv-card__row">
+            <span className="sarv-card__label">نام خانوادگی</span>
+            <span aria-hidden="true" className="sarv-card__bar" />
+            <span className="sarv-card__value" title={student.lastName}>
+              {student.lastName}
+            </span>
+          </div>
+          <div className="sarv-card__row">
+            <span className="sarv-card__label">کد ملی</span>
+            <span aria-hidden="true" className="sarv-card__bar" />
+            <span className="sarv-card__value sarv-card__value--ltr">
+              {nationalId}
+            </span>
+          </div>
 
-              <div className="shrink-0 rounded-2xl bg-white/15 px-3 py-2 text-center ring-1 ring-white/25">
-                <p className="text-[8px] font-bold text-brand-200">صندلی</p>
-                <p className="text-2xl font-black leading-8 tabular">
-                  {toPersianDigits(student.seatNo)}
-                </p>
-              </div>
-            </div>
+          <div aria-hidden="true" className="sarv-card__divider" />
 
-            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-white/10 px-2.5 py-1.5 text-[9px] font-semibold text-brand-100">
-              <span>
-                اعتبار از <span className="tabular">{validityStart}</span>
-              </span>
-              <span>
-                تا <span className="tabular">{validityEnd}</span>
-              </span>
-            </div>
+          <div className="sarv-card__row">
+            <span className="sarv-card__label">تاریخ پایان عضویت</span>
+            <span aria-hidden="true" className="sarv-card__bar" />
+            <span className="sarv-card__value" title={validityEnd}>
+              {validityEnd}
+            </span>
+          </div>
+          <div className="sarv-card__row">
+            <span className="sarv-card__label">پایه</span>
+            <span aria-hidden="true" className="sarv-card__bar" />
+            <span className="sarv-card__value" title={grade}>
+              {grade}
+            </span>
+          </div>
+          <div className="sarv-card__row sarv-card__row--wrap">
+            <span className="sarv-card__label">مدرسه</span>
+            <span aria-hidden="true" className="sarv-card__bar" />
+            <span
+              className="sarv-card__value sarv-card__value--wrap"
+              title={school}
+            >
+              {school}
+            </span>
+          </div>
+        </div>
 
-            <div className="mt-3 rounded-2xl bg-white p-2.5 text-center shadow-sm">
-              <Barcode value={student.token} height={48} width={1.4} />
-              <p
-                dir="ltr"
-                className="mt-1 truncate text-[8px] font-semibold tracking-tight text-ink-500"
-              >
-                {passUrl}
-              </p>
-            </div>
-          </>
-        )}
+        {/* ── Bottom band: seat badge (bottom-right) + barcode ──────────── */}
+        <div className="sarv-card__band">
+          <div
+            className="sarv-card__seat"
+            aria-label={`شماره صندلی ${toPersianDigits(student.seatNo)}`}
+          >
+            <span className="sarv-card__seat-label">صندلی</span>
+            <span className="sarv-card__seat-num">
+              {toPersianDigits(student.seatNo)}
+            </span>
+          </div>
+          <div className="sarv-card__code">
+            <Barcode
+              value={student.token}
+              height={24}
+              width={0.667}
+              className="sarv-card__barcode"
+            />
+            <span className="sarv-card__serial" dir="ltr">
+              {serial}
+            </span>
+          </div>
+        </div>
+
+        {/* ── Bottom-left: QR pass, rising slightly above the band ──────── */}
+        <div className="sarv-card__qr">
+          <div className="sarv-card__qr-box">
+            <QRCodeSVG
+              value={passUrl}
+              size={64}
+              level="M"
+              marginSize={0}
+              bgColor="#ffffff"
+              fgColor="#0b2d5b"
+              title="کیوآر کد ثبت حضور"
+            />
+          </div>
+          <span className="sarv-card__qr-caption" dir="ltr">
+            QR Code
+          </span>
+        </div>
       </div>
     </div>
   );

@@ -542,7 +542,7 @@ export function KpiChart({
   return (
     <div
       className={cn(
-        "w-full max-w-xl rounded-4xl bg-background p-6 text-foreground smooth-shadow-ring-lg dark:bg-[color-mix(in_oklab,var(--foreground)_9%,var(--background))]",
+        "w-full max-w-xl rounded-2xl border border-ink-200 bg-card p-5 text-card-foreground shadow-card",
         className,
       )}
       {...rest}
@@ -791,7 +791,7 @@ export function KpiChart({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               transition={{ duration: 0.25, ease: EASE_OVERSHOOT }}
               className={cn(
-                "origin-bottom overflow-hidden rounded-3xl bg-surface smooth-shadow-ring-lg",
+                "origin-bottom overflow-hidden rounded-xl border border-ink-200 bg-popover text-popover-foreground shadow-pop",
                 classNames?.tooltip,
               )}
             >

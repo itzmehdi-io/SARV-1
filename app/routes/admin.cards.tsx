@@ -7,10 +7,6 @@ import { Badge, Card, PageHeader } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { MembershipCard } from "~/components/membership-card";
 import { AutoPrint } from "~/components/auto-print";
-import {
-  CardCodeSwitch,
-  useCardCodeType,
-} from "~/components/card-code-switcher";
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireAdmin(request);
@@ -24,7 +20,6 @@ export async function loader({ request }: Route.LoaderArgs) {
       ...student,
       passUrl: `${origin}/pass/${student.token}`,
     })),
-    campName: settings.campName,
   };
 }
 
@@ -43,11 +38,10 @@ function chunk<T>(items: T[], size: number): T[][] {
 }
 
 export default function AdminBulkCards({ loaderData }: Route.ComponentProps) {
-  const { students, campName } = loaderData;
-  const [codeType, setCodeType] = useCardCodeType();
-  // Barcode cards are taller (the pass URL sits below the code), so 8 fit on an
-  // A4 page. The square QR layout is shorter and fits 10.
-  const perPage = codeType === "barcode" ? 8 : 10;
+  const { students } = loaderData;
+  // The landscape card (448 × 284) scales to 74% and sits two per row, so
+  // eight cards fit on an A4 sheet.
+  const perPage = 8;
   const pages = chunk(students, perPage);
 
   return (
@@ -56,7 +50,7 @@ export default function AdminBulkCards({ loaderData }: Route.ComponentProps) {
       <div className="no-print">
         <PageHeader
           title="چاپ کارت عضویت اعضا"
-          description="کارت عضویت تمام اعضای فعال و دارای صندلی، دقیقاً مشابه کارت عادی، در صفحات A4 چاپ میشود. در حالت بارکد ۸ کارت و در حالت کیوآر ۱۰ کارت در هر صفحه قرار میگیرد. در پنجره چاپ مرورگر، گزینه «ذخیره به عنوان PDF» را انتخاب کنید."
+          description="کارت عضویت تمام اعضای فعال و دارای صندلی، دقیقاً مشابه کارت عادی، در صفحات A4 چاپ می‌شود؛ در هر صفحه ۸ کارت (دو ستون چهار ردیفه) قرار می‌گیرد. در پنجره چاپ مرورگر، گزینه «ذخیره به عنوان PDF» را انتخاب کنید."
           actions={
             <Badge tone="green" dot>
               {toPersianDigits(students.length)} عضو فعال
@@ -65,14 +59,10 @@ export default function AdminBulkCards({ loaderData }: Route.ComponentProps) {
         />
       </div>
 
-      <div className="no-print mb-4 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border border-ink-200 bg-white px-3 py-2.5">
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] font-bold text-ink-600">نوع کد کارت</span>
-          <CardCodeSwitch value={codeType} onChange={setCodeType} />
-          <span className="text-[10px] text-ink-400">
-            ({codeType === "barcode" ? "۸" : "۱۰"} کارت در هر صفحه)
-          </span>
-        </div>
+      <div className="no-print mb-4 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border border-ink-200 bg-card px-3 py-2.5">
+        <span className="text-[0.6875rem] font-semibold text-ink-600">
+          {toPersianDigits(perPage)} کارت در هر صفحه · بارکد و کیوآر کد هم‌زمان روی کارت
+        </span>
         <button
           type="button"
           onClick={() => window.print()}
@@ -89,7 +79,6 @@ export default function AdminBulkCards({ loaderData }: Route.ComponentProps) {
             <section
               key={pageIndex}
               className="bulk-card-page"
-              data-per-page={perPage}
               aria-label={`صفحه ${toPersianDigits(pageIndex + 1)}`}
             >
               {chunk(page, 2).map((row, rowIndex) => (
@@ -109,9 +98,7 @@ export default function AdminBulkCards({ loaderData }: Route.ComponentProps) {
                             membershipEnd: student.membershipEnd,
                             token: student.token,
                           }}
-                          campName={campName}
                           passUrl={student.passUrl}
-                          codeType={codeType}
                         />
                       </div>
                     </div>

@@ -15,9 +15,9 @@ type MembershipLoaderArgs = Parameters<typeof membershipLoader>[0];
 
 export async function loader(args: Route.LoaderArgs) {
   const data = await membershipLoader(args as unknown as MembershipLoaderArgs);
-  // Approved members belong in the panel; /apply is only the pending step.
+  // Active members belong in the panel — including one with a pending renewal,
+  // who follows the request on the renewal page instead of /apply.
   if (
-    !data.pending &&
     data.membership &&
     membershipState(data.membership.start, data.membership.end, data.today)
       .state === "active"

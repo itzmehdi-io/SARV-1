@@ -310,21 +310,21 @@ export function DateRangePicker({
   }
 
   return (
-    <div className="rounded-2xl border border-ink-200 bg-white">
+    <div className="rounded-2xl border border-ink-200 bg-card">
       <div className="border-b border-ink-100 bg-brand-50/60 px-3 py-3 dark:bg-brand-900/30">
         {start && end ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-lg font-black text-brand-900 sm:text-xl">
               <span className="tabular">{formatJalali(start, "numeric")}</span>
-              <span className="text-[11px] font-bold text-ink-400">تا</span>
+              <span className="text-[0.6875rem] font-bold text-ink-500">تا</span>
               <span className="tabular">{formatJalali(end, "numeric")}</span>
             </div>
-            <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-brand-700 ring-1 ring-brand-200">
+            <span className="rounded-full bg-card px-2.5 py-1 text-[0.6875rem] font-bold text-brand-700 ring-1 ring-brand-200">
               {toPersianDigits(totalDays)} روز
             </span>
           </div>
         ) : (
-          <p className="text-[11px] text-ink-500">
+          <p className="text-[0.6875rem] text-ink-500">
             تاریخ شروع را انتخاب کنید؛ بازه پیش‌فرض ۳۰ روز است. برای بازه دلخواه،
             شروع و پایان را انتخاب کنید.
           </p>
@@ -333,7 +333,7 @@ export function DateRangePicker({
 
       <div className="grid gap-3 border-b border-ink-100 p-2.5 sm:grid-cols-2">
         <div className="space-y-1">
-          <span className="block text-[10px] font-semibold text-ink-500">
+          <span className="block text-[0.625rem] font-semibold text-ink-500">
             تاریخ شروع
           </span>
           <div dir="ltr" className="grid grid-cols-[1.5fr_1fr_1fr] gap-1.5">
@@ -370,7 +370,7 @@ export function DateRangePicker({
           </div>
         </div>
         <div className="space-y-1">
-          <span className="block text-[10px] font-semibold text-ink-500">
+          <span className="block text-[0.625rem] font-semibold text-ink-500">
             تاریخ پایان
           </span>
           <div dir="ltr" className="grid grid-cols-[1.5fr_1fr_1fr] gap-1.5">
@@ -407,7 +407,7 @@ export function DateRangePicker({
           </div>
         </div>
         {dateError ? (
-          <p className="text-[10px] font-medium text-rose-600 sm:col-span-2">
+          <p className="text-[0.625rem] font-medium text-danger-600 sm:col-span-2">
             {dateError}
           </p>
         ) : null}
@@ -439,7 +439,7 @@ export function DateRangePicker({
         {WEEKDAY_SHORT.map((day, index) => (
           <span
             key={`${day}-${index}`}
-            className="py-1 text-[10px] font-bold text-ink-400"
+            className="py-1 text-[0.625rem] font-bold text-ink-500"
             title={PERSIAN_WEEKDAYS[index]}
           >
             {day}
@@ -492,7 +492,7 @@ export function DateRangePicker({
               key={count}
               type="button"
               onClick={() => applyQuick(count)}
-              className="rounded-lg border border-ink-200 bg-white px-2.5 py-1 text-[11px] font-bold text-ink-700 transition hover:border-brand-400 hover:text-brand-700"
+              className="rounded-lg border border-ink-200 bg-card px-2.5 py-1 text-[0.6875rem] font-bold text-ink-700 transition hover:border-brand-400 hover:text-brand-700"
             >
               {toPersianDigits(count)} روز
             </button>
@@ -503,7 +503,7 @@ export function DateRangePicker({
               setFirstPick(null);
               onChange(todayValue, addDaysToDateString(todayValue, 29));
             }}
-            className="rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-700 transition hover:bg-brand-100"
+            className="rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-[0.6875rem] font-bold text-brand-700 transition hover:bg-brand-100"
           >
             از امروز
           </button>

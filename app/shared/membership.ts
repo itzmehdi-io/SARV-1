@@ -29,21 +29,18 @@ export function membershipStatusText(
   return `${toPersianDigits(daysLeft ?? 0)} روز اعتبار باقی مانده`;
 }
 
-/** «از ۱۴۰۵/۰۹/۰۱ تا ۱۴۰۵/۰۹/۳۰» */
-export function membershipRangeText(
-  start: string | null,
-  end: string | null,
-): string {
-  if (!start && !end) return "بدون بازه اعتبار";
-  return `از ${start ? formatJalali(start, "numeric") : "—"} تا ${
-    end ? formatJalali(end, "numeric") : "—"
-  }`;
+/** «تاریخ پایان عضویت: ۱۴۰۵/۰۹/۳۰» — membership is defined by its end date. */
+export function membershipEndText(end: string | null): string {
+  if (!end) return "تاریخ پایان عضویت تعیین نشده";
+  return `تاریخ پایان عضویت: ${formatJalali(end, "numeric")}`;
 }
 
-/** Default membership range: today plus 29 days (30 inclusive days). */
-export function defaultMembershipRange(today: string): {
-  start: string;
-  end: string;
-} {
-  return { start: today, end: addDaysToDateString(today, 29) };
+/** Just the Jalali end date, or a dash when it is not set yet. */
+export function membershipEndDateText(end: string | null): string {
+  return end ? formatJalali(end, "numeric") : "—";
+}
+
+/** Default membership end date: today plus 29 days (30 inclusive days). */
+export function defaultMembershipEnd(today: string): string {
+  return addDaysToDateString(today, 29);
 }

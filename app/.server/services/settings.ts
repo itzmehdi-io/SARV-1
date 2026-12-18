@@ -98,6 +98,9 @@ export async function getSettings(force = false): Promise<AppSettings> {
     adminSessionHours: parseIntOr(map.get("admin_session_hours"), 24),
     workHours: parseWorkHours(map.get("work_hours")),
     disabledSeatHalls: parseDisabledHalls(map.get("disabled_seat_halls")),
+    // Home-page blocks are visible unless the admin explicitly switched them off.
+    showPublicAttendance: map.get("show_public_attendance") !== "false",
+    showPublicSeats: map.get("show_public_seats") !== "false",
   };
 
   cache = { value, at: Date.now() };
@@ -137,6 +140,8 @@ export async function saveSettings(
     ["admin_session_hours", String(input.adminSessionHours)],
     ["work_hours", JSON.stringify(input.workHours)],
     ["disabled_seat_halls", JSON.stringify(input.disabledSeatHalls)],
+    ["show_public_attendance", String(input.showPublicAttendance)],
+    ["show_public_seats", String(input.showPublicSeats)],
   ];
   await env.DB.batch(
     rows.map(([key, value]) =>

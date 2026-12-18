@@ -90,7 +90,7 @@ export default function ChangePassword({ loaderData }: Route.ComponentProps) {
         </div>
       </Card>
 
-      <p className="mt-4 text-[10px] leading-5 text-ink-400">
+      <p className="mt-4 text-[0.625rem] leading-5 text-ink-500">
         پس از تغییر رمز، نشست‌های دیگر شما در دستگاه‌های دیگر بسته می‌شود.
       </p>
     </div>

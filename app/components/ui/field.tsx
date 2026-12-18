@@ -64,7 +64,7 @@ export function Field({
         {label}
         {required ? (
           <>
-            <span aria-hidden="true" className="text-rose-500">
+            <span aria-hidden="true" className="text-danger-600">
               *
             </span>
             <span className="sr-only">(الزامی)</span>
@@ -73,11 +73,11 @@ export function Field({
       </label>
       {control}
       {error ? (
-        <p id={errorId} role="alert" className="text-[11px] font-medium text-danger-600">
+        <p id={errorId} role="alert" className="text-[0.6875rem] font-medium text-danger-600">
           {error}
         </p>
       ) : hint ? (
-        <p id={hintId} className="text-[11px] text-ink-400">
+        <p id={hintId} className="text-[0.6875rem] text-ink-500">
           {hint}
         </p>
       ) : null}
@@ -86,7 +86,7 @@ export function Field({
 }
 
 export const controlClass =
-  "w-full rounded-xl border border-ink-300 bg-white px-3.5 py-2.5 text-sm text-ink-900 placeholder:text-ink-400 transition focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/10 disabled:cursor-not-allowed disabled:bg-ink-100 disabled:text-ink-500";
+  "w-full rounded-[10px] border border-ink-300 bg-card px-3.5 py-2.5 text-sm text-ink-900 transition-colors placeholder:text-ink-500 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15 disabled:cursor-not-allowed disabled:bg-ink-100 disabled:text-ink-500 aria-invalid:border-danger-500";
 
 export const Input = forwardRef<
   HTMLInputElement,
@@ -98,7 +98,7 @@ export const Input = forwardRef<
       className={cn(
         controlClass,
         invalid &&
-          "border-rose-400 focus:border-rose-500 focus:ring-rose-500/10",
+          "border-danger-500 focus:border-danger-600 focus:ring-danger-500/15",
         className,
       )}
       aria-invalid={invalid || undefined}
@@ -119,7 +119,7 @@ export const Select = forwardRef<
         // Logical inline-end padding keeps the chevron clear in both RTL and
         // LTR contexts; the whole app is RTL, so the arrow sits on the left.
         "appearance-none bg-[length:16px] bg-[left_0.9rem_center] bg-no-repeat pe-9",
-        invalid && "border-rose-400",
+        invalid && "border-danger-500",
         className,
       )}
       style={{
@@ -141,7 +141,7 @@ export const Textarea = forwardRef<
   return (
     <textarea
       ref={ref}
-      className={cn(controlClass, "min-h-24 resize-y", invalid && "border-rose-400", className)}
+      className={cn(controlClass, "min-h-24 resize-y", invalid && "border-danger-500", className)}
       aria-invalid={invalid || undefined}
       {...props}
     />

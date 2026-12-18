@@ -28,7 +28,7 @@ export function PasswordReveal({
         <button
           type="button"
           onClick={() => setShow((current) => !current)}
-          className="rounded-lg p-1.5 text-ink-400 transition hover:bg-ink-100 hover:text-brand-700"
+          className="rounded-lg p-1.5 text-ink-500 transition hover:bg-ink-100 hover:text-brand-700"
           aria-label={show ? "پنهان کردن رمز" : "نمایش رمز"}
           aria-pressed={show}
           title={show ? "پنهان کردن رمز" : "نمایش رمز"}

@@ -1,33 +1,39 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
-import { toPersianDigits } from "~/shared/persian";
 import { cn } from "./ui/cn";
 import { Icon } from "./icons";
 import { LogoutButton } from "./logout-button";
+import { ThemeMenuItem } from "./theme-toggle";
+import { Portal, useDismissable, useFloatingPosition } from "./ui/overlay";
 
 /**
  * Profile dropdown shown instead of separate "my panel" and "logout" buttons.
  *
- * The member's (or admin's) name is the only account entry point: clicking it
- * opens a small menu with the dashboard and a logout item. It is used by the
- * public home header and by the portal shell, so both screens behave the same.
+ * The menu is rendered through a portal into `#overlay-root` and positioned
+ * with viewport coordinates, so it is never clipped by the header band and
+ * always sits above page content at the centralized dropdown layer.
  */
 export function UserMenu({
   role,
   name,
   meta,
+  onHelp,
   className,
 }: {
   role: "admin" | "student";
   name: string;
   /** Secondary line in the menu header, e.g. the seat number. */
   meta?: string | null;
+  /** Starts the guided tour; the item is hidden when no tour is available. */
+  onHelp?: () => void;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  const triggerId = useId();
   const { pathname } = useLocation();
 
   const isAdmin = role === "admin";
@@ -42,82 +48,157 @@ export function UserMenu({
   const dashboardHref = isAdmin ? "/admin" : "/me";
   const dashboardLabel = isAdmin ? "داشبورد مدیریت" : "داشبورد";
 
+  const close = useCallback(() => setOpen(false), []);
+  useDismissable({
+    open,
+    onClose: close,
+    triggerRef,
+    floatingRef: menuRef,
+  });
+
+  const position = useFloatingPosition({
+    open,
+    triggerRef,
+    floatingRef: menuRef,
+    offset: 8,
+    align: "start",
+    minWidth: 248,
+    estimatedHeight: 280,
+  });
+
   // Navigating away must not leave an open menu behind.
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
 
+  // Opening moves focus into the menu (WAI-ARIA menu button pattern).
   useEffect(() => {
     if (!open) return;
-    const onPointerDown = (event: MouseEvent | TouchEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setOpen(false);
-      buttonRef.current?.focus();
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
+    const raf = window.requestAnimationFrame(() => {
+      const first = menuRef.current?.querySelector<HTMLElement>(
+        '[role="menuitem"]:not([disabled])',
+      );
+      first?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(raf);
   }, [open]);
+
+  function onMenuKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    const items = Array.from(
+      menuRef.current?.querySelectorAll<HTMLElement>(
+        '[role="menuitem"]:not([disabled])',
+      ) ?? [],
+    );
+    if (items.length === 0) return;
+    const index = items.indexOf(document.activeElement as HTMLElement);
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      items[(index + 1 + items.length) % items.length]?.focus();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      items[(index - 1 + items.length) % items.length]?.focus();
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      items[0]?.focus();
+    } else if (event.key === "End") {
+      event.preventDefault();
+      items[items.length - 1]?.focus();
+    } else if (event.key === "Tab") {
+      // Tabbing out of the menu dismisses it; focus continues naturally.
+      setOpen(false);
+    }
+  }
 
   return (
     <div ref={rootRef} className={cn("relative shrink-0", className)} data-tour-id="header-user">
       <button
-        ref={buttonRef}
+        ref={triggerRef}
+        id={triggerId}
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         aria-label={`حساب کاربری ${name}`}
-        className="flex h-9 max-w-[11rem] items-center gap-1.5 rounded-full border border-ink-200 bg-white py-1 pe-2 ps-1 text-[11px] font-semibold text-ink-700 transition hover:border-brand-300 hover:bg-brand-50/70 hover:text-brand-800"
+        className={cn(
+          "flex h-9 max-w-[12rem] items-center gap-2 rounded-lg border py-1 pe-2 ps-1 text-xs font-semibold transition-colors",
+          open
+            ? "border-brand-300 bg-brand-50 text-brand-800"
+            : "border-ink-200 bg-card text-ink-700 hover:border-ink-300 hover:bg-ink-50",
+        )}
       >
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-700 text-[10px] font-bold text-white">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-brand-700 text-[0.6875rem] font-bold text-white">
           {initials}
         </span>
         <span className="hidden truncate min-[400px]:block">{name}</span>
         <Icon
           name="chevron-down"
           className={cn(
-            "h-3.5 w-3.5 shrink-0 text-ink-400 transition-transform",
+            "h-3.5 w-3.5 shrink-0 text-ink-500 transition-transform",
             open && "rotate-180",
           )}
         />
       </button>
 
       {open ? (
-        <div
-          id={menuId}
-          role="menu"
-          aria-label="حساب کاربری"
-          className="absolute end-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-xl border border-ink-200 bg-white p-1.5 shadow-[0_24px_60px_-28px_rgba(15,23,42,0.45)]"
-        >
-          <div className="px-2.5 pb-2 pt-1.5">
-            <p className="truncate text-[11px] font-extrabold text-ink-900">{name}</p>
-            <p className="mt-0.5 truncate text-[10px] text-ink-400">
-              {meta ?? (isAdmin ? "پنل مدیریت" : "پنل اعضا")}
-            </p>
-          </div>
-          <div aria-hidden="true" className="my-1 h-px bg-ink-100" />
-          <Link
-            role="menuitem"
-            to={dashboardHref}
-            onClick={() => setOpen(false)}
-            className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-ink-700 transition hover:bg-brand-50 hover:text-brand-800"
+        <Portal>
+          <div
+            ref={menuRef}
+            id={menuId}
+            role="menu"
+            aria-labelledby={triggerId}
+            aria-label="حساب کاربری"
+            dir="rtl"
+            onKeyDown={onMenuKeyDown}
+            style={position ?? { position: "fixed", top: -9999, left: -9999 }}
+            className="fade-in z-dropdown w-64 overflow-hidden rounded-xl border border-ink-200 bg-popover p-1.5 text-popover-foreground shadow-pop"
           >
-            <Icon name="home" className="h-4 w-4 text-ink-400" />
-            {dashboardLabel}
-          </Link>
-          <LogoutButton
-            buttonClassName="h-auto w-full justify-start gap-2 rounded-lg border-0 bg-transparent px-2.5 py-2 text-xs font-semibold text-ink-700 hover:bg-rose-50 hover:text-rose-700"
-            label="خروج از حساب کاربری"
-          />
-        </div>
+            <div className="flex items-center gap-2.5 rounded-lg bg-ink-50 px-2.5 py-2">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-700 text-xs font-bold text-white">
+                {initials}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-ink-900">{name}</p>
+                <p className="mt-0.5 truncate text-[0.6875rem] text-ink-500">
+                  {meta ?? (isAdmin ? "پنل مدیریت" : "پنل اعضا")}
+                </p>
+              </div>
+            </div>
+            <div aria-hidden="true" className="my-1.5 h-px bg-ink-200" />
+            <Link
+              role="menuitem"
+              to={dashboardHref}
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-ink-700 outline-none transition-colors hover:bg-brand-50 hover:text-brand-800 focus-visible:bg-brand-50 focus-visible:text-brand-800"
+            >
+              <Icon name="home" className="h-4 w-4 text-ink-500" />
+              {dashboardLabel}
+            </Link>
+            <div aria-hidden="true" className="my-1.5 h-px bg-ink-200" />
+            <ThemeMenuItem />
+            {onHelp ? (
+              <button
+                type="button"
+                role="menuitem"
+                data-tour-id="help-button"
+                onClick={() => {
+                  setOpen(false);
+                  onHelp();
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-ink-700 outline-none transition-colors hover:bg-brand-50 hover:text-brand-800 focus-visible:bg-brand-50 focus-visible:text-brand-800"
+              >
+                <Icon name="info" className="h-4 w-4 text-ink-500" />
+                راهنمای پنل
+              </button>
+            ) : null}
+            <div aria-hidden="true" className="my-1.5 h-px bg-ink-200" />
+            <LogoutButton
+              buttonClassName="flex w-full items-center gap-2.5 whitespace-nowrap rounded-lg border-0 bg-transparent px-2.5 py-2 text-xs font-semibold text-ink-700 outline-none transition-colors hover:bg-danger-50 hover:text-danger-700 focus-visible:bg-danger-50 focus-visible:text-danger-700"
+              label="خروج از حساب کاربری"
+            />
+          </div>
+        </Portal>
       ) : null}
     </div>
   );

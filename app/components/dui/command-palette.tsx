@@ -195,7 +195,7 @@ function Highlight({ text, query, className }: { text: string; query: string; cl
 const Key = ({ children }: { children: React.ReactNode }) => (
   // A small inset well. leading-none: with the inherited line height the
   // glyphs sat low in the cap.
-  <kbd className="inline-grid h-5 min-w-5 place-items-center rounded-md border border-border bg-background/40 px-1.5 font-mono text-[11px] leading-none text-foreground shadow-[inset_0_1px_0_color-mix(in_oklab,var(--foreground)_5%,transparent)] [&_svg]:size-3">
+  <kbd className="inline-grid h-5 min-w-5 place-items-center rounded-md border border-border bg-background/40 px-1.5 font-mono text-[0.6875rem] leading-none text-foreground shadow-[inset_0_1px_0_color-mix(in_oklab,var(--foreground)_5%,transparent)] [&_svg]:size-3">
     {children}
   </kbd>
 );
@@ -447,7 +447,7 @@ export const CommandPalette = React.forwardRef<HTMLDivElement, CommandPalettePro
                 animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
                 exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.85, filter: "blur(4px)" }}
                 transition={SPRING_SWAP}
-                className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-0.5 rounded-lg bg-primary/12 pr-2 pl-1 text-[13px] font-medium whitespace-nowrap text-primary outline-none hover:bg-primary/18 focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-0.5 rounded-lg bg-primary/12 pr-2 pl-1 text-[0.8125rem] font-medium whitespace-nowrap text-primary outline-none hover:bg-primary/18 focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <IconChevronLeft aria-hidden className="size-3.5" strokeWidth={2.5} />
                 {level.title}
@@ -475,7 +475,7 @@ export const CommandPalette = React.forwardRef<HTMLDivElement, CommandPalettePro
             // Inline, so a page's global :focus-visible outline can't win.
             // The caret is the focus cue; the field fills the whole bar.
             style={{ outline: "none" }}
-            className="h-full min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
+            className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-muted-foreground"
           />
           {/* Esc only does something with a search to clear, a page to leave,
               or an onEscape to call, so the cap shows only then. */}
@@ -545,7 +545,7 @@ export const CommandPalette = React.forwardRef<HTMLDivElement, CommandPalettePro
                           <div className="flex items-center justify-between px-3 pt-3 pb-1">
                             <span
                               id={headingId}
-                              className="font-mono text-[11.5px] text-muted-foreground"
+                              className="font-mono text-[0.71875rem] text-muted-foreground"
                             >
                               {section.group}
                             </span>
@@ -555,7 +555,7 @@ export const CommandPalette = React.forwardRef<HTMLDivElement, CommandPalettePro
                                 // Keeps focus in the field, where the keys work.
                                 onMouseDown={(e) => e.preventDefault()}
                                 onClick={groupActions[section.group].onSelect}
-                                className="-mr-1.5 cursor-pointer rounded-md px-1.5 font-mono text-[11.5px] text-muted-foreground transition-colors duration-150 ease-out outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                                className="-mr-1.5 cursor-pointer rounded-md px-1.5 font-mono text-[0.71875rem] text-muted-foreground transition-colors duration-150 ease-out outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                               >
                                 {groupActions[section.group].label}
                               </button>
@@ -578,9 +578,11 @@ export const CommandPalette = React.forwardRef<HTMLDivElement, CommandPalettePro
                               onMouseDown={(e) => e.preventDefault()}
                               onClick={() => choose(index)}
                               className={cn(
-                                "relative flex min-h-11 cursor-pointer items-center gap-3 rounded-xl py-1.5 pr-3.5 pl-2 text-[13px] tracking-[-0.01em] transition-colors duration-150 ease-out select-none",
+                                // Symmetric inline padding: the trailing
+                                // action hint / key caps sit as far from the
+                                // rounded edge as the icon well on the start.
+                                "relative flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3.5 py-1.5 text-[0.8125rem] tracking-[-0.01em] transition-colors duration-150 ease-out select-none",
                                 on ? "text-foreground" : "text-muted-foreground",
-                                !row.item.icon && "pl-3",
                                 row.item.disabled && "cursor-not-allowed opacity-45",
                                 classNames?.item,
                               )}
@@ -601,13 +603,13 @@ export const CommandPalette = React.forwardRef<HTMLDivElement, CommandPalettePro
                                 <span className="truncate leading-4.5 font-medium">
                                   <Highlight text={row.item.label} query={query} />
                                   {row.trail.length > 0 && (
-                                    <span className="ml-2 text-[12.5px] font-normal text-muted-foreground">
+                                    <span className="ml-2 text-[0.78125rem] font-normal text-muted-foreground">
                                       {row.trail.join(" / ")}
                                     </span>
                                   )}
                                 </span>
                                 {row.item.description && (
-                                  <span className="truncate text-[12px]/4 tracking-normal text-muted-foreground">
+                                  <span className="truncate text-[0.75rem]/4 tracking-normal text-muted-foreground">
                                     {row.item.description}
                                   </span>
                                 )}
@@ -621,7 +623,7 @@ export const CommandPalette = React.forwardRef<HTMLDivElement, CommandPalettePro
                               ) : (
                                 on &&
                                 !page && (
-                                  <span aria-hidden className="relative shrink-0 text-[12.5px] font-medium text-primary">
+                                  <span aria-hidden className="relative shrink-0 text-[0.78125rem] font-medium text-primary">
                                     {row.item.action ?? m.run}
                                   </span>
                                 )
@@ -649,7 +651,7 @@ export const CommandPalette = React.forwardRef<HTMLDivElement, CommandPalettePro
           <div
             aria-hidden
             className={cn(
-              "flex items-center gap-4 border-t border-border px-4 py-2.5 text-[12px] text-muted-foreground",
+              "flex items-center gap-4 border-t border-border px-4 py-2.5 text-[0.75rem] text-muted-foreground",
               classNames?.footer,
             )}
           >

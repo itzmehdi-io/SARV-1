@@ -1,25 +1,20 @@
 import type { ReactNode } from "react";
-import { Badge as DuiBadge, type BadgeTone } from "~/components/dui/badge";
 import { cn } from "./cn";
 
 /**
- * The app's badge vocabulary, mapped onto Devigner UI's tone set so every
- * badge in the product picks up the library's theme-aware colouring: its fill
- * and outline are derived from the text colour, and that colour flips with
- * `.dark` on its own. The public `Tone` union is unchanged, so no call site
- * had to be touched.
+ * The app's badge vocabulary: one tinted pill per semantic tone. Status is
+ * never communicated by colour alone — callers pair a tone with a label, an
+ * icon or `dot`.
  */
 export type Tone = "brand" | "green" | "amber" | "red" | "slate" | "sky";
 
-const TONE_MAP: Record<Tone, { tone: BadgeTone; text: string }> = {
-  // Devigner has no brand tone, so the teal comes from an explicit text colour
-  // marked important to win over the neutral default.
-  brand: { tone: "neutral", text: "text-brand-700! dark:text-brand-300!" },
-  green: { tone: "success", text: "" },
-  amber: { tone: "warning", text: "" },
-  red: { tone: "danger", text: "" },
-  slate: { tone: "neutral", text: "" },
-  sky: { tone: "info", text: "" },
+const TONES: Record<Tone, string> = {
+  brand: "bg-brand-50 text-brand-700 ring-brand-200",
+  green: "bg-cypress-50 text-cypress-700 ring-cypress-200",
+  amber: "bg-warning-50 text-warning-700 ring-warning-200",
+  red: "bg-danger-50 text-danger-700 ring-danger-200",
+  slate: "bg-ink-100 text-ink-600 ring-ink-200",
+  sky: "bg-info-50 text-info-700 ring-info-200",
 };
 
 export function Badge({
@@ -33,22 +28,21 @@ export function Badge({
   className?: string;
   dot?: boolean;
 }) {
-  const mapped = TONE_MAP[tone];
   return (
-    <DuiBadge
-      tone={mapped.tone}
-      size="sm"
-      icon={
-        dot ? (
-          <span
-            aria-hidden="true"
-            className="h-1.5 w-1.5 rounded-full bg-current"
-          />
-        ) : undefined
-      }
-      className={cn(mapped.text, className)}
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold leading-5 ring-1 ring-inset",
+        TONES[tone],
+        className,
+      )}
     >
+      {dot ? (
+        <span
+          aria-hidden="true"
+          className="h-1.5 w-1.5 shrink-0 rounded-full bg-current"
+        />
+      ) : null}
       {children}
-    </DuiBadge>
+    </span>
   );
 }

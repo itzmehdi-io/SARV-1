@@ -23,6 +23,7 @@ export type IconName =
   | "list"
   | "home"
   | "arrow-left"
+  | "arrow-right"
   | "refresh"
   | "x"
   | "eye"
@@ -148,6 +149,7 @@ const paths: Record<IconName, React.ReactNode> = {
     </>
   ),
   "arrow-left": <path d="M20 12H4M9.5 6.5 4 12l5.5 5.5" />,
+  "arrow-right": <path d="M4 12h16M14.5 6.5 20 12l-5.5 5.5" />,
   refresh: (
     <>
       <path d="M20 11a8 8 0 1 0-2.3 6.4" />

@@ -16,11 +16,11 @@ const TONES = {
   neutral: "text-foreground",
   // shadcn/ui has no success, warning or info token, and primary is near
   // black in most themes, so these are palette colors. No one shade passes
-  // AA (4.5:1) on both grounds at this size: 700 does on light, 400 on dark.
-  success: "text-emerald-700 dark:text-emerald-400",
-  warning: "text-amber-700 dark:text-amber-400",
+  // AA (4.5:1) on both grounds at this size: 700 does on light, 500 on dark.
+  success: "text-success-700 dark:text-success-500",
+  warning: "text-warning-700 dark:text-warning-500",
   danger: "text-destructive",
-  info: "text-blue-700 dark:text-blue-400",
+  info: "text-info-700 dark:text-info-500",
 } as const;
 
 // Each size sets its icon and media sizes as variables, so the slots' classes
@@ -28,7 +28,7 @@ const TONES = {
 // height (3px of padding inside the 1px border).
 const SIZES = {
   sm: "h-6 gap-1 px-2 text-xs [--badge-icon:--spacing(3.5)] [--badge-media:--spacing(4)]",
-  md: "h-7 gap-1.5 px-2.5 text-[13px] [--badge-icon:--spacing(4)] [--badge-media:--spacing(5)]",
+  md: "h-7 gap-1.5 px-2.5 text-[0.8125rem] [--badge-icon:--spacing(4)] [--badge-media:--spacing(5)]",
   lg: "h-8 gap-1.5 px-3 text-sm [--badge-icon:--spacing(4.5)] [--badge-media:--spacing(6)]",
 } as const;
 
@@ -282,7 +282,7 @@ export const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(
         )}
         {main}
         {count !== undefined && (
-          <span className="tabular-nums opacity-60">{count}</span>
+          <span className="tabular-nums opacity-80">{count}</span>
         )}
         {onRemove && (
           <button

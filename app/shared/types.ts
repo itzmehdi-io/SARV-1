@@ -54,6 +54,9 @@ export type AppSettings = {
   workHours: WorkHours;
   /** Halls whose seats members cannot pick right now (visible but locked). */
   disabledSeatHalls: HallId[];
+  /** Whether the home page shows today's attendance list / the seat layout. */
+  showPublicAttendance: boolean;
+  showPublicSeats: boolean;
 };
 
 export type StudentSessionUser = {

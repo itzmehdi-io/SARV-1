@@ -56,10 +56,10 @@ const SIZES: Record<
 };
 
 const TONE: Record<CopyButtonStatus, string> = {
-  idle: "bg-foreground text-background",
-  pending: "bg-foreground text-background",
-  copied: "bg-green-700 text-white",
-  error: "bg-red-600 text-white",
+  idle: "bg-brand-700 text-white hover:bg-brand-800",
+  pending: "bg-brand-700 text-white",
+  copied: "bg-success-600 text-white",
+  error: "bg-danger-600 text-white",
 };
 
 export interface CopyButtonProps extends ButtonProps {

@@ -159,9 +159,9 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-xs font-bold text-ink-800">بازهٔ دلخواه گزارش</p>
-              <p className="mt-0.5 text-[10px] text-ink-500">تاریخ شروع و پایان را انتخاب کنید.</p>
+              <p className="mt-0.5 text-[0.625rem] text-ink-500">تاریخ شروع و پایان را انتخاب کنید.</p>
             </div>
-            <div className="flex items-center gap-2 text-[11px] font-semibold text-ink-600">
+            <div className="flex items-center gap-2 text-[0.6875rem] font-semibold text-ink-600">
               <span>{formatJalali(rangeStart, "numeric")}</span>
               <span>تا</span>
               <span>{formatJalali(rangeEnd, "numeric")}</span>
@@ -190,13 +190,13 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
         </Card>
       ) : null}
 
-      <div className="mb-4 flex flex-wrap gap-1 rounded-xl border border-ink-200 bg-white p-1" data-tour-id="reports-tabs">
+      <div className="mb-4 flex flex-wrap gap-1 rounded-xl border border-ink-200 bg-card p-1" data-tour-id="reports-tabs">
         {(Object.keys(TAB_LABELS) as Tab[]).map((item) => (
           <Link
             key={item}
             to={tabLink(item)}
             className={cn(
-              "flex-1 rounded-lg px-3 py-2 text-center text-[11px] font-bold transition sm:text-xs",
+              "flex-1 rounded-lg px-3 py-2 text-center text-[0.6875rem] font-bold transition sm:text-xs",
               tab === item
                 ? "bg-brand-700 text-white shadow-sm"
                 : "text-ink-500 hover:bg-ink-100 hover:text-ink-800",
@@ -230,7 +230,7 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[52rem] border-separate border-spacing-0 text-sm">
                   <thead>
-                    <tr className="bg-ink-50/80 text-[11px] text-ink-500">
+                    <tr className="bg-ink-50/80 text-[0.6875rem] text-ink-500">
                       <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">عضو</th>
                       <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">صندلی</th>
                       <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">ورود</th>
@@ -243,12 +243,12 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
                   </thead>
                   <tbody>
                     {daily.map((row) => (
-                      <tr key={row.studentId} className="odd:bg-white even:bg-ink-50/40">
+                      <tr key={row.studentId} className="odd:bg-card even:bg-ink-50/40">
                         <td className="border-b border-ink-100 px-3 py-2.5">
                           <Link to={`/admin/students/${row.studentId}`} className="text-xs font-bold text-ink-900 hover:text-brand-700">
                             {row.firstName} {row.lastName}
                           </Link>
-                          <p className="text-[10px] text-ink-400">{row.grade ?? "—"}</p>
+                          <p className="text-[0.625rem] text-ink-500">{row.grade ?? "—"}</p>
                         </td>
                         <td className="border-b border-ink-100 px-3 py-2.5 text-center">
                           <Badge tone="brand">{toPersianDigits(row.seatNo)}</Badge>
@@ -257,7 +257,7 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
                         <TimeCell value={row.state.exit1} timeZone={timeZone} />
                         <TimeCell value={row.state.entry2} timeZone={timeZone} />
                         <TimeCell value={row.state.exit2} timeZone={timeZone} />
-                        <td className="border-b border-ink-100 px-3 py-2.5 text-center text-[11px] text-ink-600">
+                        <td className="border-b border-ink-100 px-3 py-2.5 text-center text-[0.6875rem] text-ink-600">
                           {formatMinutes(row.minutes)}
                         </td>
                         <td className="border-b border-ink-100 px-3 py-2.5 text-center">
@@ -294,7 +294,7 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[36rem] border-separate border-spacing-0 text-sm">
                   <thead>
-                    <tr className="bg-ink-50/80 text-[11px] text-ink-500">
+                    <tr className="bg-ink-50/80 text-[0.6875rem] text-ink-500">
                       <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">عضو</th>
                       <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">صندلی</th>
                       <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">روزهای حضور</th>
@@ -305,7 +305,7 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
                   </thead>
                   <tbody>
                     {summaries.map((row) => (
-                      <tr key={row.studentId} className="odd:bg-white even:bg-ink-50/40">
+                      <tr key={row.studentId} className="odd:bg-card even:bg-ink-50/40">
                         <td className="border-b border-ink-100 px-3 py-2.5">
                           <Link to={`/admin/students/${row.studentId}`} className="text-xs font-bold text-ink-900 hover:text-brand-700">
                             {row.firstName} {row.lastName}
@@ -327,7 +327,7 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
                           {row.openSessions > 0 ? (
                             <Badge tone="amber">{toPersianDigits(row.openSessions)}</Badge>
                           ) : (
-                            <span className="text-ink-300">—</span>
+                            <span className="text-ink-500">—</span>
                           )}
                         </td>
                       </tr>
@@ -353,7 +353,7 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[40rem] border-separate border-spacing-0 text-sm">
                 <thead>
-                  <tr className="bg-ink-50/80 text-[11px] text-ink-500">
+                  <tr className="bg-ink-50/80 text-[0.6875rem] text-ink-500">
                     <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">تاریخ</th>
                     <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">عضو</th>
                     <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">ورود</th>
@@ -363,13 +363,13 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
                 </thead>
                 <tbody>
                   {detail.map((row) => (
-                    <tr key={row.id} className="odd:bg-white even:bg-ink-50/40">
-                      <td className="border-b border-ink-100 px-3 py-2.5 text-[11px] font-semibold text-ink-700">
+                    <tr key={row.id} className="odd:bg-card even:bg-ink-50/40">
+                      <td className="border-b border-ink-100 px-3 py-2.5 text-[0.6875rem] font-semibold text-ink-700">
                         {formatJalali(row.localDate, "weekday")}
                       </td>
                       <td className="border-b border-ink-100 px-3 py-2.5 text-xs text-ink-800">
                         {row.firstName} {row.lastName}
-                        <span className="ms-1 text-[10px] text-ink-400">صندلی {toPersianDigits(row.seatNo)}</span>
+                        <span className="ms-1 text-[0.625rem] text-ink-500">صندلی {toPersianDigits(row.seatNo)}</span>
                       </td>
                       <td className="border-b border-ink-100 px-3 py-2.5 text-center text-xs tabular">
                         {toPersianDigits(localTimeString(row.entryAt, timeZone))}
@@ -377,7 +377,7 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
                       <td className="border-b border-ink-100 px-3 py-2.5 text-center text-xs tabular">
                         {row.exitAt ? toPersianDigits(localTimeString(row.exitAt, timeZone)) : "—"}
                       </td>
-                      <td className="border-b border-ink-100 px-3 py-2.5 text-center text-[11px] text-ink-600">
+                      <td className="border-b border-ink-100 px-3 py-2.5 text-center text-[0.6875rem] text-ink-600">
                         {formatMinutes(row.minutes)}
                       </td>
                     </tr>
@@ -408,7 +408,7 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[36rem] border-separate border-spacing-0 text-sm">
                   <thead>
-                    <tr className="bg-ink-50/80 text-[11px] text-ink-500">
+                    <tr className="bg-ink-50/80 text-[0.6875rem] text-ink-500">
                       <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">تاریخ</th>
                       <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">عضو</th>
                       <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">صندلی</th>
@@ -418,8 +418,8 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
                   </thead>
                   <tbody>
                     {payments.map((row) => (
-                      <tr key={row.id} className="odd:bg-white even:bg-ink-50/40">
-                        <td className="border-b border-ink-100 px-3 py-2.5 text-[11px] text-ink-600">
+                      <tr key={row.id} className="odd:bg-card even:bg-ink-50/40">
+                        <td className="border-b border-ink-100 px-3 py-2.5 text-[0.6875rem] text-ink-600">
                           {formatJalali(row.paidOn)}
                         </td>
                         <td className="border-b border-ink-100 px-3 py-2.5 text-xs font-semibold text-ink-800">
@@ -428,10 +428,10 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
                         <td className="border-b border-ink-100 px-3 py-2.5 text-center">
                           <Badge tone="brand">{toPersianDigits(row.seatNo)}</Badge>
                         </td>
-                        <td className="border-b border-ink-100 px-3 py-2.5 text-center text-xs font-bold text-emerald-700">
+                        <td className="border-b border-ink-100 px-3 py-2.5 text-center text-xs font-bold text-success-700">
                           {formatToman(row.amount)}
                         </td>
-                        <td className="max-w-56 truncate border-b border-ink-100 px-3 py-2.5 text-[11px] text-ink-500">
+                        <td className="max-w-56 truncate border-b border-ink-100 px-3 py-2.5 text-[0.6875rem] text-ink-500">
                           {row.note ?? "—"}
                         </td>
                       </tr>
@@ -444,7 +444,7 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
         </>
       ) : null}
 
-      <p className="mt-4 flex items-center gap-1 text-[10px] text-ink-400">
+      <p className="mt-4 flex items-center gap-1 text-[0.625rem] text-ink-500">
         <Icon name="download" className="h-3.5 w-3.5" />
         خروجی اکسل شامل داده‌های تب فعلی با همان بازه تاریخ است.
       </p>
@@ -460,7 +460,7 @@ function TimeCell({ value, timeZone }: { value: string | null; timeZone: string 
           {toPersianDigits(localTimeString(value, timeZone))}
         </span>
       ) : (
-        <span className="text-ink-300">—</span>
+        <span className="text-ink-500">—</span>
       )}
     </td>
   );

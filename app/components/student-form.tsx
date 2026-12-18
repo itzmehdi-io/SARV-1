@@ -46,7 +46,10 @@ export function StudentForm({
         </Toast>
       ) : null}
 
-      <Card className="overflow-hidden">
+      {/* Identity and academic/seat info sit side by side in one row; each
+          card falls back to a single field column while it is narrow. */}
+      <div className="grid gap-3 lg:grid-cols-2">
+      <Card className="min-w-0 overflow-hidden">
         <CardHeader
           title="اطلاعات هویتی"
           description={
@@ -56,7 +59,7 @@ export function StudentForm({
           }
           icon="user"
         />
-        <div className="grid gap-3.5 p-4 sm:grid-cols-2 sm:p-5">
+        <div className="grid gap-3.5 p-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 sm:p-5">
           <Field label="نام" htmlFor="firstName" required error={fieldErrors?.firstName}>
             <Input
               id="firstName"
@@ -115,9 +118,9 @@ export function StudentForm({
         </div>
       </Card>
 
-      <Card className="overflow-hidden">
+      <Card className="min-w-0 overflow-hidden">
         <CardHeader title="اطلاعات تحصیلی و صندلی" icon="school" />
-        <div className="grid gap-3.5 p-4 sm:grid-cols-2 sm:p-5">
+        <div className="grid gap-3.5 p-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 sm:p-5">
           <Field label="پایه تحصیلی" htmlFor="grade" error={fieldErrors?.grade}>
             <Select id="grade" name="grade" defaultValue={values.grade}>
               <option value="">انتخاب نشده</option>
@@ -158,6 +161,7 @@ export function StudentForm({
           </Field>
         </div>
       </Card>
+      </div>
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Link to="/admin/students" className={buttonClass({ variant: "ghost" })}>

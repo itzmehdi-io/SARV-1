@@ -124,19 +124,19 @@ export function QuickAttendanceModal({
         {isExit && openSession ? (
           <div className="flex items-center justify-between gap-3 rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-2.5">
             <div>
-              <p className="text-[10px] text-ink-400">ساعت ورود ثبت‌شده</p>
+              <p className="text-[0.625rem] text-ink-500">ساعت ورود ثبت‌شده</p>
               <p className="mt-0.5 text-sm font-extrabold text-ink-800 tabular">
                 {toPersianDigits(openSession.entryTime)}
               </p>
             </div>
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-emerald-600 ring-1 ring-ink-200">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-card text-success-600 ring-1 ring-ink-200">
               <Icon name="login" className="h-4 w-4" />
             </span>
           </div>
         ) : null}
 
         <div>
-          <p className="mb-1.5 text-[10px] font-semibold text-ink-500">
+          <p className="mb-1.5 text-[0.625rem] font-semibold text-ink-500">
             {isExit ? "زمان خروج" : "زمان ورود"}
           </p>
           <div className="grid grid-cols-2 gap-1 rounded-xl bg-ink-100 p-1 ring-1 ring-ink-200/70">
@@ -145,10 +145,10 @@ export function QuickAttendanceModal({
               aria-pressed={mode === "now"}
               onClick={() => setMode("now")}
               className={cn(
-                "rounded-lg px-3 py-1.5 text-[11px] font-bold transition",
+                "rounded-lg px-3 py-1.5 text-[0.6875rem] font-bold transition",
                 mode === "now"
                   ? "bg-brand-700 text-white shadow-sm ring-1 ring-brand-700/30 dark:bg-brand-500 dark:text-brand-950 dark:ring-brand-300/40"
-                  : "text-ink-500 hover:bg-white/60 hover:text-ink-700 dark:hover:bg-white/5",
+                  : "text-ink-500 hover:bg-ink-50 hover:text-ink-800",
               )}
             >
               زمان حال
@@ -158,10 +158,10 @@ export function QuickAttendanceModal({
               aria-pressed={mode === "manual"}
               onClick={() => setMode("manual")}
               className={cn(
-                "rounded-lg px-3 py-1.5 text-[11px] font-bold transition",
+                "rounded-lg px-3 py-1.5 text-[0.6875rem] font-bold transition",
                 mode === "manual"
                   ? "bg-brand-700 text-white shadow-sm ring-1 ring-brand-700/30 dark:bg-brand-500 dark:text-brand-950 dark:ring-brand-300/40"
-                  : "text-ink-500 hover:bg-white/60 hover:text-ink-700 dark:hover:bg-white/5",
+                  : "text-ink-500 hover:bg-ink-50 hover:text-ink-800",
               )}
             >
               زمان دستی
@@ -171,11 +171,11 @@ export function QuickAttendanceModal({
 
         {mode === "now" ? (
           <div className="flex items-center gap-3 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-brand-700 ring-1 ring-brand-200">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-card text-brand-700 ring-1 ring-brand-200">
               <Icon name="clock" className="h-4 w-4" />
             </span>
             <div>
-              <p className="text-[10px] text-brand-700">زمان لحظه ثبت</p>
+              <p className="text-[0.625rem] text-brand-700">زمان لحظه ثبت</p>
               <p className="mt-0.5 text-sm font-extrabold text-brand-900 tabular">
                 {toPersianDigits(currentTime)}
               </p>
@@ -232,7 +232,7 @@ export function QuickAttendanceModal({
           </div>
         )}
 
-        <p className="text-[10px] leading-5 text-ink-400">
+        <p className="text-[0.625rem] leading-5 text-ink-500">
           {isExit
             ? "ساعت خروج باید بعد از ساعت ورود باشد. پس از ثبت، عضو از فهرست حاضران خارج می‌شود."
             : "در حالت «زمان حال»، زمان لحظه ذخیره ثبت می‌شود. برای ثبت زمان دیگر، «زمان دستی» را انتخاب کن."}

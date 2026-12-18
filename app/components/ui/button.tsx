@@ -20,42 +20,42 @@ const variantClasses: Record<Variant, string> = {
   secondary:
     "bg-brand-50 text-brand-800 ring-1 ring-inset ring-brand-200 hover:bg-brand-100",
   outline:
-    "border border-ink-300 bg-white text-ink-700 hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700",
+    "border border-ink-300 bg-card text-ink-700 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800",
   ghost: "text-ink-600 hover:bg-ink-100 hover:text-ink-900",
-  danger: "bg-danger-700 text-white hover:bg-danger-800 active:bg-danger-900",
+  danger: "bg-danger-600 text-white hover:bg-danger-700 active:bg-danger-800",
   success:
-    "bg-success-700 text-white hover:bg-success-800 active:bg-success-900",
-  dark: "bg-brand-800 text-white hover:bg-brand-900",
+    "bg-cypress-600 text-white hover:bg-cypress-700 active:bg-cypress-800",
+  dark: "bg-brand-900 text-white hover:bg-brand-950",
 };
 
 /**
  * The same colours as `variantClasses`, each marked important so they win over
- * whichever FlipButton variant sits underneath. Every value here goes through a
+ * whichever FlipButton variant sits underneath. Every value goes through a
  * token that flips with `.dark`, so a forced colour can never end up light-on-
- * light (or dark-on-dark) once the theme changes — `bg-white!` would, because
- * it bypasses the project's `.dark .bg-white` override.
+ * light (or dark-on-dark) once the theme changes.
  */
 const flipVariantClasses: Record<Variant, string> = {
-  primary:
-    "bg-brand-700! text-white! hover:bg-brand-800! active:bg-brand-900!",
+  primary: "bg-brand-700! text-white! hover:bg-brand-800! active:bg-brand-900!",
   secondary:
-    "bg-accent! text-accent-foreground! ring-1! ring-inset! ring-border! hover:bg-accent/70!",
+    "bg-brand-50! text-brand-800! ring-1! ring-inset! ring-brand-200! hover:bg-brand-100!",
   outline:
-    "border! border-border! bg-background! text-foreground! hover:border-primary/40! hover:bg-accent! hover:text-accent-foreground!",
+    "border! border-ink-300! bg-card! text-ink-700! hover:border-brand-300! hover:bg-brand-50! hover:text-brand-800!",
   ghost: "text-ink-600! hover:bg-ink-100! hover:text-ink-900!",
   danger:
-    "bg-danger-700! text-white! hover:bg-danger-800! active:bg-danger-900!",
+    "bg-danger-600! text-white! hover:bg-danger-700! active:bg-danger-800!",
   success:
-    "bg-success-700! text-white! hover:bg-success-800! active:bg-success-900!",
-  dark: "bg-brand-800! text-white! hover:bg-brand-900!",
+    "bg-cypress-600! text-white! hover:bg-cypress-700! active:bg-cypress-800!",
+  dark: "bg-brand-900! text-white! hover:bg-brand-950!",
 };
 
-/** Radius lives in `buttonClass` now: every button is a pill. */
+/** Control radius: one step of the geometry scale, shared by buttons/inputs. */
+const RADIUS = "rounded-[10px]";
+
 const sizeClasses: Record<Size, string> = {
   xs: "h-8 gap-1 px-2.5 text-xs",
   sm: "h-9 gap-1.5 px-3 text-xs",
   md: "h-11 gap-2 px-4 text-sm",
-  lg: "h-12 gap-2 px-6 text-base",
+  lg: "h-12 gap-2 px-6 text-[0.9375rem]",
 };
 
 /** FlipButton owns its own geometry, so the original height/padding/type are
@@ -64,7 +64,7 @@ const flipSizeClasses: Record<Size, string> = {
   xs: "h-8! gap-1! px-2.5! text-xs!",
   sm: "h-9! gap-1.5! px-3! text-xs!",
   md: "h-11! gap-2! px-4! text-sm!",
-  lg: "h-12! gap-2! px-6! text-base!",
+  lg: "h-12! gap-2! px-6! text-[0.9375rem]!",
 };
 
 export function buttonClass(options?: {
@@ -73,11 +73,12 @@ export function buttonClass(options?: {
   className?: string;
 }): string {
   return cn(
-    "inline-flex select-none items-center justify-center rounded-full font-semibold transition-colors duration-150 focus-visible:ring-4 focus-visible:ring-brand-500/20 disabled:pointer-events-none disabled:opacity-50",
+    "inline-flex select-none items-center justify-center font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cypress-600 disabled:pointer-events-none disabled:opacity-50",
+    RADIUS,
     // Small controls keep a comfortable touch target on phones; the explicit
     // height sizes take over again from the `sm` breakpoint upwards.
     "min-h-11 sm:min-h-0",
-    "active:scale-[0.98]",
+    "active:scale-[0.99]",
     variantClasses[options?.variant ?? "primary"],
     sizeClasses[options?.size ?? "md"],
     options?.className,
@@ -91,7 +92,7 @@ function flipClass(options: {
   className?: string;
 }): string {
   return cn(
-    "font-semibold!",
+    "rounded-[10px]! font-semibold!",
     // Same touch target as before the pill treatment.
     "min-h-11 sm:min-h-0",
     flipVariantClasses[options.variant ?? "primary"],

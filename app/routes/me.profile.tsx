@@ -55,14 +55,14 @@ export default function StudentProfile({ loaderData }: Route.ComponentProps) {
         <CardHeader title="اطلاعات شخصی" icon="user" />
         <dl className="grid grid-cols-1 gap-px bg-ink-100 sm:grid-cols-2">
           {rows.map((row) => (
-            <div key={row.label} className="relative bg-white px-4 py-3.5 ps-14">
+            <div key={row.label} className="relative bg-card px-4 py-3.5 ps-14">
               <span
                 aria-hidden="true"
                 className="absolute start-4 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-xl bg-brand-50 text-brand-700"
               >
                 <Icon name={row.icon} className="h-4 w-4" />
               </span>
-              <dt className="text-[10px] font-medium text-ink-400">{row.label}</dt>
+              <dt className="text-[0.625rem] font-medium text-ink-500">{row.label}</dt>
               <dd className="truncate text-sm font-semibold text-ink-800 tabular">{row.value}</dd>
             </div>
           ))}
@@ -113,7 +113,7 @@ export default function StudentProfile({ loaderData }: Route.ComponentProps) {
         </div>
       </Card>
 
-      <p className="mt-4 text-[10px] leading-5 text-ink-400">
+      <p className="mt-4 text-[0.625rem] leading-5 text-ink-500">
         برای ویرایش اطلاعات شخصی با مدیر کمپ تماس بگیرید.
       </p>
 

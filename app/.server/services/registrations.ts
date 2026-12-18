@@ -8,6 +8,7 @@ import type {
   RegistrationRequestStatus,
 } from "~/shared/types";
 import { SEAT_NUMBERS, hallForSeat } from "~/shared/seat-layout";
+import { localDateString } from "~/shared/date";
 import { logAudit } from "./audit";
 import { getStudent } from "./students";
 import { getSettings } from "./settings";
@@ -538,7 +539,7 @@ export async function listActiveCardStudents(): Promise<ActiveCardStudent[]> {
 
 export async function approveRegistrationRequest(
   id: string,
-  range: { start: string; end: string },
+  membership: { end: string },
   payment: { amount: number; paidOn: string; note: string | null },
   admin: AdminSessionUser,
   ip?: string,
@@ -548,11 +549,8 @@ export async function approveRegistrationRequest(
   if (request.status !== "pending") {
     return { ok: false, error: "این درخواست قبلاً بررسی شده است." };
   }
-  if (!isValidDateString(range.start) || !isValidDateString(range.end)) {
-    return { ok: false, error: "بازه اعتبار نامعتبر است." };
-  }
-  if (range.end < range.start) {
-    return { ok: false, error: "تاریخ پایان باید بعد از تاریخ شروع باشد." };
+  if (!isValidDateString(membership.end)) {
+    return { ok: false, error: "تاریخ پایان عضویت نامعتبر است." };
   }
   if (!isValidDateString(payment.paidOn)) {
     return { ok: false, error: "تاریخ پرداخت نامعتبر است." };
@@ -571,6 +569,10 @@ export async function approveRegistrationRequest(
   const student = await getStudent(request.studentId);
   if (!student) return { ok: false, error: "عضو پیدا نشد." };
 
+  // Membership is defined by its end date; the start column only records the
+  // day the membership was first granted.
+  const settings = await getSettings();
+  const today = localDateString(new Date(), settings.timezone);
   const cardToken = student.cardToken ?? generateCardToken();
   const paymentId = crypto.randomUUID();
   const now = new Date().toISOString();
@@ -580,13 +582,14 @@ export async function approveRegistrationRequest(
   // or two admins approving at once cannot create a second payment.
   const claim = await env.DB.prepare(
     `UPDATE registration_requests
-     SET status = 'approved', membership_start = ?, membership_end = ?,
-         admin_note = ?, reviewed_by = ?, reviewed_at = ?, updated_at = ?
+     SET status = 'approved', membership_start = COALESCE(membership_start, ?),
+         membership_end = ?, admin_note = ?, reviewed_by = ?, reviewed_at = ?,
+         updated_at = ?
      WHERE id = ? AND status = 'pending'`,
   )
     .bind(
-      range.start,
-      range.end,
+      today,
+      membership.end,
       request.adminNote,
       admin.displayName,
       now,
@@ -603,13 +606,14 @@ export async function approveRegistrationRequest(
     await env.DB.batch([
       env.DB.prepare(
         `UPDATE students
-         SET seat_no = ?, membership_start = ?, membership_end = ?,
-             card_token = COALESCE(card_token, ?), updated_at = ?
+         SET seat_no = ?, membership_start = COALESCE(membership_start, ?),
+             membership_end = ?, card_token = COALESCE(card_token, ?),
+             updated_at = ?
          WHERE id = ?`,
       ).bind(
         request.seatNo,
-        range.start,
-        range.end,
+        today,
+        membership.end,
         cardToken,
         now,
         request.studentId,
@@ -650,7 +654,13 @@ export async function approveRegistrationRequest(
     targetType: "registration_request",
     targetId: id,
     before: { status: request.status, seatNo: request.seatNo },
-    after: { status: "approved", ...range, cardToken, paymentId, payment },
+    after: {
+      status: "approved",
+      membershipEnd: membership.end,
+      cardToken,
+      paymentId,
+      payment,
+    },
     ip,
   });
 
@@ -749,29 +759,28 @@ export async function cancelRegistrationRequest(
 
 export async function updateStudentMembership(
   studentId: string,
-  range: { start: string; end: string },
+  membership: { end: string },
   admin: AdminSessionUser,
   ip?: string,
 ): Promise<RegistrationResult<{ cardToken: string }>> {
-  if (!isValidDateString(range.start) || !isValidDateString(range.end)) {
-    return { ok: false, error: "بازه اعتبار نامعتبر است." };
-  }
-  if (range.end < range.start) {
-    return { ok: false, error: "تاریخ پایان باید بعد از تاریخ شروع باشد." };
+  if (!isValidDateString(membership.end)) {
+    return { ok: false, error: "تاریخ پایان عضویت نامعتبر است." };
   }
 
   const student = await getStudent(studentId);
   if (!student) return { ok: false, error: "عضو پیدا نشد." };
 
+  const settings = await getSettings();
+  const today = localDateString(new Date(), settings.timezone);
   const cardToken = student.cardToken ?? generateCardToken();
   const now = new Date().toISOString();
   await env.DB.prepare(
     `UPDATE students
-     SET membership_start = ?, membership_end = ?,
+     SET membership_start = COALESCE(membership_start, ?), membership_end = ?,
          card_token = COALESCE(card_token, ?), updated_at = ?
      WHERE id = ?`,
   )
-    .bind(range.start, range.end, cardToken, now, studentId)
+    .bind(today, membership.end, cardToken, now, studentId)
     .run();
 
   await logAudit({
@@ -783,7 +792,7 @@ export async function updateStudentMembership(
       membershipStart: student.membershipStart,
       membershipEnd: student.membershipEnd,
     },
-    after: { ...range, cardToken },
+    after: { membershipEnd: membership.end, cardToken },
     ip,
   });
 

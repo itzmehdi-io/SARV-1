@@ -51,7 +51,7 @@ export function Alert({
   return (
     <div
       className={cn(
-        "flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-xs leading-6",
+        "flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs leading-6",
         map[tone],
         className,
       )}
@@ -78,7 +78,7 @@ export function Alert({
             }
             setHidden(true);
           }}
-          className="shrink-0 rounded-lg px-2 py-0.5 text-[11px] font-bold text-current/70 transition hover:bg-white/60 hover:text-current"
+          className="shrink-0 rounded-md px-2 py-0.5 text-[0.6875rem] font-bold text-current/70 transition-colors hover:bg-ink-950/5 hover:text-current"
           aria-label="بستن پیام"
         >
           بستن
