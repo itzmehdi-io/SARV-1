@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   consumeRateLimit,
+  refundRateLimit,
   resetAllRateLimits,
   resetRateLimit,
 } from "./rate-limit";
@@ -88,5 +89,18 @@ describe("consumeRateLimit", () => {
     expect((await consumeRateLimit("after:sweep", 1, 60_000)).allowed).toBe(
       true,
     );
+  });
+  it("refund returns only one unit and keeps other failures in the bucket", async () => {
+    const key = "register:ip:203.0.113.7";
+    // Four failed registrations from this IP, then one success.
+    for (let i = 0; i < 4; i += 1) {
+      expect((await consumeRateLimit(key, 5, 600_000)).allowed).toBe(true);
+    }
+    expect((await consumeRateLimit(key, 5, 600_000)).allowed).toBe(true);
+    await refundRateLimit(key);
+    // Exactly one more attempt fits; the four failures still count, so the
+    // fail/succeed cycle cannot reset the cap.
+    expect((await consumeRateLimit(key, 5, 600_000)).allowed).toBe(true);
+    expect((await consumeRateLimit(key, 5, 600_000)).allowed).toBe(false);
   });
 });

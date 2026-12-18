@@ -1,6 +1,7 @@
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { createServer } from "node:http";
+import { isIP } from "node:net";
 import { extname, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
@@ -10,18 +11,17 @@ import { WebSocketServer } from "ws";
 /**
  * Self-hosted entry point for the camp attendance app.
  *
- * This replaces `workers/app.ts`: the React Router build is a plain ESM module
- * now, so the same request handler that ran on Cloudflare runs here, with
- * three differences —
- *   1. static assets are read from disk instead of the Workers asset binding,
- *   2. the security headers Cloudflare set for us are set here,
- *   3. `X-Forwarded-Proto` decides whether a cookie may be `Secure`, and
- *      `X-Forwarded-For` is what the app logs as the client address.
+ * Deployment is nginx-only: nginx terminates TLS and is the single public
+ * entry point; Node listens on loopback behind it. There is no Cloudflare
+ * (or any other CDN/proxy) in front. This file is therefore the trust
+ * boundary for client-address headers — see `forwardHeaders` below.
  */
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 const CLIENT_DIR = resolve(ROOT, "build", "client");
-const HOST = process.env.HOST ?? "0.0.0.0";
+// Loopback by default: nginx is the only public entry point. Set HOST
+// explicitly only for local development on a LAN.
+const HOST = process.env.HOST ?? "127.0.0.1";
 const PORT = Number(process.env.PORT ?? 3000);
 const MODE = process.env.NODE_ENV === "development" ? "development" : "production";
 
@@ -48,7 +48,7 @@ const MIME = {
 const build = await import("./build/server/index.js");
 const handleRequest = createRequestHandler(build, MODE);
 
-/** Same headers `workers/app.ts` set, minus the ones only Workers knows about. */
+/** Security headers nginx does not add for us. */
 function applySecurityHeaders(headers, pathname, isHttps) {
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -104,6 +104,48 @@ function isLoopback(address) {
   return Boolean(ip && (ip === "::1" || ip.startsWith("127.")));
 }
 
+/**
+ * Headers a client can use to claim a different address/protocol. nginx
+ * replaces X-Forwarded-For/X-Real-IP/X-Forwarded-Proto with its own values
+ * and clears the rest (deploy/nginx-rendan.conf); this normalisation is the
+ * second line of defence so a misconfigured or bypassed nginx cannot turn
+ * them into a spoofing vector for the audit log, rate limiter or WebSocket
+ * authorize step.
+ */
+const SPOOFABLE_HEADERS = [
+  "cf-connecting-ip",
+  "forwarded",
+  "x-forwarded-host",
+  "x-forwarded-port",
+  "x-original-forwarded-for",
+  "true-client-ip",
+  "x-client-ip",
+];
+
+/**
+ * The client address for this request.
+ *
+ * - Peer is loopback (nginx): trust the LAST X-Forwarded-For entry — nginx
+ *   replaces the header with `$remote_addr`, so normally it is the only
+ *   entry; if a chain arrives, earlier entries are client-supplied.
+ * - Peer is anything else (direct-to-Node): ignore forwarding headers
+ *   entirely and use the socket address.
+ * - Missing/invalid values fall back to the socket address.
+ */
+function resolveClientIp(req) {
+  const peer = bareAddress(req.socket.remoteAddress);
+  if (isLoopback(req.socket.remoteAddress)) {
+    const raw = req.headers["x-forwarded-for"];
+    const value = Array.isArray(raw) ? raw.join(",") : raw;
+    if (value) {
+      const entries = value.split(",").map((entry) => bareAddress(entry.trim()));
+      const last = entries[entries.length - 1];
+      if (last && isIP(last)) return last;
+    }
+  }
+  return peer && isIP(peer) ? peer : null;
+}
+
 function forwardHeaders(req) {
   const headers = new Headers();
   for (const [name, value] of Object.entries(req.headers)) {
@@ -114,21 +156,28 @@ function forwardHeaders(req) {
       headers.set(name, value);
     }
   }
-  const peer = bareAddress(req.socket.remoteAddress);
-  if (isLoopback(req.socket.remoteAddress)) {
-    // Behind nginx X-Forwarded-For is already replaced with the real client;
-    // never invent a second one when it is present.
-    if (!headers.has("X-Forwarded-For") && peer) {
-      headers.set("X-Forwarded-For", peer);
-    }
+  for (const name of SPOOFABLE_HEADERS) headers.delete(name);
+
+  const clientIp = resolveClientIp(req);
+  if (clientIp) {
+    headers.set("X-Forwarded-For", clientIp);
+    headers.set("X-Real-IP", clientIp);
   } else {
-    // A direct connection controls its own proxy headers: replace them with
-    // the socket address so a caller cannot spoof the audit log, rate limiter
-    // or WebSocket authorize step.
-    if (peer) headers.set("X-Forwarded-For", peer);
-    else headers.delete("X-Forwarded-For");
-    headers.delete("CF-Connecting-IP");
+    headers.delete("X-Forwarded-For");
     headers.delete("X-Real-IP");
+  }
+
+  // Protocol is only trusted from nginx on loopback, and only as http/https.
+  const proto = isLoopback(req.socket.remoteAddress)
+    ? String(req.headers["x-forwarded-proto"] ?? "")
+        .split(",")[0]
+        .trim()
+        .toLowerCase()
+    : "";
+  if (proto === "https" || proto === "http") {
+    headers.set("X-Forwarded-Proto", proto);
+  } else {
+    headers.delete("X-Forwarded-Proto");
   }
   return headers;
 }
@@ -215,15 +264,9 @@ function headerOf(req, name) {
   return value ?? null;
 }
 
-/** Same precedence the app uses for `clientIp`, trusted only from the proxy. */
+/** Same resolution as the app path, for the WebSocket authorize step. */
 function clientIpOf(req) {
-  if (isLoopback(req.socket.remoteAddress)) {
-    const forwarded = headerOf(req, "x-forwarded-for");
-    if (forwarded) return forwarded.split(",")[0].trim();
-    const cf = headerOf(req, "cf-connecting-ip");
-    if (cf) return cf.split(",")[0].trim();
-  }
-  return bareAddress(req.socket.remoteAddress) ?? "local";
+  return resolveClientIp(req) ?? "local";
 }
 
 /**
