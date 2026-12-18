@@ -77,6 +77,7 @@ function mapRequest(row: RequestRow): RegistrationRequestListItem {
     membershipStart: row.membership_start,
     membershipEnd: row.membership_end,
     createdAt: row.created_at,
+    updatedAt: row.updated_at,
     reviewedAt: row.reviewed_at,
   };
 }
@@ -438,6 +439,7 @@ export async function ensureCardToken(
 export async function regenerateCardToken(
   studentId: string,
   admin: AdminSessionUser,
+  ip?: string,
 ): Promise<{ ok: true; token: string } | { ok: false; error: string }> {
   const row = await env.DB.prepare(
     "SELECT seat_no, card_token FROM students WHERE id = ?",
@@ -483,6 +485,7 @@ export async function regenerateCardToken(
     targetId: studentId,
     before: { tokenSuffix: row.card_token?.slice(-4) ?? null },
     after: { tokenSuffix: token.slice(-4) },
+    ip,
   });
   return { ok: true, token };
 }
@@ -686,14 +689,24 @@ export async function approveRegistrationRequest(
     ]);
   } catch (error) {
     console.error("approveRegistrationRequest failed", error);
-    // Put the request back so the admin can retry (for example after freeing
-    // the seat); the claim above is otherwise left approved without a payment.
+    // Put the request back exactly as it was before the claim so the admin can
+    // retry (for example after freeing the seat); otherwise the failed claim
+    // would leave membership dates and reviewer fields behind.
     await env.DB.prepare(
       `UPDATE registration_requests
-       SET status = 'pending', reviewed_by = NULL, reviewed_at = NULL, updated_at = ?
+       SET status = 'pending', membership_start = ?, membership_end = ?,
+           admin_note = ?, reviewed_by = ?, reviewed_at = ?, updated_at = ?
        WHERE id = ? AND status = 'approved'`,
     )
-      .bind(now, id)
+      .bind(
+        request.membershipStart,
+        request.membershipEnd,
+        request.adminNote,
+        request.reviewedBy ?? null,
+        request.reviewedAt,
+        request.updatedAt,
+        id,
+      )
       .run();
     return {
       ok: false,

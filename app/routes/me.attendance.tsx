@@ -146,8 +146,9 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
     if (dayClosed) return;
     const now = currentTimeInZone(timeZone);
     setError(null);
-    // On an active day manual corrections are available outside the working
-    // window too; only a future timestamp is forbidden.
+    // On an active day every self-service punch must land inside the working
+    // window, so outside it the manual picker is pre-selected and still
+    // validated against the same window.
     const canUseCurrentTime =
       workDay.enabled && isWithinWorkHours(workDay, now);
     setManual(!canUseCurrentTime);
@@ -171,11 +172,14 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
     if (!workDay.enabled) {
       return "کمپ مطالعاتی در این روز فعال نیست؛ ثبت ورود و خروج بسته است.";
     }
-    if (!manual) {
-      if (!isWithinWorkHours(workDay, chosen)) {
-        return `زمان ${label} با زمان فعلی باید داخل بازه ساعت کاری (${toPersianDigits(workDay.start)} تا ${toPersianDigits(workDay.end)}) باشد؛ برای ثبت خارج از این بازه از «ورود دستی زمان» استفاده کنید.`;
-      }
-    } else if (
+    if (action.startsWith("entry") && chosen === "24:00") {
+      return "ساعت ورود نمی‌تواند ۲۴:۰۰ باشد.";
+    }
+    if (!isWithinWorkHours(workDay, chosen)) {
+      return `زمان ${label} باید داخل بازه ساعت کاری (${toPersianDigits(workDay.start)} تا ${toPersianDigits(workDay.end)}) باشد.`;
+    }
+    if (
+      manual &&
       clockToMinutes(chosen) > clockToMinutes(currentTimeInZone(timeZone))
     ) {
       return "زمان دستی نمی‌تواند بعد از زمان فعلی باشد.";
@@ -405,10 +409,9 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
         <div className="space-y-4">
           {workDay.enabled ? (
             <Alert tone="info">
-              ثبت با «زمان فعلی» فقط بین ساعت {toPersianDigits(workDay.start)}{" "}
-              تا {toPersianDigits(workDay.end)} ممکن است. ثبت دستی زمان در هر
-              ساعتی از امروز (خارج از این بازه) ممکن است؛ فقط نباید بعد از زمان
-              فعلی باشد.
+              ثبت با «زمان فعلی» و «ورود دستی زمان» فقط داخل بازه ساعت کاری (
+              {toPersianDigits(workDay.start)} تا {toPersianDigits(workDay.end)})
+              ممکن است.
             </Alert>
           ) : (
             <Alert tone="warning">
@@ -434,7 +437,7 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
               title={
                 currentTimeAllowed
                   ? undefined
-                  : "زمان فعلی خارج از بازه مجاز است؛ از ثبت دستی زمان استفاده کنید."
+                  : "زمان فعلی خارج از بازه ساعت کاری است."
               }
               aria-pressed={!manual}
               className={
@@ -527,8 +530,8 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
             ) : (
               <span>
                 {manual
-                  ? "زمان دستی فقط نباید بعد از زمان فعلی باشد."
-                  : "ساعت ورود با زمان فعلی باید داخل بازه ساعت کاری باشد."}
+                  ? "زمان دستی باید داخل بازه ساعت کاری امروز باشد و نباید بعد از زمان فعلی باشد."
+                  : "زمان ثبت باید داخل بازه ساعت کاری امروز باشد."}
               </span>
             )}
           </div>

@@ -14,6 +14,7 @@ import {
 import { listStudentOptions } from "~/.server/services/students";
 import { getSettings, setAttendanceApproval } from "~/.server/services/settings";
 import { logAudit } from "~/.server/services/audit";
+import { clientIp } from "~/.server/session";
 import {
   attendanceCreateSchema,
   attendanceUpdateSchema,
@@ -107,12 +108,13 @@ export async function action({ request }: Route.ActionArgs) {
 
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
+  const ip = clientIp(request);
 
   if (intent === "create") {
     const parsed = attendanceCreateSchema.safeParse({
       studentId: form.get("studentId"),
       date: form.get("date"),
-      entryTime: form.get("entryTime"),
+      entryTime: form.get("entryTime") ?? "",
       exitTime: form.get("exitTime") ?? "",
     });
     if (!parsed.success) {
@@ -126,6 +128,7 @@ export async function action({ request }: Route.ActionArgs) {
         exitTime: parsed.data.exitTime || undefined,
       },
       admin,
+      ip,
     );
     return result.ok
       ? { ok: true as const, message: "حضور دستی ثبت شد." }
@@ -133,10 +136,12 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   if (intent === "update") {
+    const exitNowRaw = String(form.get("exitNow") ?? "");
     const parsed = attendanceUpdateSchema.safeParse({
       id: form.get("id"),
       entryTime: form.get("entryTime"),
       exitTime: form.get("exitTime") ?? "",
+      exitNow: exitNowRaw === "1" || exitNowRaw === "true",
     });
     if (!parsed.success) {
       return fail("اطلاعات حضور معتبر نیست.", zodFieldErrors(parsed.error));
@@ -146,8 +151,10 @@ export async function action({ request }: Route.ActionArgs) {
         id: parsed.data.id,
         entryTime: parsed.data.entryTime,
         exitTime: parsed.data.exitTime || undefined,
+        exitNow: parsed.data.exitNow,
       },
       admin,
+      ip,
     );
     return result.ok
       ? { ok: true as const, message: "رکورد حضور اصلاح شد." }
@@ -157,7 +164,7 @@ export async function action({ request }: Route.ActionArgs) {
   if (intent === "delete") {
     const id = String(form.get("id") ?? "");
     if (!id) return fail("رکورد مشخص نشده است.");
-    const result = await adminDeleteAttendance(id, admin);
+    const result = await adminDeleteAttendance(id, admin, ip);
     return result.ok
       ? { ok: true as const, message: "رکورد حضور حذف شد." }
       : fail(result.error);
@@ -173,8 +180,8 @@ export async function action({ request }: Route.ActionArgs) {
     }
     const result =
       intent === "approve"
-        ? await approvePunch(parsed.data.id, parsed.data.action, admin)
-        : await rejectPunch(parsed.data.id, parsed.data.action, admin);
+        ? await approvePunch(parsed.data.id, parsed.data.action, admin, ip)
+        : await rejectPunch(parsed.data.id, parsed.data.action, admin, ip);
     const label = PUNCH_STEP_LABELS[parsed.data.action];
     return result.ok
       ? {
@@ -198,6 +205,7 @@ export async function action({ request }: Route.ActionArgs) {
       targetId: "require_attendance_approval",
       before: { enabled: settings.requireAttendanceApproval },
       after: { enabled: next },
+      ip,
     });
     return {
       ok: true as const,
@@ -578,23 +586,43 @@ function RowMenu({
   const [entryTime, setEntryTime] = useState(localTimeString(row.entryAt, timeZone));
   const [exitTime, setExitTime] = useState(row.exitAt ? localTimeString(row.exitAt, timeZone) : "");
   const busy = fetcher.state !== "idle";
-  const handled = useRef<ActionResult | null>(null);
+  const [result, setResult] = useState<ActionResult | null>(null);
+  const awaiting = useRef(false);
+  const baseline = useRef<ActionResult | undefined>(undefined);
 
   // فقط پس از پاسخ موفق سرور بسته می‌شود تا خطاهای اعتبارسنجی دیده شوند.
   useEffect(() => {
+    if (!awaiting.current) return;
     const data = fetcher.data;
-    if (!data || data === handled.current) return;
-    handled.current = data;
+    if (fetcher.state !== "idle" || !data || data === baseline.current) return;
+    awaiting.current = false;
+    setResult(data);
     if (data.ok) {
       setEditOpen(false);
       setDeleteOpen(false);
+      setResult(null);
     }
-  }, [fetcher.data]);
+  }, [fetcher.state, fetcher.data]);
+
+  const submit = (payload: Record<string, string>) => {
+    awaiting.current = true;
+    baseline.current = fetcher.data;
+    setResult(null);
+    fetcher.submit(payload, { method: "post" });
+  };
 
   const openEdit = () => {
     setEntryTime(localTimeString(row.entryAt, timeZone));
     setExitTime(row.exitAt ? localTimeString(row.exitAt, timeZone) : "");
+    setResult(null);
+    awaiting.current = false;
     setEditOpen(true);
+  };
+
+  const openDelete = () => {
+    setResult(null);
+    awaiting.current = false;
+    setDeleteOpen(true);
   };
 
   return (
@@ -621,7 +649,7 @@ function RowMenu({
       </button>
       <button
         type="button"
-        onClick={() => setDeleteOpen(true)}
+        onClick={openDelete}
         className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-danger-50 hover:text-danger-600"
         aria-label="حذف"
         title="حذف"
@@ -643,10 +671,7 @@ function RowMenu({
               type="button"
               loading={busy}
               onClick={() => {
-                fetcher.submit(
-                  { intent: "update", id: row.id, entryTime, exitTime },
-                  { method: "post" },
-                );
+                submit({ intent: "update", id: row.id, entryTime, exitTime });
               }}
             >
               ذخیره
@@ -698,9 +723,9 @@ function RowMenu({
             )}
           </Field>
         </div>
-        {fetcher.data && !fetcher.data.ok ? (
-          <Toast key={fetcher.data.error} tone="error" position="bottom-left" autoHideMs={7000}>
-            {fetcher.data.error}
+        {result && !result.ok ? (
+          <Toast key={result.error} tone="error" position="bottom-left" autoHideMs={7000}>
+            {result.error}
           </Toast>
         ) : null}
       </Modal>
@@ -720,7 +745,7 @@ function RowMenu({
               variant="danger"
               loading={busy}
               onClick={() => {
-                fetcher.submit({ intent: "delete", id: row.id }, { method: "post" });
+                submit({ intent: "delete", id: row.id });
               }}
             >
               حذف کن
@@ -731,9 +756,9 @@ function RowMenu({
         <Alert tone="warning">
           این رکورد برای تاریخ {formatJalali(date)} حذف می‌شود. این عملیات قابل بازگشت نیست.
         </Alert>
-        {fetcher.data && !fetcher.data.ok ? (
-          <Toast key={fetcher.data.error} tone="error" position="bottom-left" autoHideMs={7000}>
-            {fetcher.data.error}
+        {result && !result.ok ? (
+          <Toast key={result.error} tone="error" position="bottom-left" autoHideMs={7000}>
+            {result.error}
           </Toast>
         ) : null}
       </Modal>
@@ -761,14 +786,25 @@ function CreateAttendanceModal({
   const [entryTime, setEntryTime] = useState("08:00");
   const [exitTime, setExitTime] = useState("");
   const busy = fetcher.state !== "idle";
-  const data = fetcher.data;
-  const handled = useRef<ActionResult | null>(null);
+  const [result, setResult] = useState<ActionResult | null>(null);
+  const awaiting = useRef(false);
+  const baseline = useRef<ActionResult | undefined>(undefined);
 
   useEffect(() => {
-    if (!data || data === handled.current) return;
-    handled.current = data;
+    if (!open) return;
+    setDateValue(date);
+    setResult(null);
+    awaiting.current = false;
+  }, [open, date]);
+
+  useEffect(() => {
+    if (!awaiting.current) return;
+    const data = fetcher.data;
+    if (fetcher.state !== "idle" || !data || data === baseline.current) return;
+    awaiting.current = false;
+    setResult(data);
     if (data.ok) onClose();
-  }, [data, onClose]);
+  }, [fetcher.state, fetcher.data, onClose]);
 
   return (
     <Modal
@@ -790,6 +826,11 @@ function CreateAttendanceModal({
         id="attendance-form"
         method="post"
         className="space-y-3.5"
+        onSubmit={() => {
+          awaiting.current = true;
+          baseline.current = fetcher.data;
+          setResult(null);
+        }}
       >
         <input type="hidden" name="intent" value="create" />
         <Field label="عضو" htmlFor="att-student" required>
@@ -858,9 +899,9 @@ function CreateAttendanceModal({
             )}
           </Field>
         </div>
-        {data && !data.ok ? (
-          <Toast key={data.error} tone="error" position="bottom-left" autoHideMs={7000}>
-            {data.error}
+        {result && !result.ok ? (
+          <Toast key={result.error} tone="error" position="bottom-left" autoHideMs={7000}>
+            {result.error}
           </Toast>
         ) : null}
       </fetcher.Form>
@@ -904,28 +945,32 @@ function ExitAttendanceModal({
 }) {
   const fetcher = useFetcher<ActionResult>();
   const [exitTime, setExitTime] = useState("00:00");
-  const handled = useRef<ActionResult | null>(null);
   const busy = fetcher.state !== "idle";
   const rowId = row?.id ?? null;
+  const [result, setResult] = useState<ActionResult | null>(null);
+  const awaiting = useRef(false);
+  const baseline = useRef<ActionResult | undefined>(undefined);
 
   useEffect(() => {
     if (!row) return;
     setExitTime(defaultExitTime(row.entryAt, timeZone, date, today));
-    handled.current = null;
+    setResult(null);
+    awaiting.current = false;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rowId]);
 
   useEffect(() => {
+    if (!awaiting.current) return;
     const data = fetcher.data;
-    if (!data || data === handled.current) return;
-    handled.current = data;
+    if (fetcher.state !== "idle" || !data || data === baseline.current) return;
+    awaiting.current = false;
+    setResult(data);
     if (data.ok) onClose();
-  }, [fetcher.data, onClose]);
+  }, [fetcher.state, fetcher.data, onClose]);
 
   if (!row) return null;
 
   const entryTime = localTimeString(row.entryAt, timeZone);
-  const data = fetcher.data;
 
   return (
     <Modal
@@ -945,12 +990,15 @@ function ExitAttendanceModal({
             type="button"
             icon="check"
             loading={busy}
-            onClick={() =>
+            onClick={() => {
+              awaiting.current = true;
+              baseline.current = fetcher.data;
+              setResult(null);
               fetcher.submit(
                 { intent: "update", id: row.id, entryTime, exitTime },
                 { method: "post" },
-              )
-            }
+              );
+            }}
           >
             ثبت خروج
           </Button>
@@ -984,9 +1032,9 @@ function ExitAttendanceModal({
           خارج می‌شود.
         </p>
 
-        {data && !data.ok ? (
-          <Toast key={data.error} tone="error" position="bottom-left" autoHideMs={7000}>
-            {data.error}
+        {result && !result.ok ? (
+          <Toast key={result.error} tone="error" position="bottom-left" autoHideMs={7000}>
+            {result.error}
           </Toast>
         ) : null}
       </div>

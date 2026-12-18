@@ -96,6 +96,7 @@ export async function createMessage(input: {
   audience: MessageAudience;
   userIds: string[];
   admin: AdminSessionUser;
+  ip?: string;
 }): Promise<void> {
   const now = new Date().toISOString();
   const id = crypto.randomUUID();
@@ -121,6 +122,7 @@ export async function createMessage(input: {
     targetType: "admin_message",
     targetId: id,
     after: { label: input.label, audience: input.audience },
+    ip: input.ip,
   });
 }
 
@@ -128,6 +130,7 @@ export async function setMessageActive(
   id: string,
   active: boolean,
   admin?: AdminSessionUser,
+  ip?: string,
 ): Promise<void> {
   const result = await env.DB.prepare(
     "UPDATE admin_messages SET is_active = ?, updated_at = ? WHERE id = ?",
@@ -140,6 +143,7 @@ export async function setMessageActive(
       action: active ? "message.activate" : "message.deactivate",
       targetType: "admin_message",
       targetId: id,
+      ip,
     });
   }
 }
@@ -147,6 +151,7 @@ export async function setMessageActive(
 export async function deleteMessage(
   id: string,
   admin?: AdminSessionUser,
+  ip?: string,
 ): Promise<void> {
   const result = await env.DB.prepare("DELETE FROM admin_messages WHERE id = ?")
     .bind(id)
@@ -157,6 +162,7 @@ export async function deleteMessage(
       action: "message.delete",
       targetType: "admin_message",
       targetId: id,
+      ip,
     });
   }
 }

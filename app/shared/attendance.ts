@@ -41,9 +41,9 @@ export function isWithinWorkHours(
   day: WorkHoursDay | null | undefined,
   time: string,
 ): boolean {
-  // A day with the switch turned off has no working hours at all, so no punch
-  // with the current time is allowed on that day. Manual attendance is
-  // validated separately and remains available.
+  // A day with the switch turned off has no working hours at all, so no member
+  // punch (current or manual) is allowed on that day; only an admin at the
+  // desk may record attendance.
   if (!day?.enabled) return false;
   const minute = clockToMinutes(time);
   const start = clockToMinutes(day.start);

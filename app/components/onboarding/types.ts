@@ -31,6 +31,22 @@ export type PreviewKind =
   | "seats"
   | "reports";
 
+/** The real membership card data shown in the panel guide's card slide. */
+export type OnboardingCard = {
+  firstName: string;
+  lastName: string;
+  nationalId: string;
+  seatNo: number;
+  grade: string | null;
+  school: string | null;
+  membershipStart: string | null;
+  membershipEnd: string | null;
+  token: string;
+  passUrl: string;
+  /** Demo cards hide the sample holder's name, like real member data. */
+  blurName?: boolean;
+};
+
 /** A one-off tour that runs separately from the main panel guide. */
 export type TourSpec = {
   /** Storage suffix, unique per tour (e.g. "first-punch"). */

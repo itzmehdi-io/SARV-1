@@ -39,9 +39,10 @@ export function QuickAttendanceModal({
 }) {
   const fetcher = useFetcher<ActionResult>();
   const busy = fetcher.state !== "idle";
-  const data = fetcher.data;
-  const handled = useRef<ActionResult | null>(null);
   const isExit = Boolean(openSession);
+  const [result, setResult] = useState<ActionResult | null>(null);
+  const awaiting = useRef(false);
+  const baseline = useRef<ActionResult | undefined>(undefined);
 
   const [mode, setMode] = useState<"now" | "manual">("now");
   const [entryTime, setEntryTime] = useState("08:00");
@@ -55,45 +56,73 @@ export function QuickAttendanceModal({
     setCurrentTime(now);
     setEntryTime(openSession ? openSession.entryTime : now);
     setExitTime(openSession ? now : "");
-    handled.current = null;
+    setResult(null);
+    awaiting.current = false;
   }, [open, student?.id, openSession?.id, openSession?.entryTime, timeZone]);
 
   useEffect(() => {
-    if (!data || data === handled.current) return;
-    handled.current = data;
+    if (!awaiting.current) return;
+    const data = fetcher.data;
+    if (fetcher.state !== "idle" || !data || data === baseline.current) return;
+    awaiting.current = false;
+    setResult(data);
     if (data.ok) {
       onDone?.();
       onClose();
     }
-  }, [data, onDone, onClose]);
+  }, [fetcher.state, fetcher.data, onDone, onClose]);
 
   if (!student) return null;
   const studentId = student.id;
 
   function submit() {
-    const now = localTimeString(new Date(), timeZone);
-    if (openSession) {
-      const exit = mode === "now" ? now : exitTime || now;
-      fetcher.submit(
-        {
-          intent: "update",
-          id: openSession.id,
-          entryTime: openSession.entryTime,
-          exitTime: exit,
-        },
-        { method: "post", action: "/admin/attendance" },
-      );
+    if (busy) return;
+    if (openSession && mode === "manual" && !exitTime.trim()) {
+      setResult({ ok: false, error: "ساعت خروج را وارد کنید." });
       return;
     }
-    const entry = mode === "now" ? now : entryTime || now;
-    const exit = mode === "manual" ? exitTime.trim() : "";
+    awaiting.current = true;
+    baseline.current = fetcher.data;
+    setResult(null);
+    if (openSession) {
+      if (mode === "now") {
+        fetcher.submit(
+          {
+            intent: "update",
+            id: openSession.id,
+            entryTime: openSession.entryTime,
+            // Empty exitTime plus exitNow lets the server stamp its own clock.
+            exitTime: "",
+            exitNow: "1",
+          },
+          { method: "post", action: "/admin/attendance" },
+        );
+      } else {
+        fetcher.submit(
+          {
+            intent: "update",
+            id: openSession.id,
+            entryTime: openSession.entryTime,
+            exitTime: exitTime.trim(),
+          },
+          { method: "post", action: "/admin/attendance" },
+        );
+      }
+      return;
+    }
     fetcher.submit(
-      { intent: "create", studentId, date, entryTime: entry, exitTime: exit },
+      {
+        intent: "create",
+        studentId,
+        date,
+        entryTime: mode === "now" ? "" : entryTime,
+        exitTime: mode === "manual" ? exitTime.trim() : "",
+      },
       { method: "post", action: "/admin/attendance" },
     );
   }
 
-  const error = data && !data.ok ? data.error : null;
+  const error = result && !result.ok ? result.error : null;
 
   return (
     <Modal

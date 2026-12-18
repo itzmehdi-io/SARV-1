@@ -31,6 +31,11 @@ export default function StudentPayments({ loaderData }: Route.ComponentProps) {
       <PageHeader
         title="پرداخت‌های من"
         description="سوابق پرداخت‌های ثبت‌شده توسط مدیریت کمپ"
+        actions={
+          <LinkButton to="/me/membership?newPayment=1" icon="plus" size="md">
+            ثبت پرداخت جدید
+          </LinkButton>
+        }
       />
 
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -46,11 +51,17 @@ export default function StudentPayments({ loaderData }: Route.ComponentProps) {
             title="پرداختی ثبت نشده است"
             description="در صورت پرداخت، مدیر کمپ آن را در این بخش ثبت می‌کند."
             icon="card"
-          action={
-            <LinkButton to="/me/membership" size="sm" variant="outline" icon="ticket">
-              وضعیت عضویت من
-            </LinkButton>
-          }          />
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                <LinkButton to="/me/membership?newPayment=1" size="sm" icon="plus">
+                  ثبت پرداخت جدید
+                </LinkButton>
+                <LinkButton to="/me/membership" size="sm" variant="outline" icon="ticket">
+                  وضعیت عضویت من
+                </LinkButton>
+              </div>
+            }
+          />
         ) : (
           <ul className="divide-y divide-ink-100">
             {payments.map((payment) => (

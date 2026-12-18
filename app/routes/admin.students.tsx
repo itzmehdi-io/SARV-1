@@ -12,6 +12,7 @@ import {
   resetStudentPassword,
 } from "~/.server/services/students";
 import { logAudit } from "~/.server/services/audit";
+import { clientIp } from "~/.server/session";
 import { parseStudentsXlsx } from "~/.server/import/students-xlsx";
 import { studentCreateSchema } from "~/shared/schemas";
 import { SUGGESTED_SCHOOL } from "~/shared/constants";
@@ -68,6 +69,7 @@ export async function action({ request }: Route.ActionArgs) {
 
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
+  const ip = clientIp(request);
 
   if (intent === "import") {
     const file = form.get("file");
@@ -116,7 +118,7 @@ export async function action({ request }: Route.ActionArgs) {
           school: parsed.data.school ?? null,
         },
         admin,
-        request.headers.get("CF-Connecting-IP") ?? undefined,
+        ip,
       );
       if (result.ok) imported += 1;
       else errors.push(`سطر ${toPersianDigits(row.rowNumber)}: ${result.error}`);
@@ -127,6 +129,7 @@ export async function action({ request }: Route.ActionArgs) {
       action: "students.import",
       targetType: "student",
       after: { imported, failed: errors.length, total: parsedFile.rows.length },
+      ip,
     });
 
     return {
@@ -136,6 +139,7 @@ export async function action({ request }: Route.ActionArgs) {
           ? `${toPersianDigits(imported)} عضو با موفقیت وارد شد.`
           : `${toPersianDigits(imported)} عضو وارد شد و ${toPersianDigits(errors.length)} ردیف خطا داشت.`,
       imported,
+      fileName: file.name,
       errors: errors.slice(0, 30),
       totalErrors: errors.length,
     };
@@ -146,25 +150,21 @@ export async function action({ request }: Route.ActionArgs) {
 
   if (intent === "toggle") {
     const active = String(form.get("active") ?? "") === "true";
-    const result = await setStudentActive(studentId, active, admin);
+    const result = await setStudentActive(studentId, active, admin, ip);
     return result.ok
       ? { ok: true as const, message: active ? "عضو فعال شد." : "عضو غیرفعال شد." }
       : fail(result.error);
   }
 
   if (intent === "reset-password") {
-    const result = await resetStudentPassword(studentId, admin);
+    const result = await resetStudentPassword(studentId, admin, ip);
     return result.ok
       ? { ok: true as const, message: "رمز عبور به کد ملی بازنشانی شد." }
       : fail(result.error);
   }
 
   if (intent === "delete") {
-    const result = await deleteStudent(
-      studentId,
-      admin,
-      request.headers.get("CF-Connecting-IP") ?? undefined,
-    );
+    const result = await deleteStudent(studentId, admin, ip);
     return result.ok
       ? { ok: true as const, message: "عضو و همه سوابق مرتبط با او حذف شد." }
       : fail(result.error);
@@ -443,6 +443,7 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
 
 type ImportResponse = ActionResult & {
   imported?: number;
+  fileName?: string;
   errors?: string[];
   totalErrors?: number;
 };
@@ -456,8 +457,13 @@ function ImportStudentsModal({
 }) {
   const fetcher = useFetcher<ImportResponse>();
   const revalidator = useRevalidator();
+  const [selectedName, setSelectedName] = useState<string | null>(null);
   const busy = fetcher.state !== "idle";
   const data = fetcher.data;
+
+  useEffect(() => {
+    if (!open) setSelectedName(null);
+  }, [open]);
 
   useEffect(() => {
     if (data?.ok) {
@@ -509,8 +515,18 @@ function ImportStudentsModal({
             label="فایل اکسل را اینجا رها کنید"
             chooseLabel="انتخاب فایل"
             hint="فقط xlsx؛ حداکثر ۵ مگابایت و ۲۰۰۰ ردیف. فایل روی سرور ذخیره نمی‌شود."
+            onFiles={(accepted) => {
+              if (accepted[0]) setSelectedName(accepted[0].name);
+            }}
           />
         </Field>
+
+        {selectedName ? (
+          <p className="truncate rounded-lg bg-ink-50 px-3 py-2 text-[0.6875rem] text-ink-600">
+            فایل انتخاب‌شده:{" "}
+            <span className="font-bold text-ink-800">{selectedName}</span>
+          </p>
+        ) : null}
 
         <a
           href="/admin/students/template"
@@ -524,6 +540,12 @@ function ImportStudentsModal({
         {data?.ok ? (
           <Alert tone={data.totalErrors ? "warning" : "success"}>
             <p className="font-bold">{data.message}</p>
+            {data.fileName ? (
+              <p className="mt-1 truncate text-[0.6875rem]">
+                فایل بارگذاری‌شده:{" "}
+                <span className="font-bold">{data.fileName}</span>
+              </p>
+            ) : null}
             {data.errors?.length ? (
               <ul className="mt-2 list-inside list-disc space-y-1 text-[0.6875rem]">
                 {data.errors.map((item) => (

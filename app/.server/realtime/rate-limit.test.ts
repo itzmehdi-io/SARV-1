@@ -65,4 +65,28 @@ describe("consumeRateLimit", () => {
     expect((await consumeRateLimit("b", 1, 60_000)).allowed).toBe(false);
   });
 
+  it("fails closed at the bucket cap instead of evicting active windows", async () => {
+    const firstKey = "active:first";
+    expect((await consumeRateLimit(firstKey, 1, 60_000)).allowed).toBe(true);
+    expect((await consumeRateLimit(firstKey, 1, 60_000)).allowed).toBe(false);
+
+    for (let i = 0; i < 9_999; i += 1) {
+      expect((await consumeRateLimit(`active:${i + 1}`, 1, 60_000)).allowed).toBe(
+        true,
+      );
+    }
+
+    const overflow = await consumeRateLimit("overflow:key", 1, 60_000);
+    expect(overflow.allowed).toBe(false);
+    expect(overflow.remaining).toBe(0);
+    // The first active bucket is still blocked: it was not evicted to make
+    // room, which would have reset its counter.
+    expect((await consumeRateLimit(firstKey, 1, 60_000)).allowed).toBe(false);
+
+    // Once windows expire, the next insert sweeps them and succeeds again.
+    vi.advanceTimersByTime(60_001);
+    expect((await consumeRateLimit("after:sweep", 1, 60_000)).allowed).toBe(
+      true,
+    );
+  });
 });

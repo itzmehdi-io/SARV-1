@@ -5,9 +5,11 @@ import { getSettings } from "~/.server/services/settings";
 import { getPendingRequestCount } from "~/.server/services/registrations";
 import { getPendingPunchCount } from "~/.server/services/attendance";
 import { todayLocalDate } from "~/shared/date";
+import { defaultMembershipEnd } from "~/shared/membership";
 import { PortalShell, type NavItem } from "~/components/shell";
 import { AdminCommandPalette } from "~/components/admin-command-palette";
 import { OnboardingProvider } from "~/components/onboarding";
+import type { OnboardingCard } from "~/components/onboarding/types";
 import {
   ADMIN_SLIDES,
   ADMIN_STEPS,
@@ -16,23 +18,42 @@ import {
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireAdmin(request);
   const settings = await getSettings();
+  const date = todayLocalDate(settings.timezone);
   const [pendingRequests, pendingPunches] = await Promise.all([
     getPendingRequestCount(),
-    getPendingPunchCount(todayLocalDate(settings.timezone)),
+    getPendingPunchCount(date),
   ]);
+  // Sample membership card shown on the admin guide's card slide: the real
+  // redesigned card, filled with demo holder data.
+  const origin = new URL(request.url).origin;
+  const sampleToken = "000123456789000123456789";
+  const sampleCard: OnboardingCard = {
+    firstName: "عضو",
+    lastName: "نمونه",
+    nationalId: "0012345678",
+    seatNo: 11,
+    grade: "دهم",
+    school: "دبیرستان استعداد های درخشان شهید دستغیب 1",
+    membershipStart: date,
+    membershipEnd: defaultMembershipEnd(date),
+    token: sampleToken,
+    passUrl: `${origin}/pass/${sampleToken}`,
+    blurName: true,
+  };
   return {
     user,
     campName: settings.campName,
-    date: todayLocalDate(settings.timezone),
+    date,
     pendingRequests,
     pendingPunches,
+    sampleCard,
   };
 }
 
 const NAV: NavItem[] = [
   { to: "/admin", label: "داشبورد", icon: "home", end: true },
   { to: "/admin/students", label: "اعضا", icon: "users" },
-  { to: "/admin/requests", label: "درخواست‌ها", icon: "ticket" },
+  { to: "/admin/requests", label: "درخواست‌ها", icon: "ticket", badgeTone: "amber" },
   { to: "/admin/attendance", label: "حضور", icon: "clock" },
   { to: "/admin/seats", label: "صندلی‌ها", icon: "seat" },
   { to: "/admin/payments", label: "پرداخت‌ها", icon: "card" },
@@ -43,7 +64,7 @@ const NAV: NavItem[] = [
 ];
 
 export default function AdminLayout({ loaderData }: Route.ComponentProps) {
-  const { user, campName, date, pendingRequests, pendingPunches } = loaderData;
+  const { user, campName, date, pendingRequests, pendingPunches, sampleCard } = loaderData;
   const navItems = user.isPrimary
     ? [...NAV, { to: "/log", label: "رویدادها", icon: "shield" as const }]
     : NAV;
@@ -59,6 +80,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
       isOwner={user.isPrimary}
       steps={ADMIN_STEPS}
       slides={ADMIN_SLIDES}
+      card={sampleCard}
       homePath="/admin"
     >
       <PortalShell user={user} nav={nav} campName={campName} date={date}>

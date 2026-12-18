@@ -77,6 +77,15 @@ const clockTimeMessage = CLOCK_TIME_MESSAGE;
 
 const timeField = z.string().regex(clockTimePattern, clockTimeMessage);
 
+/**
+ * An entry cannot be the end-of-day marker: `24:00` resolves to the next
+ * day's midnight, which would make a same-day exit impossible.
+ */
+const entryTimeField = timeField.refine(
+  (value) => value !== "24:00",
+  "ساعت ورود نمی‌تواند ۲۴:۰۰ باشد",
+);
+
 export const loginSchema = z.object({
   username: z
     .string({ required_error: "نام کاربری الزامی است" })
@@ -173,10 +182,20 @@ export const paymentUpdateSchema = z.object({
   note: optionalText(300).transform((v) => v ?? null),
 });
 
-export const punchSchema = z.object({
-  action: z.enum(PUNCH_ACTIONS),
-  time: z.union([z.literal(""), timeField]).optional(),
-});
+export const punchSchema = z
+  .object({
+    action: z.enum(PUNCH_ACTIONS),
+    time: z.union([z.literal(""), timeField]).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.action.startsWith("entry") && data.time === "24:00") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["time"],
+        message: "ساعت ورود نمی‌تواند ۲۴:۰۰ باشد",
+      });
+    }
+  });
 
 export const passwordChangeSchema = z
   .object({
@@ -200,12 +219,15 @@ export const attendanceCreateSchema = z
   .object({
     studentId: z.string().min(1, "عضو را انتخاب کنید"),
     date: dateField,
-    entryTime: timeField,
+    // An empty entry time means "now" is resolved on the server; manual
+    // entries still carry an explicit clock value.
+    entryTime: z.union([z.literal(""), entryTimeField]),
     exitTime: z.union([z.literal(""), timeField]).optional(),
   })
   .refine(
     (d) =>
       !d.exitTime ||
+      !d.entryTime ||
       clockToMinutes(d.exitTime) > clockToMinutes(d.entryTime),
     {
       message: "ساعت خروج باید بعد از ساعت ورود باشد",
@@ -216,11 +238,15 @@ export const attendanceCreateSchema = z
 export const attendanceUpdateSchema = z
   .object({
     id: z.string().min(1),
-    entryTime: timeField,
+    entryTime: entryTimeField,
+    // Empty exitTime clears the exit unless `exitNow` asks the server to
+    // stamp the current camp-local time.
     exitTime: z.union([z.literal(""), timeField]).optional(),
+    exitNow: z.boolean().optional(),
   })
   .refine(
     (d) =>
+      d.exitNow ||
       !d.exitTime ||
       clockToMinutes(d.exitTime) > clockToMinutes(d.entryTime),
     {

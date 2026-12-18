@@ -2,6 +2,7 @@ import type { Route } from "./+types/admin.students.$id";
 import { useEffect, useRef, useState } from "react";
 import { Link, redirect, useFetcher, useRevalidator } from "react-router";
 import { requireAdmin, mutationGuard, fail, zodFieldErrors } from "~/.server/guards";
+import { clientIp } from "~/.server/session";
 import {
   deleteStudent,
   getStudent,
@@ -100,6 +101,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "update");
+  const ip = clientIp(request);
 
   if (intent === "update") {
     const values: StudentFormValues = {
@@ -127,6 +129,7 @@ export async function action({ request, params }: Route.ActionArgs) {
         school: parsed.data.school ?? null,
       },
       admin,
+      ip,
     );
     if (!result.ok) {
       return {
@@ -141,21 +144,21 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   if (intent === "delete") {
-    const result = await deleteStudent(id, admin);
+    const result = await deleteStudent(id, admin, ip);
     if (!result.ok) return { ...fail(result.error), intent };
     return redirect("/admin/students");
   }
 
   if (intent === "toggle") {
     const active = String(form.get("active") ?? "") === "true";
-    const result = await setStudentActive(id, active, admin);
+    const result = await setStudentActive(id, active, admin, ip);
     return result.ok
       ? { ok: true as const, message: active ? "عضو فعال شد." : "عضو غیرفعال شد.", intent }
       : { ...fail(result.error), intent };
   }
 
   if (intent === "reset-password") {
-    const result = await resetStudentPassword(id, admin);
+    const result = await resetStudentPassword(id, admin, ip);
     return result.ok
       ? { ok: true as const, message: "رمز عبور به کد ملی بازنشانی شد.", intent }
       : { ...fail(result.error), intent };
@@ -174,7 +177,7 @@ export async function action({ request, params }: Route.ActionArgs) {
         intent,
       };
     }
-    const result = await createPayment(parsed.data, admin);
+    const result = await createPayment(parsed.data, admin, ip);
     return result.ok
       ? { ok: true as const, message: "پرداخت ثبت شد.", intent }
       : { ...fail(result.error), intent };
@@ -190,14 +193,14 @@ export async function action({ request, params }: Route.ActionArgs) {
         intent,
       };
     }
-    const result = await updateStudentMembership(id, parsed.data, admin);
+    const result = await updateStudentMembership(id, parsed.data, admin, ip);
     return result.ok
       ? { ok: true as const, message: "تاریخ پایان عضویت ذخیره شد.", intent }
       : { ...fail(result.error), intent };
   }
 
   if (intent === "regenerate-card") {
-    const result = await regenerateCardToken(id, admin);
+    const result = await regenerateCardToken(id, admin, ip);
     return result.ok
       ? {
           ok: true as const,
@@ -238,6 +241,11 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
   const [punchOpen, setPunchOpen] = useState(false);
   const revalidator = useRevalidator();
   const accountFetcher = useFetcher<ActionResult>();
+  const accountBusy = accountFetcher.state !== "idle";
+  const [accountResult, setAccountResult] = useState<ActionResult | null>(null);
+  const [accountNotice, setAccountNotice] = useState<string | null>(null);
+  const awaitingAccount = useRef(false);
+  const baselineAccount = useRef<ActionResult | undefined>(undefined);
   const membershipInfo = membershipState(
     student.membershipStart,
     student.membershipEnd,
@@ -284,6 +292,27 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
   useEffect(() => {
     if (actionData) setActionSeq((value) => value + 1);
   }, [actionData]);
+
+  useEffect(() => {
+    if (!awaitingAccount.current) return;
+    const data = accountFetcher.data;
+    if (accountFetcher.state !== "idle" || !data || data === baselineAccount.current) return;
+    awaitingAccount.current = false;
+    setAccountResult(data);
+    if (data.ok) {
+      setConfirm(null);
+      setAccountResult(null);
+      setAccountNotice(data.message ?? "ذخیره شد.");
+      revalidator.revalidate();
+    }
+  }, [accountFetcher.state, accountFetcher.data, revalidator]);
+
+  const openConfirm = (kind: "toggle" | "reset" | "delete" | "card-token") => {
+    setAccountResult(null);
+    setAccountNotice(null);
+    awaitingAccount.current = false;
+    setConfirm(kind);
+  };
 
   return (
     <div className="space-y-3">
@@ -334,6 +363,9 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
           {actionError}
         </Toast>
       ) : null}
+      {accountNotice ? (
+        <Toast key={accountNotice} tone="success">{accountNotice}</Toast>
+      ) : null}
 
       <div className="grid gap-3 md:grid-cols-[1.6fr_1fr]">
         <Card className="min-w-0 overflow-hidden">
@@ -377,7 +409,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
                 size="sm"
                 className="w-full"
                 icon="lock"
-                onClick={() => setConfirm("reset")}
+                onClick={() => openConfirm("reset")}
               >
                 بازنشانی رمز عبور
               </Button>
@@ -387,7 +419,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
                 size="sm"
                 className="w-full"
                 icon={student.isActive ? "x" : "check"}
-                onClick={() => setConfirm("toggle")}
+                onClick={() => openConfirm("toggle")}
               >
                 {student.isActive ? "غیرفعال‌سازی عضو" : "فعال‌سازی عضو"}
               </Button>
@@ -397,7 +429,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
                 size="sm"
                 className="w-full"
                 icon="trash"
-                onClick={() => setConfirm("delete")}
+                onClick={() => openConfirm("delete")}
               >
                 حذف کاربر
               </Button>
@@ -506,7 +538,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
                 variant="ghost"
                 size="sm"
                 icon="refresh"
-                onClick={() => setConfirm("card-token")}
+                onClick={() => openConfirm("card-token")}
               >
                 بازتولید توکن کارت
               </Button>
@@ -637,7 +669,11 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
 
       <Modal
         open={confirm !== null}
-        onClose={() => setConfirm(null)}
+        onClose={() => {
+          if (accountBusy) return;
+          setConfirm(null);
+        }}
+        busy={accountBusy}
         title={
           confirm === "card-token"
             ? "بازتولید توکن کارت عضویت"
@@ -652,7 +688,12 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
         description={`${student.firstName} ${student.lastName}`}
         footer={
           <>
-            <Button type="button" variant="ghost" onClick={() => setConfirm(null)}>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setConfirm(null)}
+              disabled={accountBusy}
+            >
               انصراف
             </Button>
             <Button
@@ -666,9 +707,12 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
                       ? "danger"
                       : "success"
               }
-              loading={accountFetcher.state !== "idle"}
+              loading={accountBusy}
               onClick={() => {
                 if (!confirm) return;
+                awaitingAccount.current = true;
+                baselineAccount.current = accountFetcher.data;
+                setAccountResult(null);
                 accountFetcher.submit(
                   {
                     intent:
@@ -683,29 +727,45 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
                   },
                   { method: "post" },
                 );
-                setConfirm(null);
               }}
             >
               {confirm === "delete"
                 ? "حذف قطعی"
                 : confirm === "card-token"
                   ? "بازتولید توکن"
-                  : "تأیید"}
+                  : confirm === "reset"
+                    ? "بازنشانی"
+                    : student.isActive
+                      ? "غیرفعال کن"
+                      : "فعال کن"}
             </Button>
           </>
         }
       >
-        <Alert tone="warning">
-          {confirm === "card-token"
-            ? "توکن فعلی کارت و لینک ثبت سریع آن فوراً باطل می‌شوند. کارت‌های چاپ‌شده و لینک‌های قبلی دیگر کار نمی‌کنند و باید کارت جدید چاپ شود. این عملیات در گزارش رویدادها ثبت می‌شود."
-            : confirm === "reset"
-              ? "رمز عبور به کد ملی بازنشانی می‌شود و نشست‌های فعال بسته می‌شود."
-              : confirm === "delete"
-                ? "این عضو همراه با تمام سوابق حضور و پرداخت‌هایش برای همیشه حذف می‌شود. این عملیات قابل بازگشت نیست."
-                : student.isActive
-                  ? "عضو غیرفعال نمی‌تواند وارد شود و از فهرست حضور حذف می‌شود."
-                  : "عضو دوباره می‌تواند وارد شود. شماره صندلی باید آزاد باشد."}
-        </Alert>
+        {confirm === "card-token" ? (
+          <Alert tone="warning">
+            توکن فعلی کارت و لینک ثبت سریع آن فوراً باطل می‌شوند. کارت‌های چاپ‌شده و لینک‌های قبلی دیگر کار نمی‌کنند و باید کارت جدید چاپ شود. این عملیات در گزارش رویدادها ثبت می‌شود.
+          </Alert>
+        ) : confirm === "reset" ? (
+          <Alert tone="warning">
+            رمز عبور این عضو به کد ملی بازنشانی می‌شود و باید بعد از ورود آن را تغییر دهد. نشست‌های فعال او بسته می‌شود.
+          </Alert>
+        ) : confirm === "delete" ? (
+          <Alert tone="warning">
+            این عضو همراه با تمام سوابق حضور، پرداخت‌ها، درخواست‌ها و رسیدهایش برای همیشه حذف می‌شود. این عملیات قابل بازگشت نیست.
+          </Alert>
+        ) : (
+          <Alert tone={student.isActive ? "warning" : "info"}>
+            {student.isActive
+              ? "با غیرفعال‌سازی، این عضو نمی‌تواند وارد شود و از فهرست حضور حذف می‌شود."
+              : "با فعال‌سازی، عضو می‌تواند دوباره وارد شود. شماره صندلی نباید توسط عضو فعال دیگری استفاده شود."}
+          </Alert>
+        )}
+        {accountResult && !accountResult.ok ? (
+          <Toast key={accountResult.error} tone="error" position="bottom-left" autoHideMs={7000}>
+            {accountResult.error}
+          </Toast>
+        ) : null}
       </Modal>
 
       <AddPaymentModal

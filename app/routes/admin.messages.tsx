@@ -1,7 +1,8 @@
 import type { Route } from "./+types/admin.messages";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Form, useFetcher } from "react-router";
 import { requireAdmin, mutationGuard, fail } from "~/.server/guards";
+import { clientIp } from "~/.server/session";
 import { listStudents } from "~/.server/services/students";
 import { getSettings } from "~/.server/services/settings";
 import { formatJalali } from "~/shared/date";
@@ -74,12 +75,13 @@ export async function action({ request }: Route.ActionArgs) {
   const service = await import("~/.server/services/messages");
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "create");
+  const ip = clientIp(request);
   if (!["create", "toggle", "delete"].includes(intent)) {
     return fail("درخواست نامعتبر است.");
   }
 
   if (intent === "delete") {
-    await service.deleteMessage(String(form.get("id") ?? ""), admin);
+    await service.deleteMessage(String(form.get("id") ?? ""), admin, ip);
     return { ok: true as const, message: "پیام حذف شد." } satisfies ActionResult;
   }
   if (intent === "toggle") {
@@ -87,6 +89,7 @@ export async function action({ request }: Route.ActionArgs) {
       String(form.get("id") ?? ""),
       String(form.get("active") ?? "true") === "true",
       admin,
+      ip,
     );
     return { ok: true as const, message: "وضعیت پیام تغییر کرد." } satisfies ActionResult;
   }
@@ -117,7 +120,7 @@ export async function action({ request }: Route.ActionArgs) {
   if (audience === "users" && userIds.length === 0) {
     return fail("حداقل یک عضو را انتخاب کنید.");
   }
-  await service.createMessage({ body, label, audience, userIds, admin });
+  await service.createMessage({ body, label, audience, userIds, admin, ip });
   return { ok: true as const, message: "پیام منتشر شد." } satisfies ActionResult;
 }
 
@@ -136,6 +139,20 @@ export default function AdminMessages({ loaderData, actionData }: Route.Componen
   const [search, setSearch] = useState("");
   const [gradeFilter, setGradeFilter] = useState("");
   const [recipientsFor, setRecipientsFor] = useState<AdminMessage | null>(null);
+  const [body, setBody] = useState("");
+
+  // A successful publish clears the composer back to its initial state so the
+  // previous message text and recipient selection do not linger.
+  useEffect(() => {
+    if (!actionData?.ok) return;
+    setBody("");
+    setLabel("normal");
+    setAudience("all");
+    setSelectedIds([]);
+    setSearch("");
+    setGradeFilter("");
+    setPickerOpen(false);
+  }, [actionData]);
 
   const visibleStudents = students.filter((student) => {
     const q = search.trim();
@@ -175,6 +192,8 @@ export default function AdminMessages({ loaderData, actionData }: Route.Componen
               id="message-body"
               name="body"
               rows={3}
+              value={body}
+              onChange={(event) => setBody(event.target.value)}
               placeholder="متن پیام خود را بنویسید…"
               required
             />

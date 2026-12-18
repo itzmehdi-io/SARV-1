@@ -238,6 +238,7 @@ export type RegistrationRequestListItem = {
   membershipStart: string | null;
   membershipEnd: string | null;
   createdAt: string;
+  updatedAt: string;
   reviewedAt: string | null;
 };
 

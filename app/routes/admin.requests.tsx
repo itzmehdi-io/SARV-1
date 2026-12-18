@@ -68,7 +68,15 @@ export default function AdminRequests({ loaderData }: Route.ComponentProps) {
         title="درخواست‌های ثبت نام"
         description="درخواست‌های ثبت نام و تمدید عضویت اعضا را بررسی، تایید یا رد کنید."
         actions={
-          <Badge tone={pendingCount > 0 ? "amber" : "green"} dot>
+          <Badge
+            tone={pendingCount > 0 ? "amber" : "green"}
+            dot
+            className={
+              pendingCount > 0
+                ? "!bg-warning-400 !text-warning-950 !ring-warning-500/40"
+                : undefined
+            }
+          >
             {toPersianDigits(pendingCount)} در انتظار بررسی
           </Badge>
         }
@@ -87,7 +95,17 @@ export default function AdminRequests({ loaderData }: Route.ComponentProps) {
         }
         options={FILTERS.map((filter) => ({
           value: filter.value,
-          label: filter.label,
+          label:
+            filter.value === "pending" ? (
+              <span className="inline-flex items-center gap-1.5">
+                {filter.label}
+                <span className="rounded-full bg-warning-400 px-1.5 text-[0.625rem] font-bold leading-4 text-warning-950">
+                  {toPersianDigits(pendingCount)}
+                </span>
+              </span>
+            ) : (
+              filter.label
+            ),
         }))}
         className="mb-4"
       />

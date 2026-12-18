@@ -94,9 +94,36 @@ export interface CopyButtonProps extends ButtonProps {
 
 const defaultCopy = (text: string) => navigator.clipboard.writeText(text);
 
+const JOINED_SCRIPT_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+
 /** Each letter keyed by its slot and glyph, so the shared prefix of the two
  *  labels ("Cop") stays put and only the letters that differ swap. */
 function Letters({ text, reduced }: { text: string; reduced: boolean }) {
+  // Arabic/Persian letters join and shape contextually; splitting them into
+  // one span per character breaks the connected word. Animate the whole label
+  // as a single unit for those scripts instead.
+  if (JOINED_SCRIPT_RE.test(text)) {
+    return (
+      <span className="relative inline-flex whitespace-nowrap">
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.span
+            key={text}
+            initial={
+              reduced ? { opacity: 0 } : { opacity: 0, filter: BLUR, y: 2 }
+            }
+            animate={{ opacity: 1, filter: "blur(0px)", y: 0 }}
+            exit={
+              reduced ? { opacity: 0 } : { opacity: 0, filter: BLUR, y: -2 }
+            }
+            transition={SPRING_SWAP}
+            className="inline-block whitespace-nowrap"
+          >
+            {text}
+          </motion.span>
+        </AnimatePresence>
+      </span>
+    );
+  }
   return (
     // layout="position" counter-scales the letters while the button's width
     // animates, so they never stretch.

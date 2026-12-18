@@ -4,7 +4,7 @@ import { Icon } from "../icons";
 import { BrandMark } from "../brand-mark";
 import { cn } from "../ui";
 import { toPersianDigits } from "~/shared/persian";
-import type { TourRole, WelcomeSlide } from "./types";
+import type { OnboardingCard, TourRole, WelcomeSlide } from "./types";
 import { Preview } from "./previews";
 
 const ROLE_LABEL: Record<TourRole, string> = {
@@ -16,6 +16,7 @@ export function Welcome({
   role,
   slides,
   userName,
+  card,
   onStart,
   onSkip,
 }: {
@@ -23,6 +24,8 @@ export function Welcome({
   slides: WelcomeSlide[];
   /** Shown on the sample membership card for the signed-in member. */
   userName?: string;
+  /** The real membership card previewed on the card slide. */
+  card?: OnboardingCard | null;
   onStart: () => void;
   onSkip: () => void;
 }) {
@@ -233,7 +236,7 @@ export function Welcome({
             {/* Animated preview (left column in RTL) */}
             <div className="relative hidden overflow-hidden bg-navy md:block">
               <div aria-hidden="true" className="sarv-stars pointer-events-none absolute inset-0 opacity-[0.05]" />
-              <Preview kind={slide.preview} userName={userName} />
+              <Preview kind={slide.preview} userName={userName} card={card} />
               <p className="absolute bottom-5 start-6 text-[0.6875rem] font-medium text-navy-200">
                 {ROLE_LABEL[role]} · کمپ مطالعاتی
               </p>
@@ -243,7 +246,7 @@ export function Welcome({
           {/* Mobile preview strip */}
           <div className="relative overflow-hidden bg-navy md:hidden">
             <div className="scale-[0.78]">
-              <Preview kind={slide.preview} userName={userName} />
+              <Preview kind={slide.preview} userName={userName} card={card} />
             </div>
           </div>
         </div>

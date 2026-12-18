@@ -1,6 +1,6 @@
 import type { Route } from "./+types/me.membership";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useFetcher, useRevalidator } from "react-router";
+import { Link, useFetcher, useRevalidator, useSearchParams } from "react-router";
 import { requireStudent, mutationGuard, zodFieldErrors } from "~/.server/guards";
 import { getSettings } from "~/.server/services/settings";
 import {
@@ -80,8 +80,10 @@ export async function loader({ request }: Route.LoaderArgs) {
     requests,
     pending: requests.find((row) => row.status === "pending") ?? null,
     today,
+    timezone: settings.timezone,
     disabledHalls: settings.disabledSeatHalls,
     welcome: new URL(request.url).searchParams.get("welcome") === "1",
+    newPayment: new URL(request.url).searchParams.get("newPayment") === "1",
     reapply: new URL(request.url).searchParams.get("reapply") === "1",
   };
 }
@@ -206,13 +208,16 @@ export function MembershipPage({
   loaderData: Route.ComponentProps["loaderData"];
   standalone?: boolean;
 }) {
-  const { membership, takenSeats, requests, pending, today, disabledHalls, welcome, reapply, user } =
+  const { membership, takenSeats, requests, pending, today, disabledHalls, welcome, newPayment, reapply, user } =
     loaderData;
   const fetcher = useFetcher<ActionResult>();
   const cancelFetcher = useFetcher<ActionResult>();
   const revalidator = useRevalidator();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const handled = useRef<ActionResult | null>(null);
+  const handledCancel = useRef<ActionResult | null>(null);
+  const fileJob = useRef(0);
+  const previousPendingId = useRef<string | null>(pending?.id ?? null);
 
   const taken = useMemo(() => new Set(takenSeats), [takenSeats]);
   const [seatNo, setSeatNo] = useState<number | null>(
@@ -224,6 +229,20 @@ export function MembershipPage({
   const [compressing, setCompressing] = useState(false);
   const [clientError, setClientError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [paymentNotice] = useState<string | null>(
+    newPayment
+      ? "برای ثبت پرداخت جدید، ابتدا صندلی خود را انتخاب کنید و سپس رسید پرداخت را بارگذاری کنید."
+      : null,
+  );
+  // Drop the one-shot query flag after reading it so a refresh (or coming
+  // back to this page later) does not replay the notice.
+  useEffect(() => {
+    if (!newPayment) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete("newPayment");
+    setSearchParams(next, { replace: true });
+  }, [newPayment, searchParams, setSearchParams]);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -231,6 +250,10 @@ export function MembershipPage({
     seatNo: number;
     hall: string | null;
   } | null>(null);
+  // Status refresh: after an admin approves, the member sees a success toast.
+  const [checking, setChecking] = useState(false);
+  const pendingBeforeRefresh = useRef<string | null>(null);
+  const sawLoading = useRef(false);
 
   const busy = fetcher.state !== "idle";
   const data = fetcher.data;
@@ -238,11 +261,70 @@ export function MembershipPage({
     ? SEAT_HALLS.find((hall) => hall.id === hallForSeat(seatNo))?.name ?? null
     : null;
 
+  function refreshStatus() {
+    pendingBeforeRefresh.current = pending?.id ?? null;
+    sawLoading.current = false;
+    setChecking(true);
+    revalidator.revalidate();
+  }
+
+  // Wait for the revalidation to actually run (loading → idle) before reading
+  // the refreshed request list, so the click's own render does not end it early.
+  useEffect(() => {
+    if (!checking) return;
+    if (revalidator.state === "loading") {
+      sawLoading.current = true;
+      return;
+    }
+    if (revalidator.state !== "idle" || !sawLoading.current) return;
+    sawLoading.current = false;
+    setChecking(false);
+    const requestId = pendingBeforeRefresh.current;
+    pendingBeforeRefresh.current = null;
+    if (!requestId) return;
+    const latest = requests.find((row) => row.id === requestId);
+    if (!latest || latest.status !== "pending") {
+      setSubmitted(null);
+    }
+    if (latest?.status === "approved") {
+      setSuccess("درخواست شما با موفقیت تایید شد");
+    } else if (latest?.status !== "pending") {
+      setSuccess(null);
+    }
+  }, [revalidator.state, checking, requests]);
+
+  // When a pending request disappears from the loader (approved, rejected,
+  // cancelled, or removed), the local "submitted" card must not survive as a
+  // stale success state. An approval keeps the success toast set above.
+  useEffect(() => {
+    const previous = previousPendingId.current;
+    const current = pending?.id ?? null;
+    previousPendingId.current = current;
+    if (!previous || previous === current) return;
+    setSubmitted(null);
+    const resolved = requests.find((row) => row.id === previous);
+    if (resolved?.status !== "approved") {
+      setSuccess(null);
+    }
+  }, [pending?.id, requests]);
+
+  useEffect(() => {
+    const result = cancelFetcher.data;
+    if (!result || result === handledCancel.current) return;
+    handledCancel.current = result;
+    if (result.ok) {
+      setSubmitted(null);
+      setSuccess(null);
+    }
+  }, [cancelFetcher.data]);
+
   useEffect(() => {
     if (!data || data === handled.current) return;
     handled.current = data;
     setReviewOpen(false);
     if (data.ok) {
+      fileJob.current += 1;
+      setCompressing(false);
       setSuccess(data.message ?? "درخواست ثبت شد.");
       if (seatNo) setSubmitted({ seatNo, hall: hallName });
       setNote("");
@@ -296,20 +378,25 @@ export function MembershipPage({
   }, [taken, membership?.seatNo]);
 
   async function processFile(selected: File | null) {
+    const job = ++fileJob.current;
     setClientError(null);
     if (!selected) {
+      setCompressing(false);
       setFile(null);
       setPreview(null);
       return;
     }
     if (!["image/jpeg", "image/png", "image/webp"].includes(selected.type)) {
       setClientError("فقط تصویر JPG، PNG یا WebP قابل قبول است.");
+      setCompressing(false);
       setFile(null);
       setPreview(null);
       return;
     }
     setCompressing(true);
     const compressed = await compressImage(selected);
+    // A newer selection, clearFile, or successful submit invalidated this job.
+    if (job !== fileJob.current) return;
     setCompressing(false);
     if (compressed.size > MAX_RECEIPT_BYTES) {
       setClientError(
@@ -336,6 +423,8 @@ export function MembershipPage({
   }
 
   function clearFile() {
+    fileJob.current += 1;
+    setCompressing(false);
     setFile(null);
     setPreview(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -531,6 +620,17 @@ export function MembershipPage({
         </Alert>
       ) : null}
 
+      {paymentNotice ? (
+        <Toast
+          key="new-payment-notice"
+          tone="info"
+          position="bottom-left"
+          autoHideMs={8000}
+        >
+          {paymentNotice}
+        </Toast>
+      ) : null}
+
       {success ? (
         <Toast key={success} tone="success" position="bottom-left">
           {success}
@@ -592,7 +692,13 @@ export function MembershipPage({
             </div>
             <MembershipTimeline />
             <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" icon="list" onClick={() => revalidator.revalidate()}>
+              <Button
+                type="button"
+                variant="outline"
+                icon="list"
+                loading={checking}
+                onClick={refreshStatus}
+              >
                 به روزرسانی وضعیت
               </Button>
             </div>
@@ -608,16 +714,28 @@ export function MembershipPage({
           />
           <div className="space-y-4 p-4 sm:p-5">
             <MembershipTimeline />
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              icon="x"
-              disabled={cancelFetcher.state !== "idle"}
-              onClick={() => setCancelOpen(true)}
-            >
-              لغو درخواست
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                icon="list"
+                loading={checking}
+                onClick={refreshStatus}
+              >
+                به روزرسانی وضعیت
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                icon="x"
+                disabled={cancelFetcher.state !== "idle"}
+                onClick={() => setCancelOpen(true)}
+              >
+                لغو درخواست
+              </Button>
+            </div>
           </div>        </Card>
       ) : formVisible ? (
         <div className="mb-4 space-y-4">

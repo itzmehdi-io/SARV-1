@@ -5,6 +5,8 @@ import { Outlet, useLocation } from "react-router";
 import { requireStudent } from "~/.server/guards";
 import { getSettings } from "~/.server/services/settings";
 import { countStudentAttendance } from "~/.server/services/attendance";
+import { getStudent } from "~/.server/services/students";
+import { ensureCardToken } from "~/.server/services/registrations";
 import { todayLocalDate } from "~/shared/date";
 import { membershipState } from "~/shared/membership";
 import { PortalShell, type NavItem } from "~/components/shell";
@@ -37,15 +39,38 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (!membershipActive && pathname !== "/me/password") {
     throw redirect("/apply");
   }
-  const attendanceCount = membershipActive
-    ? await countStudentAttendance(user.studentId)
-    : 0;
+  const [attendanceCount, student] = await Promise.all([
+    membershipActive ? countStudentAttendance(user.studentId) : Promise.resolve(0),
+    getStudent(user.studentId),
+  ]);
+  const token =
+    student && student.seatNo > 0
+      ? await ensureCardToken(user.studentId)
+      : null;
+  // The member's real membership card, shown in the panel guide preview.
+  const origin = new URL(request.url).origin;
+  const card =
+    student && student.seatNo > 0 && token
+      ? {
+          firstName: student.firstName,
+          lastName: student.lastName,
+          nationalId: student.nationalId,
+          seatNo: student.seatNo,
+          grade: student.grade,
+          school: student.school,
+          membershipStart: student.membershipStart,
+          membershipEnd: student.membershipEnd,
+          token,
+          passUrl: `${origin}/pass/${token}`,
+        }
+      : null;
   return {
     user,
     campName: settings.campName,
     date,
     messages,
     firstPunchEnabled: membershipActive && attendanceCount === 0,
+    card,
   };
 }
 
@@ -60,7 +85,7 @@ const NAV: NavItem[] = [
 ];
 
 export default function MeLayout({ loaderData }: Route.ComponentProps) {
-  const { user, campName, date, messages, firstPunchEnabled } = loaderData;
+  const { user, campName, date, messages, firstPunchEnabled, card } = loaderData;
   const { pathname } = useLocation();
   // The card page is a clean print surface: no announcement banner there.
   const showBanners = pathname !== "/me/card";
@@ -85,6 +110,7 @@ export default function MeLayout({ loaderData }: Route.ComponentProps) {
       steps={MEMBER_STEPS}
       slides={MEMBER_SLIDES}
       secondary={secondary}
+      card={card}
       homePath="/me"
     >
       <PortalShell user={user} nav={NAV} campName={campName} date={date}>

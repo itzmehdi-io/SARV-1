@@ -93,6 +93,17 @@ function bodyOf(req) {
   return Readable.toWeb(limited);
 }
 
+function bareAddress(address) {
+  if (!address) return null;
+  return address.startsWith("::ffff:") ? address.slice(7) : address;
+}
+
+/** Only the local reverse proxy (nginx) is allowed to supply client headers. */
+function isLoopback(address) {
+  const ip = bareAddress(address);
+  return Boolean(ip && (ip === "::1" || ip.startsWith("127.")));
+}
+
 function forwardHeaders(req) {
   const headers = new Headers();
   for (const [name, value] of Object.entries(req.headers)) {
@@ -103,10 +114,21 @@ function forwardHeaders(req) {
       headers.set(name, value);
     }
   }
-  // Without a proxy in front, give the app a client address to log; behind
-  // nginx the header is already there and we must not invent a second one.
-  if (!headers.has("X-Forwarded-For") && req.socket.remoteAddress) {
-    headers.set("X-Forwarded-For", req.socket.remoteAddress);
+  const peer = bareAddress(req.socket.remoteAddress);
+  if (isLoopback(req.socket.remoteAddress)) {
+    // Behind nginx X-Forwarded-For is already replaced with the real client;
+    // never invent a second one when it is present.
+    if (!headers.has("X-Forwarded-For") && peer) {
+      headers.set("X-Forwarded-For", peer);
+    }
+  } else {
+    // A direct connection controls its own proxy headers: replace them with
+    // the socket address so a caller cannot spoof the audit log, rate limiter
+    // or WebSocket authorize step.
+    if (peer) headers.set("X-Forwarded-For", peer);
+    else headers.delete("X-Forwarded-For");
+    headers.delete("CF-Connecting-IP");
+    headers.delete("X-Real-IP");
   }
   return headers;
 }
@@ -193,13 +215,15 @@ function headerOf(req, name) {
   return value ?? null;
 }
 
-/** Same precedence the app uses for `clientIp`: CF, then XFF, then socket. */
+/** Same precedence the app uses for `clientIp`, trusted only from the proxy. */
 function clientIpOf(req) {
-  const cf = headerOf(req, "cf-connecting-ip");
-  if (cf) return cf.split(",")[0].trim();
-  const forwarded = headerOf(req, "x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
-  return req.socket.remoteAddress ?? "local";
+  if (isLoopback(req.socket.remoteAddress)) {
+    const forwarded = headerOf(req, "x-forwarded-for");
+    if (forwarded) return forwarded.split(",")[0].trim();
+    const cf = headerOf(req, "cf-connecting-ip");
+    if (cf) return cf.split(",")[0].trim();
+  }
+  return bareAddress(req.socket.remoteAddress) ?? "local";
 }
 
 /**
@@ -290,9 +314,11 @@ async function handleUpgrade(req, socket, head) {
 
 const server = createServer(async (req, res) => {
   try {
-    const forwardedProto = String(req.headers["x-forwarded-proto"] ?? "")
-      .split(",")[0]
-      .trim();
+    const forwardedProto = isLoopback(req.socket.remoteAddress)
+      ? String(req.headers["x-forwarded-proto"] ?? "")
+          .split(",")[0]
+          .trim()
+      : "";
     const isHttps =
       forwardedProto === "https" ||
       (!forwardedProto && req.socket.encrypted === true);
