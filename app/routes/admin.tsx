@@ -38,6 +38,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     membershipEnd: defaultMembershipEnd(date),
     token: sampleToken,
     passUrl: `${origin}/pass/${sampleToken}`,
+    blurName: true,
   };
   return {
     user,
@@ -52,7 +53,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 const NAV: NavItem[] = [
   { to: "/admin", label: "داشبورد", icon: "home", end: true },
   { to: "/admin/students", label: "اعضا", icon: "users" },
-  { to: "/admin/requests", label: "درخواست‌ها", icon: "ticket" },
+  { to: "/admin/requests", label: "درخواست‌ها", icon: "ticket", badgeTone: "amber" },
   { to: "/admin/attendance", label: "حضور", icon: "clock" },
   { to: "/admin/seats", label: "صندلی‌ها", icon: "seat" },
   { to: "/admin/payments", label: "پرداخت‌ها", icon: "card" },

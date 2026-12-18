@@ -1,5 +1,6 @@
 import type { Route } from "./+types/apply";
 import { redirect } from "react-router";
+import { localDateString } from "~/shared/date";
 import { membershipState } from "~/shared/membership";
 import {
   MembershipPage,
@@ -23,8 +24,23 @@ export async function loader(args: Route.LoaderArgs) {
     membershipState(data.membership.start, data.membership.end, data.today)
       .state === "active"
   ) {
-    const approved = data.requests.some((row) => row.status === "approved");
-    throw redirect(approved ? "/me?approved=1" : "/me");
+    // The request list groups pending first, so `some(approved)` would also
+    // match an old approval (or an active member's pending renewal). Only a
+    // fresh approval of the newest request, with nothing pending, gets the
+    // success toast on the dashboard.
+    const latest = [...data.requests].sort(
+      (a, b) =>
+        b.createdAt.localeCompare(a.createdAt) ||
+        b.updatedAt.localeCompare(a.updatedAt),
+    )[0];
+    const approvedToday = Boolean(
+      latest &&
+        latest.status === "approved" &&
+        !data.pending &&
+        latest.reviewedAt &&
+        localDateString(latest.reviewedAt, data.timezone) === data.today,
+    );
+    throw redirect(approvedToday ? "/me?approved=1" : "/me");
   }
   return data;
 }

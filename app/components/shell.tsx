@@ -82,6 +82,7 @@ export type NavItem = {
   icon: IconName;
   end?: boolean;
   badge?: number;
+  badgeTone?: "amber";
 };
 
 function NavList({
@@ -126,9 +127,13 @@ function NavList({
                   <span
                     className={cn(
                       "min-w-5 rounded-full px-1.5 py-0.5 text-center text-[0.625rem] font-bold leading-4",
-                      isActive
-                        ? "sarv-nav-badge"
-                        : "bg-white/15 text-white",
+                      item.badgeTone === "amber"
+                        ? isActive
+                          ? "bg-warning-400 text-warning-950"
+                          : "bg-warning-400 text-warning-950 shadow-[0_0_0_1px_rgba(255,255,255,0.2)]"
+                        : isActive
+                          ? "sarv-nav-badge"
+                          : "bg-white/15 text-white",
                     )}
                   >
                     {toPersianDigits(item.badge)}
@@ -305,7 +310,7 @@ export function PortalShell({
       ) : null}
 
       {/* ── Desktop sidebar (right column in RTL) ───────────────────────── */}
-      <aside className="no-print relative sticky top-0 hidden h-screen flex-col overflow-hidden bg-navy text-white lg:flex">
+      <aside className="no-print sticky top-0 hidden h-screen flex-col overflow-hidden bg-navy text-white lg:flex">
         {/* Faded star lattice along the bottom quarter of the menu. */}
         <div
           aria-hidden="true"

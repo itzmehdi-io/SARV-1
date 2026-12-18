@@ -161,7 +161,14 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
               icon="ticket"
               action={
                 <div className="flex items-center gap-2">
-                  <Badge tone="amber">
+                  <Badge
+                    tone={pendingCount > 0 ? "amber" : "green"}
+                    className={
+                      pendingCount > 0
+                        ? "!bg-warning-400 !text-warning-950 !ring-warning-500/40"
+                        : undefined
+                    }
+                  >
                     {toPersianDigits(pendingCount)} در انتظار
                   </Badge>
                   <Link

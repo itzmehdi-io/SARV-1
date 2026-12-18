@@ -397,6 +397,15 @@ export async function punchStudent(
   const manual = Boolean(timeInput);
   const chosenTime = manual ? timeInput! : currentTime;
 
+  if (action.startsWith("entry") && chosenTime === "24:00") {
+    return {
+      ok: false,
+      error: "ساعت ورود نمی‌تواند ۲۴:۰۰ باشد.",
+      state: before,
+      date,
+    };
+  }
+
   // A day the camp is closed accepts no self-service punch at all — not even
   // with a manually entered time. Only an admin at the desk (byAdmin) can
   // record attendance on such a day.
@@ -409,25 +418,36 @@ export async function punchStudent(
     };
   }
 
-  // On an active day a submitted time is a manual correction: it may be
-  // outside working hours, but it must never point to the future.
-  if (!manual && !options.byAdmin) {
-    const nowMinutes = clockToMinutes(currentTime);
-    if (nowMinutes < clockToMinutes(workDay.start)) {
+  // On an active day every self-service punch must land inside the working
+  // window. This applies to manual corrections as well; an admin at the desk
+  // (byAdmin) is the only one exempt.
+  if (!options.byAdmin) {
+    if (manual && !isWithinWorkHours(workDay, chosenTime)) {
       return {
         ok: false,
-        error: "ساعت کاری امروز هنوز شروع نشده است.",
+        error: `زمان ثبت باید داخل بازه ساعت کاری امروز (${workDay.start} تا ${workDay.end}) باشد.`,
         state: before,
         date,
       };
     }
-    if (nowMinutes >= clockToMinutes(workDay.end)) {
-      return {
-        ok: false,
-        error: "ساعت کاری امروز به اتمام رسیده است.",
-        state: before,
-        date,
-      };
+    if (!manual) {
+      const nowMinutes = clockToMinutes(currentTime);
+      if (nowMinutes < clockToMinutes(workDay.start)) {
+        return {
+          ok: false,
+          error: "ساعت کاری امروز هنوز شروع نشده است.",
+          state: before,
+          date,
+        };
+      }
+      if (nowMinutes >= clockToMinutes(workDay.end)) {
+        return {
+          ok: false,
+          error: "ساعت کاری امروز به اتمام رسیده است.",
+          state: before,
+          date,
+        };
+      }
     }
   }
 
@@ -615,7 +635,11 @@ export async function adminCreateAttendance(
     exitTime?: string;
   },
   admin: AdminSessionUser,
+  ip?: string,
 ): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  if (input.entryTime === "24:00") {
+    return { ok: false, error: "ساعت ورود نمی‌تواند ۲۴:۰۰ باشد." };
+  }
   const settings = await getSettings();
   const student = await getBasicStudent(input.studentId);
   if (!student) return { ok: false, error: "عضو پیدا نشد." };
@@ -670,9 +694,13 @@ export async function adminCreateAttendance(
   }
 
   const now = new Date();
+  // "Now" is resolved from the server clock, never from the browser's. The
+  // selected date is still honored, so a manual record for an earlier day gets
+  // the current clock time on that day.
+  const entryTime = input.entryTime || localTimeString(now, settings.timezone);
   const entryIso = zonedDateTimeToUtcIso(
     input.date,
-    input.entryTime,
+    entryTime,
     settings.timezone,
   );
   const exitIso = input.exitTime
@@ -682,7 +710,7 @@ export async function adminCreateAttendance(
   // Admin entries can be recorded for any day and outside working hours, but a
   // timestamp later than the server clock would poison present/minutes stats.
   if (
-    isFutureLocalDateTime(input.date, input.entryTime, settings.timezone, now) ||
+    isFutureLocalDateTime(input.date, entryTime, settings.timezone, now) ||
     (input.exitTime &&
       isFutureLocalDateTime(input.date, input.exitTime, settings.timezone, now))
   ) {
@@ -758,16 +786,27 @@ export async function adminCreateAttendance(
     action: "attendance.create",
     targetType: "attendance",
     targetId: id,
-    after: { ...input, entryIso, exitIso },
+    after: { ...input, entryTime, entryIso, exitIso },
+    ip,
   });
   await publishStudentRow(input.studentId, input.date);
   return { ok: true, id };
 }
 
 export async function adminUpdateAttendance(
-  input: { id: string; entryTime: string; exitTime?: string },
+  input: {
+    id: string;
+    entryTime: string;
+    exitTime?: string;
+    /** Stamp the exit with the server's current camp-local time. */
+    exitNow?: boolean;
+  },
   admin: AdminSessionUser,
+  ip?: string,
 ): Promise<{ ok: true; studentId: string; date: string } | { ok: false; error: string }> {
+  if (input.entryTime === "24:00") {
+    return { ok: false, error: "ساعت ورود نمی‌تواند ۲۴:۰۰ باشد." };
+  }
   const settings = await getSettings();
   const row = await env.DB.prepare(
     "SELECT id, student_id, local_date, slot, entry_at, exit_at, exit_source FROM attendance_sessions WHERE id = ?",
@@ -785,13 +824,16 @@ export async function adminUpdateAttendance(
   if (!row) return { ok: false, error: "رکورد پیدا نشد." };
 
   const now = new Date();
+  const exitTime = input.exitNow
+    ? localTimeString(now, settings.timezone)
+    : input.exitTime;
   const entryIso = zonedDateTimeToUtcIso(
     row.local_date,
     input.entryTime,
     settings.timezone,
   );
-  const exitIso = input.exitTime
-    ? zonedDateTimeToUtcIso(row.local_date, input.exitTime, settings.timezone)
+  const exitIso = exitTime
+    ? zonedDateTimeToUtcIso(row.local_date, exitTime, settings.timezone)
     : null;
 
   // Historical records are already in the past and stay editable; only the
@@ -803,10 +845,10 @@ export async function adminUpdateAttendance(
       settings.timezone,
       now,
     ) ||
-    (input.exitTime &&
+    (exitTime &&
       isFutureLocalDateTime(
         row.local_date,
-        input.exitTime,
+        exitTime,
         settings.timezone,
         now,
       ))
@@ -881,6 +923,7 @@ export async function adminUpdateAttendance(
     targetId: row.id,
     before: { entryAt: row.entry_at, exitAt: row.exit_at },
     after: { entryAt: entryIso, exitAt: exitIso },
+    ip,
   });
   await publishStudentRow(row.student_id, row.local_date);
   return { ok: true, studentId: row.student_id, date: row.local_date };
@@ -889,6 +932,7 @@ export async function adminUpdateAttendance(
 export async function adminDeleteAttendance(
   id: string,
   admin: AdminSessionUser,
+  ip?: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const row = await env.DB.prepare(
     "SELECT id, student_id, local_date, slot, entry_at, exit_at FROM attendance_sessions WHERE id = ?",
@@ -940,6 +984,7 @@ export async function adminDeleteAttendance(
       entryAt: row.entry_at,
       exitAt: row.exit_at,
     },
+    ip,
   });
   await publishStudentRow(row.student_id, row.local_date);
   return { ok: true };
@@ -1030,6 +1075,7 @@ export async function approvePunch(
   id: string,
   action: PunchAction,
   admin: AdminSessionUser,
+  ip?: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const row = await env.DB.prepare(
     `SELECT id, student_id, local_date, slot, entry_at, exit_at,
@@ -1071,6 +1117,7 @@ export async function approvePunch(
     targetId: id,
     before: { action, status: "pending" },
     after: { action, status: "approved" },
+    ip,
   });
   await publishStudentRow(row.student_id, row.local_date);
   return { ok: true };
@@ -1080,6 +1127,7 @@ export async function rejectPunch(
   id: string,
   action: PunchAction,
   admin: AdminSessionUser,
+  ip?: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const row = await env.DB.prepare(
     `SELECT id, student_id, local_date, slot, entry_at, exit_at,
@@ -1134,6 +1182,7 @@ export async function rejectPunch(
     targetId: id,
     before: { action, status: "pending" },
     after: { action, status: "rejected" },
+    ip,
   });
   await publishStudentRow(row.student_id, row.local_date);
   return { ok: true };

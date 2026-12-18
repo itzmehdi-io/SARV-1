@@ -43,6 +43,8 @@ export type OnboardingCard = {
   membershipEnd: string | null;
   token: string;
   passUrl: string;
+  /** Demo cards hide the sample holder's name, like real member data. */
+  blurName?: boolean;
 };
 
 /** A one-off tour that runs separately from the main panel guide. */

@@ -5,7 +5,7 @@ import { getSettings } from "~/.server/services/settings";
 import { consumeRateLimit } from "~/.server/realtime/rate-limit";
 import { clientIp } from "~/.server/session";
 import { ACTION_LABELS, nextActionLabel } from "~/shared/attendance";
-import { localDateString, localTimeString } from "~/shared/date";
+import { localDateString } from "~/shared/date";
 import { punchSchema } from "~/shared/schemas";
 import type { PunchAction } from "~/shared/types";
 
@@ -144,16 +144,12 @@ export async function action({ request }: { request: Request }): Promise<Respons
       return json({ ok: false, error: "درخواست نامعتبر است." }, 400);
     }
 
-    // Pass the server's own local time so the punch counts as a manual
-    // correction: it is exactly "now", but it is not blocked when the camp is
-    // outside working hours — an admin standing at the door decides that.
-    const now = new Date();
-    const time = localTimeString(now, settings.timezone);
-
+    // An empty time lets the service stamp its own current clock; an admin
+    // standing at the door may still record outside the member work window.
     const result = await punchStudent(
       student.id,
       parsed.data.action as PunchAction,
-      time,
+      "",
       { byAdmin: true },
     );
 

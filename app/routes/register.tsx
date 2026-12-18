@@ -11,7 +11,10 @@ import {
   createSession,
   getSessionUser,
 } from "~/.server/session";
-import { consumeRateLimit } from "~/.server/realtime/rate-limit";
+import {
+  consumeRateLimit,
+  resetRateLimit,
+} from "~/.server/realtime/rate-limit";
 import {
   fail,
   mutationGuard,
@@ -36,11 +39,9 @@ export async function action({ request }: Route.ActionArgs) {
   const guard = mutationGuard(request);
   if (guard) return guard;
 
-  const limit = await consumeRateLimit(
-    `register:ip:${clientIp(request)}`,
-    5,
-    10 * 60 * 1000,
-  );
+  const ip = clientIp(request);
+  const rateKey = `register:ip:${ip}`;
+  const limit = await consumeRateLimit(rateKey, 5, 10 * 60 * 1000);
   if (!limit.allowed) {
     return fail(
       "تعداد ثبت‌نام‌های ناموفق زیاد است. چند دقیقه بعد دوباره تلاش کنید.",
@@ -62,10 +63,7 @@ export async function action({ request }: Route.ActionArgs) {
     });
   }
 
-  const result = await selfRegisterStudent(
-    { ...parsed.data },
-    clientIp(request),
-  );
+  const result = await selfRegisterStudent({ ...parsed.data }, ip);
   if (!result.ok) {
     return fail(
       result.error,
@@ -73,6 +71,8 @@ export async function action({ request }: Route.ActionArgs) {
     );
   }
 
+  // Only failed attempts should count toward the per-IP registration cap.
+  await resetRateLimit(rateKey);
   const session = await createSession("student", result.data.id, request);
   return redirect("/apply?welcome=1", {
     headers: { "Set-Cookie": session.cookie },

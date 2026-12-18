@@ -454,14 +454,18 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
     if (!byAdmin && !today.workDay.enabled) {
       return "کمپ مطالعاتی در این روز فعال نیست؛ ثبت ورود و خروج بسته است.";
     }
-    if (!manual && !byAdmin) {
-      if (!isWithinWorkHours(today.workDay, chosen)) {
-        return `زمان ${label} با زمان فعلی باید داخل بازه ساعت کاری (${toPersianDigits(today.workDay.start)} تا ${toPersianDigits(today.workDay.end)}) باشد؛ برای ثبت خارج از این بازه از «ورود دستی زمان» استفاده کنید.`;
-      }
-    } else if (
+    if (action.startsWith("entry") && chosen === "24:00") {
+      return "ساعت ورود نمی‌تواند ۲۴:۰۰ باشد.";
+    }
+    if (!byAdmin && !isWithinWorkHours(today.workDay, chosen)) {
+      return manual
+        ? `زمان ${label} باید داخل بازه ساعت کاری (${toPersianDigits(today.workDay.start)} تا ${toPersianDigits(today.workDay.end)}) باشد.`
+        : `زمان ${label} با زمان فعلی باید داخل بازه ساعت کاری (${toPersianDigits(today.workDay.start)} تا ${toPersianDigits(today.workDay.end)}) باشد.`;
+    }
+    if (
       clockToMinutes(chosen) > clockToMinutes(currentTimeInZone(today.timeZone))
     ) {
-      return "زمان دستی نمی‌تواند بعد از زمان فعلی باشد.";
+      return "زمان ثبت نمی‌تواند بعد از زمان فعلی باشد.";
     }
 
     const chosenMinutes = clockToMinutes(chosen);
@@ -491,22 +495,23 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
 
   function punch() {
     if (!modalAction || sending) return;
-    const now = currentTimeInZone(today.timeZone);
-    const chosen = manual ? manualTime : now;
-    const problem = validatePunch(modalAction, chosen);
-    if (problem) {
-      setError(problem);
-      return;
+    // "Now" is intentionally submitted empty so the server resolves it from
+    // its own clock (an admin at the desk never depends on the browser clock).
+    // Only a manual time is validated and sent explicitly here; the server
+    // repeats all checks for every request.
+    if (manual) {
+      const problem = validatePunch(modalAction, manualTime);
+      if (problem) {
+        setError(problem);
+        return;
+      }
     }
     setError(null);
     setMessage(null);
     fetcher.submit(
       {
         action: modalAction,
-        // An admin punch is sent with the server-local time so the working
-        // hours window cannot block a punch recorded at the desk, exactly like
-        // the card scanner does.
-        time: manual || byAdmin ? chosen : "",
+        time: manual ? manualTime : "",
       },
       { method: "post", encType: "application/json" },
     );
@@ -548,10 +553,9 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
             </Alert>
           ) : today.workDay.enabled ? (
             <Alert tone="info">
-              ثبت با «زمان فعلی» فقط بین ساعت {toPersianDigits(today.workDay.start)}{" "}
-              تا {toPersianDigits(today.workDay.end)} ممکن است. ثبت دستی زمان در
-              هر ساعتی از امروز (خارج از این بازه) ممکن است؛ فقط نباید بعد از
-              زمان فعلی باشد.
+              ثبت با «زمان فعلی» و «ورود دستی زمان» فقط داخل بازه ساعت کاری (
+              {toPersianDigits(today.workDay.start)} تا{" "}
+              {toPersianDigits(today.workDay.end)}) ممکن است.
             </Alert>
           ) : (
             <Alert tone="warning">
@@ -576,7 +580,7 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
               title={
                 currentTimeAllowed
                   ? undefined
-                  : "زمان فعلی خارج از بازه مجاز است؛ از ثبت دستی زمان استفاده کنید."
+                  : "زمان فعلی خارج از بازه ساعت کاری است."
               }
               aria-pressed={!manual}
               className={!manual
@@ -616,7 +620,10 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
                   ariaLabel={"زمان " + label}
                 />
               </div>
-              <p className="mt-2 text-[0.625rem] text-ink-500">قالب ۲۴ ساعته است؛ مثال: {toPersianDigits("14:30")}</p>
+              <p className="mt-2 text-[0.625rem] text-ink-500">
+                قالب ۲۴ ساعته است؛ زمان باید داخل بازه ساعت کاری امروز باشد؛
+                مثال: {toPersianDigits("14:30")}
+              </p>
             </div>
           ) : (
             <div className="rounded-xl border border-ink-200 bg-ink-50/50 p-3 text-center text-xs text-ink-600">

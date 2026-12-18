@@ -20,7 +20,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const origin = new URL(request.url).origin;
 
   return {
-    student,
+    // The print view never displays the recoverable password.
+    student: { ...student, passwordPlain: null },
     token,
     passUrl: token ? `${origin}/pass/${token}` : null,
   };

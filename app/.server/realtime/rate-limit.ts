@@ -27,18 +27,22 @@ const SWEEP_AT = 2_000;
 
 const MAX_BUCKETS = 10_000;
 
-function sweep(now: number): void {
-  if (buckets.size < SWEEP_AT) return;
+/** Never scan the whole map on every insert while it is filling up. */
+const SWEEP_INTERVAL_MS = 1_000;
+
+let lastSweepAt = 0;
+
+/**
+ * Drops only buckets whose window has already ended. Active buckets are never
+ * evicted: evicting them would reset a caller's counter early and turn the
+ * hard cap into a rate-limit bypass. When the cap is reached with every
+ * bucket still active, callers fail closed instead.
+ */
+function sweepExpired(now: number): void {
   for (const [key, bucket] of buckets) {
     if (bucket.resetAt <= now) buckets.delete(key);
   }
-  // Hard cap: unique usernames/IPs must not grow the map without bound
-  // inside a window. Evict oldest-inserted buckets first.
-  while (buckets.size > MAX_BUCKETS) {
-    const oldest = buckets.keys().next().value;
-    if (oldest === undefined) break;
-    buckets.delete(oldest);
-  }
+  lastSweepAt = now;
 }
 
 export async function consumeRateLimit(
@@ -51,8 +55,13 @@ export async function consumeRateLimit(
     const bucket = buckets.get(key);
 
     if (!bucket || bucket.resetAt <= now) {
+      if (buckets.size >= SWEEP_AT && now - lastSweepAt >= SWEEP_INTERVAL_MS) {
+        sweepExpired(now);
+      }
+      if (!buckets.has(key) && buckets.size >= MAX_BUCKETS) {
+        return { allowed: false, remaining: 0, retryAfterMs: 30_000 };
+      }
       buckets.set(key, { count: 1, resetAt: now + windowMs });
-      sweep(now);
       return { allowed: true, remaining: Math.max(0, limit - 1), retryAfterMs: 0 };
     }
 
@@ -89,4 +98,5 @@ export async function resetRateLimit(key: string): Promise<void> {
 /** Test hook: drops every bucket so cases start from a clean window. */
 export function resetAllRateLimits(): void {
   buckets.clear();
+  lastSweepAt = 0;
 }

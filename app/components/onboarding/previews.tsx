@@ -138,7 +138,11 @@ function CardPreview({
   if (card) {
     return (
       <div className="onboard-float w-full max-w-[340px]">
-        <MembershipCard student={card} passUrl={card.passUrl} />
+        <MembershipCard
+          student={card}
+          passUrl={card.passUrl}
+          blurName={card.blurName}
+        />
       </div>
     );
   }

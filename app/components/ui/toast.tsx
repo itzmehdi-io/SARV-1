@@ -4,6 +4,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -16,8 +17,33 @@ type ToastTone = "success" | "error" | "info" | "warning";
 
 const toastHosts = new Map<ToastPosition, HTMLElement>();
 const activeToasts = new Map<string, number>();
+const toastListeners = new Set<() => void>();
 const MAX_VISIBLE_TOASTS = 3;
 let toastSeq = 0;
+let toastRevision = 0;
+
+function subscribeToastStore(listener: () => void) {
+  toastListeners.add(listener);
+  return () => {
+    toastListeners.delete(listener);
+  };
+}
+
+function getToastRevision() {
+  return toastRevision;
+}
+
+/** Wake suppressed toasts so a freed slot or dedupe key can be claimed. */
+function notifyToastChange() {
+  toastRevision += 1;
+  for (const listener of toastListeners) listener();
+}
+
+function releaseToast(key: string, instance: number) {
+  if (activeToasts.get(key) !== instance) return;
+  activeToasts.delete(key);
+  notifyToastChange();
+}
 
 function flattenText(node: ReactNode): string {
   if (node == null || typeof node === "boolean") return "";
@@ -84,7 +110,12 @@ export function Toast({
   const orderRef = useRef(0);
   const instanceRef = useRef(0);
   if (orderRef.current === 0) orderRef.current = ++toastSeq;
-  if (instanceRef.current === 0) instanceRef.current = toastSeq;
+  if (instanceRef.current === 0) instanceRef.current = orderRef.current;
+  const revision = useSyncExternalStore(
+    subscribeToastStore,
+    getToastRevision,
+    getToastRevision,
+  );
 
   const dedupeKey = useMemo(
     () =>
@@ -96,8 +127,27 @@ export function Toast({
     setHost(getToastHost(position));
   }, [position]);
 
-  // Repeated messages and excess toasts are suppressed instead of stacking.
+  // New content in a reused Toast starts visible again instead of inheriting
+  // the previous message's hidden/dismissed state.
   useEffect(() => {
+    setHidden(false);
+    setSuppressed(false);
+  }, [dedupeKey]);
+
+  // A hidden toast is no longer occupying a dedupe key or a visible slot.
+  useEffect(() => {
+    if (hidden) releaseToast(dedupeKey, instanceRef.current);
+  }, [hidden, dedupeKey]);
+
+  // Release on dedupeKey change and unmount so suppressed toasts can retry.
+  useEffect(() => {
+    return () => releaseToast(dedupeKey, instanceRef.current);
+  }, [dedupeKey]);
+
+  // Repeated messages and excess toasts are suppressed instead of stacking,
+  // but they stay mounted and retry whenever the registry changes.
+  useEffect(() => {
+    if (hidden) return;
     const owner = activeToasts.get(dedupeKey);
     if (owner && owner !== instanceRef.current) {
       setSuppressed(true);
@@ -107,21 +157,15 @@ export function Toast({
       setSuppressed(true);
       return;
     }
+    if (!owner) activeToasts.set(dedupeKey, instanceRef.current);
     setSuppressed(false);
-    activeToasts.set(dedupeKey, instanceRef.current);
-    return () => {
-      if (activeToasts.get(dedupeKey) === instanceRef.current) {
-        activeToasts.delete(dedupeKey);
-      }
-    };
-  }, [dedupeKey]);
+  }, [dedupeKey, hidden, revision]);
 
   useEffect(() => {
-    setHidden(false);
-    if (!autoHideMs || paused || suppressed) return;
+    if (!autoHideMs || paused || suppressed || hidden) return;
     const timer = window.setTimeout(() => setHidden(true), autoHideMs);
     return () => window.clearTimeout(timer);
-  }, [autoHideMs, paused, suppressed]);
+  }, [autoHideMs, paused, suppressed, hidden, dedupeKey]);
 
   if (hidden || suppressed) return null;
 

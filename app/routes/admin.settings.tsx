@@ -1,6 +1,6 @@
 import type { Route } from "./+types/admin.settings";
 import { useEffect, useState } from "react";
-import { Form, useFetcher, useRevalidator } from "react-router";
+import { Form, useBlocker, useFetcher, useRevalidator } from "react-router";
 import { requireAdmin, mutationGuard, fail, zodFieldErrors } from "~/.server/guards";
 import { getSettings, saveSettings } from "~/.server/services/settings";
 import { listStudentOptions } from "~/.server/services/students";
@@ -10,6 +10,7 @@ import {
   type PurgeKind,
 } from "~/.server/services/maintenance";
 import { logAudit } from "~/.server/services/audit";
+import { clientIp } from "~/.server/session";
 import { publishLive } from "~/.server/realtime/publish";
 import { todayLocalDate } from "~/shared/date";
 import { settingsSchema } from "~/shared/schemas";
@@ -53,6 +54,7 @@ export async function action({ request }: Route.ActionArgs) {
 
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
+  const ip = clientIp(request);
   if (intent === "purge") {
     if (!admin.isPrimary) {
       return fail("حذف دسته‌ای داده‌ها فقط توسط مدیر اصلی امکان‌پذیر است.");
@@ -66,7 +68,7 @@ export async function action({ request }: Route.ActionArgs) {
       kindRaw as PurgeKind,
       studentId,
       admin,
-      request.headers.get("CF-Connecting-IP") ?? undefined,
+      ip,
     );
     return result.ok
       ? {
@@ -129,6 +131,7 @@ export async function action({ request }: Route.ActionArgs) {
     targetType: "settings",
     before,
     after: parsed.data,
+    ip,
   });
   return { ok: true as const, message: "تنظیمات با موفقیت ذخیره شد." };
 }
@@ -163,6 +166,26 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
     settings.showPublicAttendance,
   );
   const [showSeats, setShowSeats] = useState(settings.showPublicSeats);
+  const [dirty, setDirty] = useState(false);
+  const markDirty = () => setDirty(true);
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      dirty && currentLocation.pathname !== nextLocation.pathname,
+  );
+
+  useEffect(() => {
+    if (actionData?.ok) setDirty(false);
+  }, [actionData]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const handler = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [dirty]);
 
   return (
     <div>
@@ -176,7 +199,13 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
         </Toast>
       ) : null}
 
-      <Form method="post" className="grid gap-4 lg:grid-cols-2">
+      <Form
+        id="settings-form"
+        method="post"
+        onChange={markDirty}
+        onInput={markDirty}
+        className="grid gap-4 lg:grid-cols-2"
+      >
         <div className="grid gap-4 lg:row-span-2 lg:grid-rows-subgrid">
           <Card className="overflow-hidden">
             <CardHeader title="مشخصات کمپ" description="در عنوان‌ها و صفحه اصلی نمایش داده می‌شود" icon="home" />
@@ -234,7 +263,10 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
               <div className="flex items-start gap-3 px-4 py-3.5 text-xs sm:px-5">
                 <GooSwitch
                   checked={showAttendance}
-                  onCheckedChange={setShowAttendance}
+                  onCheckedChange={(checked) => {
+                    setShowAttendance(checked);
+                    markDirty();
+                  }}
                   size="md"
                   className="mt-0.5 shrink-0"
                   aria-label="نمایش فهرست حاضرین امروز در صفحه اصلی"
@@ -251,7 +283,10 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
               <div className="flex items-start gap-3 px-4 py-3.5 text-xs sm:px-5">
                 <GooSwitch
                   checked={showSeats}
-                  onCheckedChange={setShowSeats}
+                  onCheckedChange={(checked) => {
+                    setShowSeats(checked);
+                    markDirty();
+                  }}
                   size="md"
                   className="mt-0.5 shrink-0"
                   aria-label="نمایش چیدمان صندلی‌های سالن در صفحه اصلی"
@@ -381,7 +416,10 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
               <div className="flex items-start gap-3 text-xs">
                 <GooSwitch
                   checked={approvalRequired}
-                  onCheckedChange={setApprovalRequired}
+                  onCheckedChange={(checked) => {
+                    setApprovalRequired(checked);
+                    markDirty();
+                  }}
                   size="md"
                   className="mt-0.5 shrink-0"
                   aria-label="الزام تایید ورود و خروج توسط مدیر"
@@ -432,7 +470,7 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
         <Card className="overflow-hidden lg:col-span-2" data-tour-id="settings-workhours">
             <CardHeader
               title="ساعت کاری"
-              description="روز فعال یعنی ثبت با زمان فعلی فقط داخل این بازه ممکن است. در روز غیرفعال، ثبت ورود و خروج اعضا به‌طور کامل بسته است (حتی با ورود دستی زمان)؛ فقط مدیر می‌تواند ثبت کند. پایان ۲۴:۰۰ به معنی نیمه‌شب است."
+              description="روز فعال یعنی ثبت اعضا (چه با زمان فعلی و چه با ورود دستی زمان) فقط داخل این بازه ممکن است. در روز غیرفعال، ثبت ورود و خروج اعضا به‌طور کامل بسته است؛ فقط مدیر می‌تواند ثبت کند. پایان ۲۴:۰۰ به معنی نیمه‌شب است."
               icon="clock"
             />
             <div className="divide-y divide-ink-100">
@@ -498,6 +536,48 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
           </Button>
         </div>
       </Form>
+
+      <Modal
+        open={blocker.state === "blocked"}
+        onClose={() => blocker.reset?.()}
+        title="تغییرات ذخیره‌نشده"
+        description="تغییرات تنظیمات هنوز ذخیره نشده‌اند."
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => blocker.reset?.()}
+            >
+              انصراف
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              onClick={() => blocker.proceed?.()}
+            >
+              خروج بدون ذخیره
+            </Button>
+            <Button
+              type="button"
+              icon="check"
+              onClick={() => {
+                blocker.reset?.();
+                (
+                  document.getElementById("settings-form") as HTMLFormElement | null
+                )?.requestSubmit();
+              }}
+            >
+              ذخیره تنظیمات
+            </Button>
+          </>
+        }
+      >
+        <Alert tone="warning">
+          اگر از این صفحه خارج شوید، تغییرات ذخیره‌نشده از بین می‌روند. برای
+          نگه‌داشتن آن‌ها روی «ذخیره تنظیمات» بزنید.
+        </Alert>
+      </Modal>
 
       <Card className="mt-4 overflow-hidden">
         <CardHeader

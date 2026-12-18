@@ -51,6 +51,7 @@ export async function action({ request }: Route.ActionArgs) {
   const form = await request.formData().catch(() => null);
   if (!form) return fail("درخواست نامعتبر است.");
   const intent = String(form.get("intent") ?? "");
+  const ip = clientIp(request);
 
   if (intent === "change-password") {
     const limit = await consumeRateLimit(
@@ -74,7 +75,7 @@ export async function action({ request }: Route.ActionArgs) {
         zodFieldErrors(parsed.error),
       );
     }
-    const result = await changeOwnAdminPassword(parsed.data, admin);
+    const result = await changeOwnAdminPassword(parsed.data, admin, ip);
     return result.ok
       ? { ok: true as const, message: "رمز عبور شما با موفقیت تغییر کرد." }
       : fail(
@@ -103,6 +104,7 @@ export async function action({ request }: Route.ActionArgs) {
         password: parsed.data.password,
       },
       admin,
+      ip,
     );
     return result.ok
       ? { ok: true as const, message: "مدیر جدید با موفقیت اضافه شد." }
@@ -134,6 +136,7 @@ export async function action({ request }: Route.ActionArgs) {
         password: parsed.data.password || undefined,
       },
       admin,
+      ip,
     );
     return result.ok
       ? {
@@ -152,7 +155,7 @@ export async function action({ request }: Route.ActionArgs) {
   if (intent === "delete") {
     const adminId = String(form.get("adminId") ?? "");
     if (!adminId) return fail("مدیر مشخص نشده است.");
-    const result = await deleteAdmin(adminId, admin);
+    const result = await deleteAdmin(adminId, admin, ip);
     return result.ok
       ? { ok: true as const, message: "مدیر حذف شد." }
       : fail(result.error);

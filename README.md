@@ -131,6 +131,7 @@ server {
         # جایگزین، نه افزودن: اپ اولین مقدار X-Forwarded-For را آدرس کلاینت
         # می‌داند، پس زنجیرهٔ الحاقیِ قابل‌جعل را قبول نمی‌کند.
         proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header CF-Connecting-IP "";
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_read_timeout 3600s;   # سوکت بین ping های ۳٠ ثانیه‌ای کلاینت
         proxy_send_timeout 3600s;
@@ -143,8 +144,10 @@ server {
 - اتصال WebSocket به `/api/public/live` از همین `location` رد می‌شود؛ بدون
   `Upgrade` و `Connection` تابلوی زنده خودکار به polling ۱۵ ثانیه‌ای برمی‌گردد
   و از کار نمی‌افتد.
-- پشت Cloudflare، `clientIp` اول `CF-Connecting-IP` (قابل جعل نیست) و بعد
-  `X-Forwarded-For` را می‌خواند.
+- `clientIp` اول `X-Forwarded-For` را می‌خواند (nginx آن را با `$remote_addr`
+  جایگزین می‌کند و هدر `CF-Connecting-IP` را پاک می‌کند) و بعد به
+  `CF-Connecting-IP` برمی‌گردد. `server.mjs` برای اتصال مستقیمِ غیرلوپ‌بک این
+  هدرها را با آدرس سوکت جایگزین می‌کند تا قابل جعل نباشند.
 - TLS هم در Cloudflare و هم در nginx تمام می‌شود؛ گواهی nginx با
   `certbot --nginx -d <domain>` تمدید می‌شود.
 

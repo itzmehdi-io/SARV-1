@@ -258,6 +258,9 @@ export async function listStudentOptions(): Promise<
 }
 
 async function seatTaken(seatNo: number, exceptId?: string): Promise<boolean> {
+  // Seat 0 means "not assigned yet"; many active members share it and it must
+  // never be treated as a taken seat.
+  if (seatNo <= 0) return false;
   const row = await env.DB.prepare(
     `SELECT id FROM students WHERE seat_no = ? AND is_active = 1 ${exceptId ? "AND id <> ?" : ""} LIMIT 1`,
   )

@@ -47,10 +47,13 @@ export function MembershipCard({
   student,
   passUrl,
   className,
+  blurName = false,
 }: {
   student: MembershipCardData;
   passUrl: string;
   className?: string;
+  /** Demo/preview cards blur the holder's name. */
+  blurName?: boolean;
 }) {
   const validityEnd = student.membershipEnd
     ? formatJalali(student.membershipEnd, "numeric")
@@ -105,7 +108,10 @@ export function MembershipCard({
           />
         </div>
 
-        <p className="sarv-card__name" title={fullName}>
+        <p
+          className={cn("sarv-card__name", blurName && "select-none blur-[5px]")}
+          title={blurName ? undefined : fullName}
+        >
           {fullName}
         </p>
 
@@ -114,14 +120,20 @@ export function MembershipCard({
           <div className="sarv-card__row">
             <span className="sarv-card__label">نام</span>
             <span aria-hidden="true" className="sarv-card__bar" />
-            <span className="sarv-card__value" title={student.firstName}>
+            <span
+              className={cn("sarv-card__value", blurName && "select-none blur-[5px]")}
+              title={blurName ? undefined : student.firstName}
+            >
               {student.firstName}
             </span>
           </div>
           <div className="sarv-card__row">
             <span className="sarv-card__label">نام خانوادگی</span>
             <span aria-hidden="true" className="sarv-card__bar" />
-            <span className="sarv-card__value" title={student.lastName}>
+            <span
+              className={cn("sarv-card__value", blurName && "select-none blur-[5px]")}
+              title={blurName ? undefined : student.lastName}
+            >
               {student.lastName}
             </span>
           </div>

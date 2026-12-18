@@ -1,6 +1,7 @@
 import type { Route } from "./+types/admin.students.new";
 import { redirect } from "react-router";
 import { requireAdmin, mutationGuard, fail, zodFieldErrors } from "~/.server/guards";
+import { clientIp } from "~/.server/session";
 import { createStudent } from "~/.server/services/students";
 import { getSettings } from "~/.server/services/settings";
 import { studentCreateSchema } from "~/shared/schemas";
@@ -55,6 +56,7 @@ export async function action({ request }: Route.ActionArgs) {
       school: parsed.data.school ?? null,
     },
     admin,
+    clientIp(request),
   );
 
   if (!result.ok) {
