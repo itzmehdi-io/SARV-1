@@ -72,7 +72,7 @@ npm run build && npm start
 | `npm run db:migrate` | اعمال همه مهاجرت‌های `drizzle/` روی فایل دیتابیس |
 | `npm run db:backup` | گرفتن نسخه پشتیبان از دیتابیس در `backups/` |
 | `node scripts/create-admin.ts <user> <pass> ["نام"]` | ساخت/به‌روزرسانی مدیر |
-| `node scripts/e2e-live.mjs` | تست سرتاسری تابلوی زنده (به سرور در حال اجرا نیاز دارد) |
+| `E2E_ALLOW_REMOTE=1 ADMIN_USER=… ADMIN_PASS=*** node scripts/e2e-live.mjs` | تست سرتاسری تابلوی زنده (به سرور در حال اجرا نیاز دارد) |
 | `npm test` | اجرای تست‌ها (Vitest) |
 
 ## استقرار روی سرور
@@ -289,7 +289,7 @@ cp backups/camp-attendance-<timestamp>.db data/camp-attendance.db
 
 ## عیب‌یابی
 
-- **اتصال زنده برقرار نمی‌شود**: مطمئن شوید پروکسی هدرهای `Upgrade` و `Connection` را forward می‌کند و پورت `/api/public/live` باز است. اگر اتصال شکست بخورد، تابلو به‌صورت خودکار به polling ۱۵ ثانیه‌ای برمی‌گردد؛ برای تست مستقیم `node scripts/e2e-live.mjs` را اجرا کنید.
+- **اتصال زنده برقرار نمی‌شود**: مطمئن شوید پروکسی هدرهای `Upgrade` و `Connection` را forward می‌کند و پورت `/api/public/live` باز است. اگر اتصال شکست بخورد، تابلو به‌صورت خودکار به polling ۱۵ ثانیه‌ای برمی‌گردد؛ برای تست مستقیم `E2E_ALLOW_REMOTE=1 ADMIN_USER=… ADMIN_PASS=*** node scripts/e2e-live.mjs` را اجرا کنید (بدون `E2E_ALLOW_REMOTE` فقط روی `localhost` اجرا می‌شود).
 - **ورود ناموفق پس از تغییر کد ملی**: نام کاربری همان کد ملی جدید است و رمز به کد ملی جدید بازنشانی می‌شود.
 - **تفاوت ساعت**: منطقه زمانی از تنظیمات خوانده می‌شود؛ مقادیر ذخیره‌شده در دیتابیس UTC هستند.
 - **ویندوز**: برای ارسال JSON از `Invoke-RestMethod` یا فایل بدنه استفاده کنید؛ `curl.exe` ویندوز در برخی نسخه‌ها با آرگومان‌های پیچیده مشکل دارد.
