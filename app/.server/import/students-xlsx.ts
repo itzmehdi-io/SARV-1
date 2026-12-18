@@ -35,15 +35,21 @@ function normalizeHeader(value: string): string {
     .trim();
 }
 
+function codePointOrEmpty(code: number): string {
+  if (!Number.isFinite(code) || code < 0 || code > 0x10ffff) return "";
+  if (code >= 0xd800 && code <= 0xdfff) return "";
+  return String.fromCodePoint(code);
+}
+
 function decodeXml(value: string): string {
   return value
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
+    .replace(/&#(\d+);/g, (_, code: string) => codePointOrEmpty(Number(code)))
     .replace(/&#x([0-9a-fA-F]+);/g, (_, code: string) =>
-      String.fromCodePoint(parseInt(code, 16)),
+      codePointOrEmpty(parseInt(code, 16)),
     )
     .replace(/&amp;/g, "&");
 }
@@ -65,6 +71,9 @@ function parseSharedStrings(files: Record<string, Uint8Array>): string[] {
   }
   return values;
 }
+
+const MAX_CELLS = 60_000;
+const MAX_ROWS = 5_000;
 
 function parseSheetCells(xml: string, shared: string[]): Map<string, string> {
   const cells = new Map<string, string>();
@@ -89,7 +98,12 @@ function parseSheetCells(xml: string, shared: string[]): Map<string, string> {
       }
     }
     value = value.trim();
-    if (value !== "") cells.set(ref, value);
+    if (value !== "") {
+      if (cells.size >= MAX_CELLS) {
+        throw new Error("فایل اکسل بیش از حد بزرگ است.");
+      }
+      cells.set(ref, value);
+    }
   }
   return cells;
 }
@@ -122,8 +136,18 @@ function cleanCell(value: string): string {
 export function parseStudentsXlsx(data: ArrayBuffer): ParsedStudentsFile {
   let files: Record<string, Uint8Array>;
   try {
-    files = unzipSync(new Uint8Array(data));
-  } catch {
+    // Only the sheet + shared strings are needed. Filtering by declared
+    // uncompressed size stops a zip bomb from expanding in memory: the
+    // 5 MB upload cap is the *compressed* size.
+    const MAX_ENTRY_BYTES = 20 * 1024 * 1024;
+    files = unzipSync(new Uint8Array(data), {
+      filter: (file) =>
+        (file.name === "xl/sharedStrings.xml" ||
+          /^xl\/worksheets\/sheet[^/]*\.xml$/.test(file.name)) &&
+        file.originalSize <= MAX_ENTRY_BYTES,
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("بیش از حد")) throw error;
     throw new Error("فایل اکسل معتبر نیست. لطفاً فایل xlsx دانلودشده از همین صفحه را استفاده کنید.");
   }
 
@@ -138,9 +162,16 @@ export function parseStudentsXlsx(data: ArrayBuffer): ParsedStudentsFile {
   const cells = parseSheetCells(xml, parseSharedStrings(files));
   if (cells.size === 0) return { rows: [], skipped: 0 };
 
-  const headerRow = Math.min(
-    ...Array.from(cells.keys()).map((ref) => rowIndex(ref)),
-  );
+  let headerRow = Number.POSITIVE_INFINITY;
+  let lastRow = 0;
+  for (const ref of cells.keys()) {
+    const row = rowIndex(ref);
+    if (row < headerRow) headerRow = row;
+    if (row > lastRow) lastRow = row;
+  }
+  if (lastRow - headerRow > MAX_ROWS) {
+    throw new Error("تعداد ردیف‌های فایل اکسل بیش از حد مجاز است.");
+  }
 
   const columnFor = new Map<keyof Omit<StudentImportRow, "rowNumber">, number>();
   for (const [ref, value] of cells) {
@@ -176,7 +207,6 @@ export function parseStudentsXlsx(data: ArrayBuffer): ParsedStudentsFile {
     }
   }
 
-  const lastRow = Math.max(...Array.from(cells.keys()).map((ref) => rowIndex(ref)));
   const rows: StudentImportRow[] = [];
   let skipped = 0;
 
@@ -184,7 +214,11 @@ export function parseStudentsXlsx(data: ArrayBuffer): ParsedStudentsFile {
     const get = (field: keyof Omit<StudentImportRow, "rowNumber">) => {
       const col = columnFor.get(field);
       if (col === undefined) return "";
-      const ref = `${String.fromCharCode(65 + col)}${row}`;
+      let letters = "";
+      for (let n = col + 1; n > 0; n = Math.floor((n - 1) / 26)) {
+        letters = String.fromCharCode(65 + ((n - 1) % 26)) + letters;
+      }
+      const ref = `${letters}${row}`;
       return cleanCell(cells.get(ref) ?? "");
     };
     const nationalIdRaw = get("nationalId");

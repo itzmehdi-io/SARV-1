@@ -13,16 +13,19 @@ import { CopyButton } from "~/components/dui/copy-button";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireStudent(request);
-  const [settings, student, token] = await Promise.all([
+  const [settings, student] = await Promise.all([
     getSettings(),
     getStudent(user.studentId),
-    ensureCardToken(user.studentId),
   ]);
+  const token =
+    student && student.seatNo > 0
+      ? await ensureCardToken(user.studentId)
+      : null;
   if (!student) throw new Response("عضو پیدا نشد", { status: 404 });
 
   const origin = new URL(request.url).origin;
   return {
-    student,
+    student: student ? { ...student, passwordPlain: null } : student,
     token,
     passUrl: token ? `${origin}/pass/${token}` : null,
     today: todayLocalDate(settings.timezone),

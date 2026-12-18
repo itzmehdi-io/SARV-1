@@ -100,8 +100,9 @@ export async function action({ request }: Route.ActionArgs) {
       "تلاش‌های ناموفق بیش از حد مجاز است. چند دقیقه بعد دوباره تلاش کنید.",
     );
   }
+  const userKey = /^\d{10}$/.test(normalized) ? normalized : lower;
   const userLimit = await consumeRateLimit(
-    `login:user:${lower || normalized}`,
+    `login:user:${userKey}`,
     10,
     10 * 60 * 1000,
   );
@@ -134,10 +135,9 @@ export async function action({ request }: Route.ActionArgs) {
     )
       .bind(new Date().toISOString(), admin.id)
       .run();
-    await Promise.all([
-      resetRateLimit(`login:ip:${clientIp(request)}`),
-      resetRateLimit(`login:user:${lower}`),
-    ]);
+    // Only the per-account bucket resets: clearing the IP bucket on success
+    // would let one valid account launder unlimited guesses from that IP.
+    await resetRateLimit(`login:user:${userKey}`);
     const target =
       passNext(next) ?? (next && next.startsWith("/admin") ? next : "/admin");
     return redirect(target, {
@@ -158,13 +158,13 @@ export async function action({ request }: Route.ActionArgs) {
     return fail("نام کاربری یا رمز عبور اشتباه است.");
   }
   const passwordOk = await verifyPassword(password, student.password_hash);
+  if (!passwordOk) {
+    return fail("نام کاربری یا رمز عبور اشتباه است.");
+  }
   if (!student.is_active) {
     return fail(
       "حساب شما غیرفعال شده است. برای پیگیری با مدیر کمپ تماس بگیرید.",
     );
-  }
-  if (!passwordOk) {
-    return fail("نام کاربری یا رمز عبور اشتباه است.");
   }
 
   const session = await createSession("student", student.id, request);
@@ -173,10 +173,7 @@ export async function action({ request }: Route.ActionArgs) {
   )
     .bind(new Date().toISOString(), student.id)
     .run();
-  await Promise.all([
-    resetRateLimit(`login:ip:${clientIp(request)}`),
-    resetRateLimit(`login:user:${lower || normalized}`),
-  ]);
+  await resetRateLimit(`login:user:${userKey}`);
 
   const target =
     passNext(next) ??

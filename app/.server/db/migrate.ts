@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { D1DatabaseCompat } from "./d1-compat";
+import type { D1DatabaseCompat, SqliteDatabaseCompat } from "./d1-compat";
 
 /**
  * Applies the project's plain-SQL migrations to any D1-compatible database.
@@ -49,13 +49,31 @@ export async function migrate(
   const applied: string[] = [];
   for (const migration of listMigrations(dir)) {
     if (done.has(migration.name)) continue;
-    await db.exec(migration.sql);
-    await db
-      .prepare(
-        "INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)",
-      )
-      .bind(migration.name, new Date().toISOString())
-      .run();
+    // One transaction per migration, record included: a crash mid-file must
+    // not leave half-applied DDL that re-running can never get past
+    // ("table already exists" forever). PRAGMA foreign_keys inside a
+    // transaction is a no-op, which is fine — openSqlite already enables it,
+    // and defer_foreign_keys still applies within the transaction.
+    const raw = (db as SqliteDatabaseCompat).raw;
+    if (raw) {
+      const apply = raw.transaction(() => {
+        raw.exec(migration.sql);
+        raw
+          .prepare(
+            "INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)",
+          )
+          .run(migration.name, new Date().toISOString());
+      });
+      apply();
+    } else {
+      await db.exec(migration.sql);
+      await db
+        .prepare(
+          "INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)",
+        )
+        .bind(migration.name, new Date().toISOString())
+        .run();
+    }
     applied.push(migration.name);
   }
   return applied;

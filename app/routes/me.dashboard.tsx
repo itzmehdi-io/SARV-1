@@ -40,7 +40,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     paymentCount: payments.length,
     totalPaid,
     lastPayment: payments[0] ?? null,
-    student,
+    student: student ? { ...student, passwordPlain: null } : student,
     cardToken,
     passUrl: cardToken ? `${origin}/pass/${cardToken}` : null,
   };

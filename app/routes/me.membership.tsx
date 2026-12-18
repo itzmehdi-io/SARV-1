@@ -105,6 +105,9 @@ export async function action({ request }: Route.ActionArgs) {
 
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "submit");
+  if (intent !== "submit" && intent !== "cancel") {
+    return { ok: false, error: "درخواست نامعتبر است." } satisfies ActionResult;
+  }
 
   if (intent === "cancel") {
     const id = String(form.get("id") ?? "");

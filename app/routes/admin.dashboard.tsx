@@ -11,7 +11,10 @@ import {
 } from "~/.server/services/attendance";
 import { getSettings } from "~/.server/services/settings";
 import { listStudents } from "~/.server/services/students";
-import { listRegistrationRequests } from "~/.server/services/registrations";
+import {
+  getPendingRequestCount,
+  listRegistrationRequests,
+} from "~/.server/services/registrations";
 import { PUNCH_STEP_LABELS } from "~/shared/attendance";
 import { formatJalali, localTimeString, todayLocalDate } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
@@ -34,6 +37,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     pendingRequests,
     pendingPunches,
     trend,
+    pendingCount,
   ] = await Promise.all([
     getDashboardStats(date),
     loadPublicRows(date),
@@ -42,6 +46,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     listRegistrationRequests({ status: "pending" }),
     listPendingPunches(date),
     getDailyEntrantTrend(settings.timezone, 7),
+    getPendingRequestCount(),
   ]);
   // Open sessions are needed to record an exit without leaving the dashboard.
   const openByStudent: Record<string, { id: string; entryTime: string }> = {};
@@ -73,7 +78,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     ],
     totalStudents: recent.total,
     pendingRequests: pendingRequests.slice(0, 3),
-    pendingCount: pendingRequests.length,
+    pendingCount,
     pendingPunches: pendingPunches.slice(0, 3),
     pendingPunchCount: pendingPunches.length,
     requireAttendanceApproval: settings.requireAttendanceApproval,

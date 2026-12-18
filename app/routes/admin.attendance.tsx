@@ -19,7 +19,7 @@ import {
   attendanceUpdateSchema,
   punchReviewSchema,
 } from "~/shared/schemas";
-import { addDaysToDateString, formatJalali, localTimeString, todayLocalDate } from "~/shared/date";
+import { addDaysToDateString, formatJalali, isDateString, localTimeString, todayLocalDate } from "~/shared/date";
 import { PUNCH_STEP_LABELS } from "~/shared/attendance";
 import { toPersianDigits } from "~/shared/persian";
 import type { ActionResult, PendingPunch } from "~/shared/types";
@@ -52,7 +52,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const settings = await getSettings();
   const today = todayLocalDate(settings.timezone);
   const dateRaw = getParam(url, "date", today);
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(dateRaw) ? dateRaw : today;
+  const date = isDateString(dateRaw) ? dateRaw : today;
   const q = getParam(url, "q");
   const studentIdParam = getParam(url, "studentId");
   const exitStudentIdParam = getParam(url, "exitStudentId");

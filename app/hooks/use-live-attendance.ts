@@ -103,6 +103,7 @@ export function useLiveAttendance(initial: {
         const response = await fetch("/api/public/attendance", {
           cache: "no-store",
           headers: { Accept: "application/json" },
+          signal: AbortSignal.timeout(10_000),
         });
         if (!response.ok) return;
         const payload = (await response.json()) as SnapshotPayload;
@@ -243,6 +244,13 @@ export function useLiveAttendance(initial: {
 
         switch (message.type) {
           case "snapshot":
+            if (
+              typeof message.date !== "string" ||
+              typeof message.timeZone !== "string" ||
+              !Array.isArray(message.rows)
+            ) {
+              break;
+            }
             lastPongAt = Date.now();
             pingSentAt = 0;
             stopPolling();
@@ -250,6 +258,13 @@ export function useLiveAttendance(initial: {
             setStatus("live");
             break;
           case "upsert":
+            if (
+              typeof message.date !== "string" ||
+              !message.row ||
+              typeof message.row.ref !== "string"
+            ) {
+              break;
+            }
             if (message.date !== dateRef.current) break;
             setRows((current) => {
               const next = current.filter(
@@ -260,6 +275,12 @@ export function useLiveAttendance(initial: {
             });
             break;
           case "remove":
+            if (
+              typeof message.date !== "string" ||
+              typeof message.ref !== "string"
+            ) {
+              break;
+            }
             if (message.date !== dateRef.current) break;
             setRows((current) =>
               current.filter((row) => row.ref !== message.ref),

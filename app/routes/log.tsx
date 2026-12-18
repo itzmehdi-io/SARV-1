@@ -3,7 +3,7 @@ import { Link, redirect, useSearchParams } from "react-router";
 import { env } from "~/.server/env";
 import { getIntParam, getParam, requireAdmin } from "~/.server/guards";
 import { AUDIT_ACTION_LABELS } from "~/shared/constants";
-import { toPersianDigits } from "~/shared/persian";
+import { searchLikePattern, toPersianDigits } from "~/shared/persian";
 import { AuthLayout } from "~/components/auth-layout";
 import {
   Badge,
@@ -19,10 +19,9 @@ import {
 import { Icon } from "~/components/icons";
 
 /**
- * The audit trail is a private console: it is not linked from the admin
- * navigation anymore and only the operator accounts below can open `/log`.
+ * The audit trail is a private console for the primary admin (owner) only:
+ * other admins keep working in the portal and `/log` does not exist for them.
  */
-const LOG_VIEWER_USERNAMES = new Set(["admin1", "admin2"]);
 
 type AuditRow = {
   id: string;
@@ -39,7 +38,7 @@ const PAGE_SIZE = 30;
 
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireAdmin(request);
-  if (!LOG_VIEWER_USERNAMES.has(user.username.trim().toLowerCase())) {
+  if (!user.isPrimary) {
     // Everyone else keeps working in the portal; the page simply does not exist
     // for them.
     throw redirect("/admin");
@@ -53,8 +52,11 @@ export async function loader({ request }: Route.LoaderArgs) {
   const where: string[] = ["1 = 1"];
   const params: Array<string | number> = [];
   if (q) {
-    where.push("(actor_username LIKE ? OR target_id LIKE ? OR action LIKE ?)");
-    params.push(`%${q}%`, `%${q}%`, `%${q}%`);
+    where.push(
+      "(actor_username LIKE ? ESCAPE '\\' OR target_id LIKE ? ESCAPE '\\' OR action LIKE ? ESCAPE '\\')",
+    );
+    const like = searchLikePattern(q);
+    params.push(like, like, like);
   }
   if (action) {
     where.push("action = ?");

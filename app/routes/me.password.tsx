@@ -48,15 +48,10 @@ export async function action({ request }: Route.ActionArgs) {
   const hash = await hashPassword(parsed.data.newPassword);
   await env.DB.prepare(
     `UPDATE student_accounts
-     SET password_hash = ?, password_plain = ?, is_default_password = 0, password_changed_at = ?
+     SET password_hash = ?, password_plain = NULL, is_default_password = 0, password_changed_at = ?
      WHERE student_id = ?`,
   )
-    .bind(
-      hash,
-      parsed.data.newPassword,
-      new Date().toISOString(),
-      user.studentId,
-    )
+    .bind(hash, new Date().toISOString(), user.studentId)
     .run();
 
   await revokeSessionsFor("student", user.studentId, user.sessionId);

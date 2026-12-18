@@ -10,6 +10,8 @@ import {
   type PurgeKind,
 } from "~/.server/services/maintenance";
 import { logAudit } from "~/.server/services/audit";
+import { publishLive } from "~/.server/realtime/publish";
+import { todayLocalDate } from "~/shared/date";
 import { settingsSchema } from "~/shared/schemas";
 import { TIMEZONE_OPTIONS, WORK_DAYS } from "~/shared/constants";
 import { SEAT_HALLS, isHallId, type HallId } from "~/shared/seat-layout";
@@ -114,6 +116,13 @@ export async function action({ request }: Route.ActionArgs) {
 
   const before = await getSettings(true);
   await saveSettings(parsed.data, admin.adminId);
+  // Push a fresh (possibly empty) snapshot so toggling the public board off
+  // clears already-open boards instead of leaving stale rows on screen.
+  await publishLive({
+    kind: "remove",
+    date: todayLocalDate(parsed.data.timezone),
+    ref: "__settings__",
+  });
   await logAudit({
     actor: admin,
     action: "settings.update",

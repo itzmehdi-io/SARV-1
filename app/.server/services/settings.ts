@@ -12,6 +12,20 @@ import { isClockTime, normalizeClockTime } from "~/shared/time";
 
 type Cache = { value: AppSettings; at: number };
 let cache: Cache | null = null;
+let cacheGeneration = 0;
+
+function parseTimezone(value: string | undefined): string {
+  const tz = value?.trim();
+  if (!tz) return DEFAULT_TIMEZONE;
+  try {
+    // Throws RangeError for an unknown IANA zone; a bad stored value must
+    // not take every page down with it.
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return tz;
+  } catch {
+    return DEFAULT_TIMEZONE;
+  }
+}
 const TTL_MS = 20_000;
 
 function parseGraders(value: string | undefined): string[] {
@@ -82,6 +96,7 @@ function parseDisabledHalls(value: string | undefined): HallId[] {
 
 export async function getSettings(force = false): Promise<AppSettings> {
   if (!force && cache && Date.now() - cache.at < TTL_MS) return cache.value;
+  const generation = cacheGeneration;
 
   const result = await env.DB.prepare("SELECT key, value FROM settings").all<{
     key: string;
@@ -91,7 +106,7 @@ export async function getSettings(force = false): Promise<AppSettings> {
 
   const value: AppSettings = {
     campName: map.get("camp_name")?.trim() || DEFAULT_CAMP_NAME,
-    timezone: map.get("timezone")?.trim() || DEFAULT_TIMEZONE,
+    timezone: parseTimezone(map.get("timezone")),
     grades: parseGraders(map.get("grades")),
     requireAttendanceApproval: map.get("require_attendance_approval") === "true",
     studentSessionDays: parseIntOr(map.get("student_session_days"), 7),
@@ -103,12 +118,17 @@ export async function getSettings(force = false): Promise<AppSettings> {
     showPublicSeats: map.get("show_public_seats") !== "false",
   };
 
-  cache = { value, at: Date.now() };
+  // A read that started before a save must not repopulate the cache with
+  // pre-save values after the save invalidated it.
+  if (generation === cacheGeneration) {
+    cache = { value, at: Date.now() };
+  }
   return value;
 }
 
 export function invalidateSettingsCache() {
   cache = null;
+  cacheGeneration += 1;
 }
 
 export async function setAttendanceApproval(

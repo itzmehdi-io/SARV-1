@@ -10,6 +10,7 @@ import {
 } from "~/.server/services/payments";
 import { listStudentOptions } from "~/.server/services/students";
 import { getSettings } from "~/.server/services/settings";
+import { clientIp } from "~/.server/session";
 import { paymentSchema, paymentUpdateSchema } from "~/shared/schemas";
 import { formatJalali, todayLocalDate } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
@@ -68,6 +69,9 @@ export async function action({ request }: Route.ActionArgs) {
 
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "create");
+  if (!["create", "update", "delete"].includes(intent)) {
+    return fail("درخواست نامعتبر است.");
+  }
 
   if (intent === "update") {
     const id = String(form.get("id") ?? "");
@@ -80,7 +84,7 @@ export async function action({ request }: Route.ActionArgs) {
     if (!parsed.success) {
       return fail("اطلاعات پرداخت معتبر نیست.", zodFieldErrors(parsed.error));
     }
-    const result = await updatePayment(id, parsed.data, admin);
+    const result = await updatePayment(id, parsed.data, admin, clientIp(request));
     return result.ok
       ? { ok: true as const, message: "پرداخت ویرایش شد." }
       : fail(result.error);
@@ -89,7 +93,7 @@ export async function action({ request }: Route.ActionArgs) {
   if (intent === "delete") {
     const id = String(form.get("id") ?? "");
     if (!id) return fail("پرداخت مشخص نشده است.");
-    const result = await deletePayment(id, admin);
+    const result = await deletePayment(id, admin, clientIp(request));
     return result.ok
       ? { ok: true as const, message: "پرداخت حذف شد." }
       : fail(result.error);
@@ -104,7 +108,7 @@ export async function action({ request }: Route.ActionArgs) {
   if (!parsed.success) {
     return fail("اطلاعات پرداخت معتبر نیست.", zodFieldErrors(parsed.error));
   }
-  const result = await createPayment(parsed.data, admin);
+  const result = await createPayment(parsed.data, admin, clientIp(request));
   return result.ok
     ? { ok: true as const, message: "پرداخت ثبت شد." }
     : fail(result.error);

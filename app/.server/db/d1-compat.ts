@@ -198,7 +198,10 @@ export function openSqlite(options: OpenOptions = {}): SqliteDatabaseCompat {
   }
   const db = new Database(path);
   db.pragma("foreign_keys = ON");
-  db.pragma(`busy_timeout = ${Math.max(0, Math.floor(busyTimeoutMs))}`);
+  const busyTimeout = Number.isFinite(busyTimeoutMs)
+    ? Math.max(0, Math.floor(busyTimeoutMs))
+    : 5_000;
+  db.pragma(`busy_timeout = ${busyTimeout}`);
   if (wal && path !== ":memory:") db.pragma("journal_mode = WAL");
   return new SqliteDatabaseCompat(db);
 }

@@ -1,4 +1,5 @@
 import { env } from "~/.server/env";
+import { logAudit } from "./audit";
 import type {
   AdminMessage,
   AdminSessionUser,
@@ -42,15 +43,24 @@ export async function listActiveMessages(opts: {
   surface: "home" | "member";
   studentId?: string;
 }): Promise<AdminMessage[]> {
-  const result = await env.DB.prepare(
+  // Filter by audience in SQL *before* the limit, otherwise 20 newer
+  // messages for other audiences push applicable ones out of the window.
+  const audienceSql =
+    opts.surface === "home"
+      ? "audience = 'all'"
+      : opts.studentId
+        ? "(audience IN ('all', 'members') OR (audience = 'users' AND EXISTS (SELECT 1 FROM json_each(user_ids) WHERE value = ?)))"
+        : "audience IN ('all', 'members')";
+  const stmt = env.DB.prepare(
     `SELECT id, body, label, audience, user_ids, is_active, created_at, created_by
-     FROM admin_messages WHERE is_active = 1 ORDER BY created_at DESC LIMIT 20`,
+     FROM admin_messages WHERE is_active = 1 AND ${audienceSql}
+     ORDER BY created_at DESC LIMIT 20`,
+  );
+  const result = await (opts.surface === "member" && opts.studentId
+    ? stmt.bind(opts.studentId)
+    : stmt
   ).all<MessageRow>();
-  return result.results.map(mapRow).filter((message) => {
-    if (opts.surface === "home") return message.audience === "all";
-    if (message.audience === "all" || message.audience === "members") return true;
-    return Boolean(opts.studentId && message.userIds.includes(opts.studentId));
-  });
+  return result.results.map(mapRow);
 }
 
 export async function listMessages(): Promise<AdminMessage[]> {
@@ -88,13 +98,14 @@ export async function createMessage(input: {
   admin: AdminSessionUser;
 }): Promise<void> {
   const now = new Date().toISOString();
+  const id = crypto.randomUUID();
   await env.DB.prepare(
     `INSERT INTO admin_messages
      (id, body, label, audience, user_ids, is_active, created_by, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)`,
   )
     .bind(
-      crypto.randomUUID(),
+      id,
       input.body.trim(),
       input.label,
       input.audience,
@@ -104,19 +115,48 @@ export async function createMessage(input: {
       now,
     )
     .run();
+  await logAudit({
+    actor: input.admin,
+    action: "message.create",
+    targetType: "admin_message",
+    targetId: id,
+    after: { label: input.label, audience: input.audience },
+  });
 }
 
 export async function setMessageActive(
   id: string,
   active: boolean,
+  admin?: AdminSessionUser,
 ): Promise<void> {
-  await env.DB.prepare(
+  const result = await env.DB.prepare(
     "UPDATE admin_messages SET is_active = ?, updated_at = ? WHERE id = ?",
   )
     .bind(active ? 1 : 0, new Date().toISOString(), id)
     .run();
+  if (admin && (result.meta?.changes ?? 0) > 0) {
+    await logAudit({
+      actor: admin,
+      action: active ? "message.activate" : "message.deactivate",
+      targetType: "admin_message",
+      targetId: id,
+    });
+  }
 }
 
-export async function deleteMessage(id: string): Promise<void> {
-  await env.DB.prepare("DELETE FROM admin_messages WHERE id = ?").bind(id).run();
+export async function deleteMessage(
+  id: string,
+  admin?: AdminSessionUser,
+): Promise<void> {
+  const result = await env.DB.prepare("DELETE FROM admin_messages WHERE id = ?")
+    .bind(id)
+    .run();
+  if (admin && (result.meta?.changes ?? 0) > 0) {
+    await logAudit({
+      actor: admin,
+      action: "message.delete",
+      targetType: "admin_message",
+      targetId: id,
+    });
+  }
 }

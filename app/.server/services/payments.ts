@@ -1,6 +1,7 @@
 import { env } from "~/.server/env";
 import type { AdminSessionUser, PaymentListItem } from "~/shared/types";
 import { logAudit } from "./audit";
+import { searchLikePattern } from "~/shared/persian";
 import type { ServiceResult } from "./students";
 
 export type PaymentFilters = {
@@ -31,9 +32,9 @@ export async function listPayments(filters: PaymentFilters): Promise<{
   }
   const q = filters.q?.trim();
   if (q) {
-    const like = `%${q}%`;
+    const like = searchLikePattern(q);
     where.push(
-      "(s.name_norm LIKE ? OR s.national_id LIKE ? OR CAST(s.seat_no AS TEXT) LIKE ?)",
+      "(s.name_norm LIKE ? ESCAPE '\\' OR s.national_id LIKE ? ESCAPE '\\' OR CAST(s.seat_no AS TEXT) LIKE ? ESCAPE '\\')",
     );
     params.push(like, like, like);
   }
@@ -201,11 +202,14 @@ export async function updatePayment(
     }>();
   if (!before) return { ok: false, error: "پرداخت پیدا نشد." };
 
-  await env.DB.prepare(
+  const updated = await env.DB.prepare(
     "UPDATE payments SET amount = ?, paid_on = ?, note = ? WHERE id = ?",
   )
     .bind(input.amount, input.paidOn, input.note, id)
     .run();
+  if ((updated.meta?.changes ?? 0) === 0) {
+    return { ok: false, error: "پرداخت پیدا نشد؛ شاید هم‌زمان حذف شده باشد." };
+  }
 
   await logAudit({
     actor,
@@ -238,7 +242,12 @@ export async function deletePayment(
     }>();
   if (!before) return { ok: false, error: "پرداخت پیدا نشد." };
 
-  await env.DB.prepare("DELETE FROM payments WHERE id = ?").bind(id).run();
+  const deleted = await env.DB.prepare("DELETE FROM payments WHERE id = ?")
+    .bind(id)
+    .run();
+  if ((deleted.meta?.changes ?? 0) === 0) {
+    return { ok: false, error: "پرداخت پیدا نشد؛ شاید هم‌زمان حذف شده باشد." };
+  }
 
   await logAudit({
     actor,

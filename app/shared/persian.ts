@@ -33,6 +33,12 @@ export function normalizeName(input: string): string {
     .toLowerCase();
 }
 
+/** LIKE pattern for a user search term: normalized like name_norm, wildcards escaped. */
+export function searchLikePattern(query: string): string {
+  const normalized = normalizeName(toAsciiDigits(query.trim()));
+  return `%${normalized.replace(/[\\%_]/g, "\\$&")}%`;
+}
+
 export function normalizeNationalId(input: string): string {
   return toAsciiDigits(input).replace(/[\s-]/g, "");
 }

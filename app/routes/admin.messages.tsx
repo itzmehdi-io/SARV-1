@@ -74,33 +74,46 @@ export async function action({ request }: Route.ActionArgs) {
   const service = await import("~/.server/services/messages");
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "create");
+  if (!["create", "toggle", "delete"].includes(intent)) {
+    return fail("درخواست نامعتبر است.");
+  }
 
   if (intent === "delete") {
-    await service.deleteMessage(String(form.get("id") ?? ""));
+    await service.deleteMessage(String(form.get("id") ?? ""), admin);
     return { ok: true as const, message: "پیام حذف شد." } satisfies ActionResult;
   }
   if (intent === "toggle") {
     await service.setMessageActive(
       String(form.get("id") ?? ""),
       String(form.get("active") ?? "true") === "true",
+      admin,
     );
     return { ok: true as const, message: "وضعیت پیام تغییر کرد." } satisfies ActionResult;
   }
 
   const body = String(form.get("body") ?? "").trim();
   const labelRaw = String(form.get("label") ?? "normal");
-  const label: MessageLabel = LABELS.some((item) => item.value === labelRaw)
-    ? (labelRaw as MessageLabel)
-    : "normal";
-  const audienceRaw = String(form.get("audience") ?? "all");
-  const audience: MessageAudience = AUDIENCES.some((item) => item.value === audienceRaw)
-    ? (audienceRaw as MessageAudience)
-    : "all";
-  const userIds = form
-    .getAll("userIds")
-    .map(String)
-    .filter((id) => id.length > 0);
+  if (!LABELS.some((item) => item.value === labelRaw)) {
+    return fail("نوع پیام معتبر نیست.");
+  }
+  const label = labelRaw as MessageLabel;
+  const audienceRaw = String(form.get("audience") ?? "");
+  if (!AUDIENCES.some((item) => item.value === audienceRaw)) {
+    // Never fail open to the public homepage on an unknown audience.
+    return fail("مخاطبان پیام را مشخص کنید.");
+  }
+  const audience = audienceRaw as MessageAudience;
+  const userIds = [
+    ...new Set(
+      form
+        .getAll("userIds")
+        .map(String)
+        .filter((id) => id.length > 0),
+    ),
+  ];
   if (body.length < 2) return fail("متن پیام را وارد کنید.");
+  if (body.length > 500) return fail("متن پیام حداکثر ۵۰۰ نویسه است.");
+  if (userIds.length > 500) return fail("تعداد مخاطبان پیام بیش از حد است.");
   if (audience === "users" && userIds.length === 0) {
     return fail("حداقل یک عضو را انتخاب کنید.");
   }

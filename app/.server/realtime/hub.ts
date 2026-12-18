@@ -25,6 +25,8 @@ import { setLivePublisher } from "./publish";
 /** The transport-neutral socket the Node server hands over. */
 export type LiveSocket = {
   send(payload: string): void;
+  /** Bytes queued but not yet flushed, when the transport exposes it. */
+  bufferedAmount?: () => number;
   close(code?: number, reason?: string): void;
   onMessage(handler: (data: string) => void): void;
   onClose(handler: () => void): void;
@@ -124,8 +126,15 @@ function parseClientMessage(raw: string): { type?: string } | null {
   }
 }
 
+const MAX_SOCKETS = 500;
+const MAX_BUFFERED_BYTES = 1_048_576;
+const RESYNC_MIN_INTERVAL_MS = 5_000;
+const PING_MIN_INTERVAL_MS = 1_000;
+
 export class LiveHub {
   private readonly sockets = new Set<LiveSocket>();
+  private readonly lastResyncAt = new WeakMap<LiveSocket, number>();
+  private readonly lastPingAt = new WeakMap<LiveSocket, number>();
   /** The local date every open board is currently showing. */
   private currentDate: string | null = null;
   private midnightTimer: ReturnType<typeof setTimeout> | undefined;
@@ -137,6 +146,10 @@ export class LiveHub {
   }
 
   attach(socket: LiveSocket): void {
+    if (this.sockets.size >= MAX_SOCKETS) {
+      this.safeClose(socket, 1013, "too many connections");
+      return;
+    }
     this.sockets.add(socket);
     socket.onMessage((data) => {
       void this.onClientMessage(socket, data);
@@ -157,8 +170,16 @@ export class LiveHub {
     // skipping the read here costs nothing and keeps idle servers off the DB.
     if (this.sockets.size === 0) return;
 
+    // Public board switched off: never stream rows; clear open boards with an
+    // empty snapshot instead so a toggle-off takes effect immediately.
+    const settings = await getSettings(true);
+    if (!settings.showPublicAttendance) {
+      this.broadcast(await this.buildSnapshot());
+      return;
+    }
+
     try {
-      if (this.currentDate !== event.date) {
+      if (this.currentDate !== event.date || (event.kind === "remove" && event.ref === "__settings__")) {
         this.broadcast(await this.buildSnapshot());
         return;
       }
@@ -203,9 +224,20 @@ export class LiveHub {
   ): Promise<void> {
     const message = parseClientMessage(raw);
     if (!message) return;
+    const now = Date.now();
     if (message.type === "ping") {
+      if (now - (this.lastPingAt.get(socket) ?? 0) < PING_MIN_INTERVAL_MS) {
+        return;
+      }
+      this.lastPingAt.set(socket, now);
       this.safeSend(socket, JSON.stringify({ type: "pong" }));
     } else if (message.type === "resync") {
+      // A snapshot is a DB read + full serialization; one socket must not be
+      // able to force that work in a tight loop.
+      if (now - (this.lastResyncAt.get(socket) ?? 0) < RESYNC_MIN_INTERVAL_MS) {
+        return;
+      }
+      this.lastResyncAt.set(socket, now);
       await this.sendSnapshot(socket);
     }
   }
@@ -222,7 +254,7 @@ export class LiveHub {
   private async buildSnapshot(): Promise<LiveServerMessage> {
     const settings = await getSettings(true);
     const date = localDateString(new Date(), settings.timezone);
-    const rows = await loadPublicRows(date);
+    const rows = settings.showPublicAttendance ? await loadPublicRows(date) : [];
     this.currentDate = date;
     return { type: "snapshot", date, timeZone: settings.timezone, rows };
   }
@@ -236,6 +268,11 @@ export class LiveHub {
 
   private safeSend(socket: LiveSocket, payload: string): void {
     try {
+      if ((socket.bufferedAmount?.() ?? 0) > MAX_BUFFERED_BYTES) {
+        this.sockets.delete(socket);
+        this.safeClose(socket, 1011, "client too slow");
+        return;
+      }
       socket.send(payload);
     } catch {
       this.sockets.delete(socket);

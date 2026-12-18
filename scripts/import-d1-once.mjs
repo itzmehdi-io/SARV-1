@@ -1,7 +1,8 @@
 // One-off: copies the local D1 (Cloudflare) database into the self-hosted
 // SQLite file and records its migrations so `scripts/migrate.ts` is a no-op.
 // Run once when moving an existing installation off Cloudflare.
-import { copyFileSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, renameSync, rmSync } from "node:fs";
+import { resolve } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
@@ -34,8 +35,41 @@ const MIGRATIONS = [
   "0010_remove_public_only_present.sql",
 ];
 
-for (const suffix of ["", "-wal", "-shm"]) rmSync(DST + suffix, { force: true });
-copyFileSync(SRC, DST);
+if (!existsSync(SRC)) {
+  console.error(`source not found: ${SRC}`);
+  process.exit(1);
+}
+if (resolve(SRC) === resolve(DST)) {
+  console.error("source and destination are the same file; refusing");
+  process.exit(1);
+}
+// Validate the source before touching the destination.
+{
+  const probe = new Database(SRC, { readonly: true });
+  try {
+    const integrity = probe.pragma("integrity_check", { simple: true });
+    if (integrity !== "ok") throw new Error(`integrity_check: ${integrity}`);
+    const tables = new Set(
+      probe
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+        .all()
+        .map((row) => row.name),
+    );
+    for (const table of ["students", "attendance_sessions", "admins"]) {
+      if (!tables.has(table)) throw new Error(`source is missing table ${table}`);
+    }
+  } finally {
+    probe.close();
+  }
+}
+if (existsSync(DST)) {
+  const backup = `${DST}.bak-${new Date().toISOString().replace(/[:.]/g, "-")}`;
+  copyFileSync(DST, backup);
+  console.log(`existing destination backed up to ${backup}`);
+}
+copyFileSync(SRC, `${DST}.tmp-import`);
+for (const suffix of ["-wal", "-shm"]) rmSync(DST + suffix, { force: true });
+renameSync(`${DST}.tmp-import`, DST);
 
 const db = new Database(DST);
 db.exec(

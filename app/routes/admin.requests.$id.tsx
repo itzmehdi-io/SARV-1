@@ -12,9 +12,10 @@ import { clientIp } from "~/.server/session";
 import { approveRequestSchema, rejectRequestSchema } from "~/shared/schemas";
 import { formatJalali, todayLocalDate } from "~/shared/date";
 import {
-  defaultMembershipEnd,
   membershipEndDateText,
+  renewalDefaultMembershipEnd,
 } from "~/shared/membership";
+import { getStudent } from "~/.server/services/students";
 import { toPersianDigits } from "~/shared/persian";
 import {
   REQUEST_KIND_LABEL,
@@ -49,8 +50,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!requestRow) {
     throw new Response("درخواست پیدا نشد", { status: 404 });
   }
+  const student = await getStudent(requestRow.studentId);
   return {
     requestRow,
+    currentMembershipEnd: student?.membershipEnd ?? null,
     today: todayLocalDate(settings.timezone),
   };
 }
@@ -127,14 +130,16 @@ export function meta() {
 export default function AdminRequestDetail({
   loaderData,
 }: Route.ComponentProps) {
-  const { requestRow, today } = loaderData;
+  const { requestRow, currentMembershipEnd, today } = loaderData;
   const fetcher = useFetcher<ActionResult>();
   const rejectFetcher = useFetcher<ActionResult>();
   const handled = useRef<ActionResult | null>(null);
   const rejectHandled = useRef<ActionResult | null>(null);
 
   const [approveOpen, setApproveOpen] = useState(false);
-  const [endDate, setEndDate] = useState(() => defaultMembershipEnd(today));
+  const [endDate, setEndDate] = useState(() =>
+    renewalDefaultMembershipEnd(today, currentMembershipEnd),
+  );
   const [amount, setAmount] = useState("");
   const [paidOn, setPaidOn] = useState(today);
   const [paymentNote, setPaymentNote] = useState("");
@@ -314,7 +319,9 @@ export default function AdminRequestDetail({
                 icon="check"
                 className="w-full"
                 onClick={() => {
-                  setEndDate(defaultMembershipEnd(today));
+                  setEndDate(
+                    renewalDefaultMembershipEnd(today, currentMembershipEnd),
+                  );
                   setAmount("");
                   setPaidOn(today);
                   setPaymentNote("");

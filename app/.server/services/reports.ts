@@ -60,7 +60,7 @@ export async function getDailyReport(date: string): Promise<ReportStudentRow[]> 
      FROM students s
      LEFT JOIN attendance_sessions a
        ON a.student_id = s.id AND a.local_date = ?
-     WHERE s.is_active = 1
+     WHERE s.is_active = 1 OR a.id IS NOT NULL
      ORDER BY s.name_sort_key, s.seat_no, a.slot`,
   )
     .bind(date)
@@ -182,8 +182,8 @@ export async function getStudentSummaries(
   to: string,
 ): Promise<StudentSummaryRow[]> {
   const students = await env.DB.prepare(
-    `SELECT id, first_name, last_name, seat_no, name_sort_key
-     FROM students WHERE is_active = 1
+    `SELECT id, first_name, last_name, seat_no, name_sort_key, is_active
+     FROM students
      ORDER BY name_sort_key, seat_no`,
   ).all<{
     id: string;
@@ -191,6 +191,7 @@ export async function getStudentSummaries(
     last_name: string;
     seat_no: number;
     name_sort_key: string;
+    is_active: number;
   }>();
 
   const sessions = await env.DB.prepare(
@@ -229,7 +230,11 @@ export async function getStudentSummaries(
     else entry.minutes += minutes;
   }
 
-  return students.results.map((student) => {
+  // Inactive members keep their historical rows so summary totals reconcile
+  // with the detail and payments tabs for the same range.
+  return students.results
+    .filter((student) => student.is_active === 1 || aggregates.has(student.id))
+    .map((student) => {
     const aggregate = aggregates.get(student.id);
     return {
       studentId: student.id,

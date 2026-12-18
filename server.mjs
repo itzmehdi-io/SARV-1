@@ -65,15 +65,32 @@ function applySecurityHeaders(headers, pathname, isHttps) {
   }
   // Authenticated pages and the card-token page must never be stored by a
   // shared cache or restored from the back/forward cache after logout.
-  if (/^\/(admin|me|pass)(\/|$)/.test(pathname)) {
+  if (/^\/(admin|me|pass|apply|log)(\/|$)/.test(pathname)) {
     headers.set("Cache-Control", "no-store");
   }
 }
 
+const MAX_BODY_BYTES = 8 * 1024 * 1024;
+
 /** Reads a request body as a web stream React Router can consume. */
 function bodyOf(req) {
   if (req.method === "GET" || req.method === "HEAD") return undefined;
-  return Readable.toWeb(req);
+  let seen = 0;
+  const limited = new Readable({
+    read() {},
+  });
+  req.on("data", (chunk) => {
+    seen += chunk.length;
+    if (seen > MAX_BODY_BYTES) {
+      limited.destroy(new Error("request body too large"));
+      req.destroy();
+      return;
+    }
+    limited.push(chunk);
+  });
+  req.on("end", () => limited.push(null));
+  req.on("error", (error) => limited.destroy(error));
+  return Readable.toWeb(limited);
 }
 
 function forwardHeaders(req) {
@@ -122,6 +139,10 @@ async function serveStatic(req, res, pathname) {
       ? "public, max-age=31536000, immutable"
       : "public, max-age=300",
     "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "X-Frame-Options": "DENY",
+    "Permissions-Policy":
+      "camera=(), microphone=(), geolocation=(), payment=()",
   };
 
   if (req.method === "HEAD") {
@@ -247,6 +268,7 @@ async function handleUpgrade(req, socket, head) {
       send: (payload) => {
         if (ws.readyState === ws.OPEN) ws.send(payload);
       },
+      bufferedAmount: () => ws.bufferedAmount,
       close: (code, reason) => {
         try {
           ws.close(code, reason);
@@ -283,6 +305,14 @@ const server = createServer(async (req, res) => {
     // the hub and this path only serves documents and assets.
 
     if (await serveStatic(req, res, pathname)) return;
+
+    const contentLength = Number(req.headers["content-length"] ?? 0);
+    if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+      res.writeHead(413, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("Payload Too Large");
+      req.destroy();
+      return;
+    }
 
     const request = new Request(url, {
       method: req.method,
@@ -327,7 +357,7 @@ const server = createServer(async (req, res) => {
   }
 });
 
-const wss = new WebSocketServer({ noServer: true });
+const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
 
 server.on("upgrade", (req, socket, head) => {
   void handleUpgrade(req, socket, head).catch((error) => {

@@ -25,10 +25,19 @@ const buckets = new Map<string, Bucket>();
 /** Sweep once the map gets large enough that stale keys could pile up. */
 const SWEEP_AT = 2_000;
 
+const MAX_BUCKETS = 10_000;
+
 function sweep(now: number): void {
   if (buckets.size < SWEEP_AT) return;
   for (const [key, bucket] of buckets) {
     if (bucket.resetAt <= now) buckets.delete(key);
+  }
+  // Hard cap: unique usernames/IPs must not grow the map without bound
+  // inside a window. Evict oldest-inserted buckets first.
+  while (buckets.size > MAX_BUCKETS) {
+    const oldest = buckets.keys().next().value;
+    if (oldest === undefined) break;
+    buckets.delete(oldest);
   }
 }
 

@@ -62,6 +62,7 @@ const dateField = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "تاریخ نامعتبر است")
   .refine((v) => {
     const [y, m, d] = v.split("-").map(Number);
+    if (y < 1900 || y > 2100) return false;
     const dt = new Date(Date.UTC(y, m - 1, d));
     return (
       dt.getUTCFullYear() === y &&
