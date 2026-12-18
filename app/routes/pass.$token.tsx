@@ -188,16 +188,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   // The same audience check as the loader runs here as well; a hand-made POST
   // must not be able to punch on behalf of another member.
   const viewer = await getSessionUser(request);
-  if (
-    viewer?.role === "student" &&
-    viewer.studentId === student.id &&
-    viewer.isDefaultPassword
-  ) {
-    return {
-      ok: false,
-      error: "ابتدا رمز عبور پیش‌فرض خود را در پنل تغییر دهید.",
-    } satisfies PunchResponse;
-  }
   const access = resolvePassAccess(viewer, student.id);
   if (!canPunchPass(access)) {
     if (access === "guest") {
