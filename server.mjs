@@ -11,10 +11,13 @@ import { WebSocketServer } from "ws";
 /**
  * Self-hosted entry point for the camp attendance app.
  *
- * Deployment is nginx-only: nginx terminates TLS and is the single public
- * entry point; Node listens on loopback behind it. There is no Cloudflare
- * (or any other CDN/proxy) in front. This file is therefore the trust
- * boundary for client-address headers — see `forwardHeaders` below.
+ * nginx terminates TLS and is the single public entry point; Node listens
+ * on loopback behind it. The site may optionally sit behind the Cloudflare
+ * CDN (browser -> Cloudflare -> nginx -> Node; never Workers): nginx's
+ * real-IP module then resolves the true visitor address before proxying
+ * (deploy/nginx-cloudflare-realip.conf), so this file's contract is the
+ * same in both modes and it remains the trust boundary for client-address
+ * headers — see `forwardHeaders` below.
  */
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));

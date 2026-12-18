@@ -85,7 +85,7 @@ npm run build && npm start
 | سرویس | `camp-attendance.service` (systemd، enabled) |
 | شنود | `127.0.0.1:3000` — فقط nginx بیرونی است |
 | دامنه | `https://rendan.pannexo.ir` |
-| زنجیره | مرورگر ← nginx ← node (بدون Cloudflare یا هر پروکسی دیگری) |
+| زنجیره | حالت مستقیم (فعلی): مرورگر ← nginx ← node — حالت اختیاری CDN: مرورگر ← Cloudflare ← nginx ← node. در هر دو حالت برنامه روی همین سرور اجرا می‌شود و Cloudflare Workers استفاده نمی‌شود |
 
 ```bash
 # نصب و راه‌اندازی از صفر
@@ -118,6 +118,9 @@ map $http_upgrade $connection_upgrade {
 server {
     server_name rendan.pannexo.ir;
 
+    # فقط در حالت CDN (بخش «حالت اختیاری: Cloudflare CDN» پایین‌تر):
+    # include /etc/nginx/snippets/cloudflare-realip.conf;
+
     location /.well-known/acme-challenge/ { root /var/www/html; }
 
     location / {
@@ -127,9 +130,10 @@ server {
         proxy_set_header Connection $connection_upgrade;
         proxy_set_header Host $host;
         proxy_cache_bypass $http_upgrade;
-        # جایگزین، نه افزودن: nginx تنها پروکسی مورد اعتماد است و آدرس
-        # مشاهده‌شده خودش ($remote_addr) را می‌فرستد؛ بقیه هدرهای
-        # قابل‌جعل پاک می‌شوند. Cloudflareای در کار نیست.
+        # جایگزین، نه افزودن: nginx تنها پروکسی مورد اعتمادِ برنامه است و
+        # $remote_addr را می‌فرستد؛ بقیه هدرهای قابل‌جعل پاک می‌شوند.
+        # در حالت CDN ماژول real-IP قبل از این مرحله $remote_addr را به
+        # IP واقعی بازدیدکننده تبدیل کرده، پس این بلاک در هر دو حالت یکی است.
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
@@ -151,23 +155,73 @@ server {
 - اتصال WebSocket به `/api/public/live` از همین `location` رد می‌شود؛ بدون
   `Upgrade` و `Connection` تابلوی زنده خودکار به polling ۱۵ ثانیه‌ای برمی‌گردد
   و از کار نمی‌افتد.
-- تشخیص IP مشتری مخصوص استقرار nginx-only است: Node فقط روی loopback گوش
-  می‌دهد و nginx تنها پروکسی مورد اعتماد است. nginx هدر `X-Forwarded-For`
-  را با `$remote_addr` **جایگزین** می‌کند (نه الحاق) و هدرهای
-  `CF-Connecting-IP`، `Forwarded` و مشابه را پاک می‌کند؛ `server.mjs` هم
-  قبل از رسیدن درخواست به اپ همه این هدرها را نرمال می‌کند: از اتصال
-  مستقیم غیرلوپ‌بک هیچ هدر فورواردی قبول نمی‌شود و آدرس سوکت ملاک است، و
-  اگر زنجیره‌ای برسد فقط آخرین حلقه (همانی که nginx دیده) معتبر است.
-  `CF-Connecting-IP` هرگز خوانده نمی‌شود، چون Cloudflareای جلوی سایت نیست
-  و مشتری می‌تواند آن را جعل کند.
-- TLS فقط در nginx تمام می‌شود؛ گواهی با `certbot --nginx -d <domain>`
-  تمدید می‌شود. رکورد DNS دامنه باید مستقیم به سرور اشاره کند
-  (بدون پروکسی Cloudflare).
+- تشخیص IP مشتری در هر دو حالت یکی است: Node فقط روی loopback گوش می‌دهد و
+  nginx تنها پروکسی مورد اعتمادِ برنامه است. nginx هدر `X-Forwarded-For` را
+  با `$remote_addr` **جایگزین** می‌کند (نه الحاق) و هدرهای
+  `CF-Connecting-IP`، `Forwarded` و مشابه را پاک می‌کند؛ `server.mjs` هم قبل
+  از رسیدن درخواست به اپ همه این هدرها را نرمال می‌کند: از اتصال مستقیم
+  غیرلوپ‌بک هیچ هدر فورواردی قبول نمی‌شود و آدرس سوکت ملاک است، و اگر
+  زنجیره‌ای برسد فقط آخرین حلقه (همانی که nginx دیده) معتبر است. خودِ برنامه
+  `CF-Connecting-IP` را هرگز نمی‌خواند؛ در حالت CDN این nginx است که آن را —
+  فقط وقتی اتصال از رنج‌های خود Cloudflare آمده باشد — به `$remote_addr`
+  تبدیل می‌کند (پایین‌تر). برای همین فعال‌کردن CDN هیچ تغییری در کد برنامه
+  نمی‌خواهد.
+- TLS در nginx تمام می‌شود؛ گواهی با `certbot --nginx -d <domain>` تمدید
+  می‌شود. در حالت مستقیم رکورد DNS مستقیم به سرور اشاره می‌کند (ابر خاکستری
+  Cloudflare / بدون پروکسی).
+
+### حالت اختیاری: Cloudflare CDN جلوی nginx
+
+اگر کارفرما خواست سایت پشت CDN کلودفلر برود (فقط پروکسی/CDN، نه Workers؛
+برنامه همچنان روی همین سرور و پشت nginx می‌ماند)، ترتیب مهم است — اول
+real-IP روی nginx، بعد روشن‌کردن پروکسی:
+
+1. رنج‌های فعلی Cloudflare را تازه کنید و اسنیپت را روی سرور بگذارید:
+   `deploy/refresh-cloudflare-ranges.sh` (رنج‌ها گاهی عوض می‌شوند؛ هر چند ماه
+   یک‌بار هم دوباره اجراش کنید)، بعد کپی به
+   `/etc/nginx/snippets/cloudflare-realip.conf`.
+2. خط `include /etc/nginx/snippets/cloudflare-realip.conf;` را داخل بلاک
+   `server` سایت (همان خط کامنت‌شده در `deploy/nginx-rendan.conf`) از کامنت
+   دربیاورید و `nginx -t && systemctl reload nginx` بزنید.
+   `set_real_ip_from` در کانتکست `http`/`server`/`location` معتبر است؛
+   گذاشتنش در `server` یعنی بقیه سایت‌های روی همین ماشین دست نمی‌خورند.
+3. در پنل Cloudflare: حالت SSL/TLS را **Full (Strict)** بگذارید (هرگز
+   Flexible — آن‌وقت اتصال Cloudflare به nginx روی http می‌آید،
+   `X-Forwarded-Proto` می‌شود `http` و کوکی امن نشست خراب می‌شود). گواهی
+   فعلی Let's Encrypt روی nginx برای Full (Strict) کافی است؛ یا گواهی Origin
+   خود Cloudflare را روی nginx نصب کنید.
+4. تازه حالا در DNS کلودفلر پروکسی (ابر نارنجی) رکورد سایت را روشن کنید.
+5. راستی‌آزمایی: از بیرون وارد سایت شوید و در لاگ حسابرسی/نشست چک کنید IP
+   ثبت‌شده IP واقعی شماست، نه IP لبه Cloudflare و نه `127.0.0.1`. تابلوی زنده
+   (WebSocket)، ورود عضو و اسکنر کارت را هم یک بار تست کنید؛ در پنل Cloudflare
+   گزینه WebSockets باید روشن باشد (پیش‌فرض روشن است) و برای مسیرهای
+   `/api/*` و پنل‌ها کش تعریف نکنید (پیش‌فرض Cloudflare این‌ها را کش نمی‌کند).
+
+> ⚠️ **هرگز پروکسی Cloudflare را بدون اسنیپت real-IP روشن نکنید:** آن‌وقت
+> `$remote_addr` می‌شود IP لبه Cloudflare؛ همه بازدیدکننده‌های پشت یک لبه
+> سطل محدودسازی ورود/ثبت‌نام را شریک می‌شوند (ممکن است صبح شلوغ همه قفل شوند)
+> و لاگ حسابرسی IP لبه را ثبت می‌کند.
+>
+> ⚠️ **در حالت مستقیم اسنیپت را include نکنید.** بدون CDN نیازی به آن نیست و
+> اعتماد به `CF-Connecting-IP` فقط برای اتصال‌هایی از رنج Cloudflare فعال
+> می‌شود؛ خاموش‌بودنش در حالت مستقیم سطح حمله را کوچک‌تر نگه می‌دارد.
+
+امنیت در حالت CDN: کسی که مستقیم به IP مبدأ وصل شود داخل رنج‌های Cloudflare
+نیست، پس هدر جعلی `CF-Connecting-IP` او نادیده گرفته می‌شود و `$remote_addr`
+همان آدرس واقعی خودش می‌ماند — جعل IP از این راه ممکن نیست. برای سخت‌گیری
+بیشتر می‌شود پورت ۴۴۳ را در فایروال فقط به رنج‌های Cloudflare محدود کرد یا
+Authenticated Origin Pulls را فعال کرد؛ توجه: با محدودکردن فایروال، تمدید
+گواهی Let's Encrypt با HTTP-01 روی پورت ۸۰ باید همچنان ممکن بماند (یا از
+گواهی Origin کلودفلر / چالش DNS-01 استفاده کنید).
+
+برگشت به حالت مستقیم: اول ابر نارنجی را خاموش کنید، بعد خط include را دوباره
+کامنت و nginx را reload کنید.
 
 ### عوض کردن دامنه
 
-1. رکورد A/AAAA دامنهٔ جدید را مستقیم به IP سرور بزنید (بدون پروکسی
-   Cloudflare یا هر CDN دیگری؛ زنجیره فقط nginx است).
+1. رکورد A/AAAA دامنهٔ جدید را مستقیم به IP سرور بزنید (اول بدون پروکسی
+   Cloudflare؛ اگر قرار است پشت CDN برود، بعد از بالا آمدن سایت با مراحل بخش
+   «حالت اختیاری: Cloudflare CDN» پروکسی را روشن کنید).
 2. `server_name` را در `sites-available` عوض کنید، بعد `nginx -t && systemctl reload nginx`.
 3. `certbot --nginx -d <domain>` برای گواهی TLS روی خود nginx.
 

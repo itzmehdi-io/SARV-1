@@ -70,9 +70,10 @@ export function isSecureRequest(request: Request): boolean {
 }
 
 export function clientIp(request: Request): string {
-  // nginx-only deployment: `server.mjs` is the trust boundary and hands the
-  // app a single normalised X-Forwarded-For. CF-Connecting-IP is never
-  // trusted (no Cloudflare in front; clients can spoof it freely).
+  // `server.mjs` is the trust boundary and hands the app a single
+  // normalised X-Forwarded-For from nginx (which resolves the real visitor
+  // itself, including behind the optional Cloudflare CDN). CF-Connecting-IP
+  // is never trusted by the app; clients can spoof it freely.
   return clientIpFromHeaders(request.headers);
 }
 

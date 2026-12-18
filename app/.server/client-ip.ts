@@ -1,14 +1,18 @@
 /**
- * Client-IP resolution for the nginx-only deployment.
+ * Client-IP resolution. The app trusts only nginx, in both deployment
+ * modes: direct (browser -> nginx -> Node) and optional Cloudflare CDN
+ * (browser -> Cloudflare -> nginx -> Node; Workers are never used).
  *
  * Trust boundary: Node listens on loopback and nginx is the only public
  * entry point. nginx REPLACES X-Forwarded-For with `$remote_addr` (see
- * deploy/nginx-rendan.conf), and `server.mjs` normalises the header again
- * before the app sees it: forwarding headers from a non-loopback peer are
- * discarded, and CF-Connecting-IP / Forwarded are always stripped. There is
- * no Cloudflare in front of this app, so CF-Connecting-IP is never trusted —
- * a client can send it freely and it must not influence rate limits or the
- * audit log.
+ * deploy/nginx-rendan.conf) — in CDN mode the real-IP snippet
+ * (deploy/nginx-cloudflare-realip.conf) has already resolved `$remote_addr`
+ * to the true visitor, trusting CF-Connecting-IP only from Cloudflare's own
+ * ranges. `server.mjs` normalises the header again before the app sees it:
+ * forwarding headers from a non-loopback peer are discarded, and
+ * CF-Connecting-IP / Forwarded are always stripped, so the app itself never
+ * trusts CF-Connecting-IP — a client can send it freely and it must not
+ * influence rate limits or the audit log.
  *
  * If a chain still arrives (nginx configured to append instead of replace),
  * the LAST entry is the address nginx itself observed; earlier entries are
