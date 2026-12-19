@@ -306,6 +306,7 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
             title="در انتظار تایید"
             description={`${toPersianDigits(pending.length)} ثبت خودکار برای ${formatJalali(date, "weekday")}`}
             icon="warning"
+            className="max-sm:[&_h2+p]:hidden"
           />
           <ul className="divide-y divide-ink-100">
             {pending.map((item) => (
@@ -313,6 +314,7 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
                 key={`${item.id}:${item.action}`}
                 item={item}
                 timeZone={timeZone}
+                date={date}
               />
             ))}
           </ul>
@@ -598,60 +600,136 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
 function PendingPunchRow({
   item,
   timeZone,
+  date,
 }: {
   item: PendingPunch;
   timeZone: string;
+  date: string;
 }) {
   const fetcher = useFetcher<ActionResult>();
   const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
   const busy = fetcher.state !== "idle";
+  const [result, setResult] = useState<ActionResult | null>(null);
+  const awaiting = useRef(false);
+  const baseline = useRef<ActionResult | undefined>(undefined);
+
+  // The dialog closes only after a successful review; validation errors stay
+  // visible inside it.
+  useEffect(() => {
+    if (!awaiting.current) return;
+    const data = fetcher.data;
+    if (fetcher.state !== "idle" || !data || data === baseline.current) return;
+    awaiting.current = false;
+    setResult(data);
+    if (data.ok) {
+      setOpen(false);
+      setResult(null);
+    }
+  }, [fetcher.state, fetcher.data]);
+
+  const openReview = () => {
+    setResult(null);
+    awaiting.current = false;
+    setOpen(true);
+  };
+
+  const submit = (intent: "approve" | "reject") => {
+    awaiting.current = true;
+    baseline.current = fetcher.data;
+    setResult(null);
+    fetcher.submit(
+      { intent, id: item.id, punchAction: item.action },
+      { method: "post" },
+    );
+  };
+
   return (
     <li
       onClick={(event) => {
+        // Dialog clicks bubble through the React tree (portal) — never
+        // navigate while the review popup is open.
+        if (open) return;
         if (!isRowNavigationClick(event)) return;
         navigate(`/admin/students/${item.studentId}`);
       }}
-      className="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-3 transition-colors hover:bg-brand-50/40"
+      className="flex items-center justify-between gap-2 px-4 py-3 transition-colors hover:bg-brand-50/40"
     >
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-warning-100 text-[0.625rem] font-bold text-warning-800">
-          {toPersianDigits(item.seatNo)}
-        </span>
-        <div className="min-w-0">
-          <Link
-            to={`/admin/students/${item.studentId}`}
-            className="text-xs font-bold text-ink-800 hover:text-brand-700 hover:underline"
-          >
-            {item.firstName} {item.lastName}
-          </Link>
-          <p className="text-[0.625rem] text-ink-500">
-            {PUNCH_STEP_LABELS[item.action]} • ساعت {toPersianDigits(localTimeString(item.at, timeZone))}
-          </p>
-        </div>
-      </div>
-      <div className="flex items-center gap-1.5">
-        <fetcher.Form method="post">
-          <input type="hidden" name="intent" value="approve" />
-          <input type="hidden" name="id" value={item.id} />
-          <input type="hidden" name="punchAction" value={item.action} />
-          <Button type="submit" size="sm" variant="success" icon="check" loading={busy}>
-            تایید
-          </Button>
-        </fetcher.Form>
-        <fetcher.Form method="post">
-          <input type="hidden" name="intent" value="reject" />
-          <input type="hidden" name="id" value={item.id} />
-          <input type="hidden" name="punchAction" value={item.action} />
-          <Button type="submit" size="sm" variant="ghost" icon="x" disabled={busy}>
-            رد
-          </Button>
-        </fetcher.Form>
-      </div>
-      {fetcher.data && !fetcher.data.ok ? (
-        <p className="w-full text-[0.625rem] font-semibold text-danger-600">
-          {fetcher.data.error}
-        </p>
-      ) : null}
+      {/* The row itself only carries the member name plus the review trigger. */}
+      <Link
+        to={`/admin/students/${item.studentId}`}
+        className="min-w-0 flex-1 truncate text-xs font-bold text-ink-800 hover:text-brand-700 hover:underline"
+      >
+        {item.firstName} {item.lastName}
+      </Link>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        icon="eye"
+        onClick={openReview}
+      >
+        بررسی
+      </Button>
+
+      <Modal
+        open={open}
+        onClose={() => {
+          if (busy) return;
+          setOpen(false);
+        }}
+        busy={busy}
+        title="بررسی درخواست حضور"
+        description={formatJalali(date, "weekday")}
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setOpen(false)}
+              disabled={busy}
+            >
+              رد
+            </Button>
+            <Button
+              type="button"
+              variant="success"
+              icon="check"
+              loading={busy}
+              onClick={() => submit("approve")}
+            >
+              تایید
+            </Button>
+          </>
+        }
+      >
+        <dl className="divide-y divide-ink-100 rounded-xl border border-ink-200 bg-card">
+          {[
+            { label: "نام و نام خانوادگی", value: `${item.firstName} ${item.lastName}` },
+            { label: "صندلی", value: toPersianDigits(item.seatNo) },
+            { label: "نوع درخواست", value: PUNCH_STEP_LABELS[item.action] },
+            {
+              label: "ساعت",
+              value: toPersianDigits(localTimeString(item.at, timeZone)),
+            },
+          ].map((row) => (
+            <div
+              key={row.label}
+              className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+            >
+              <dt className="text-[0.6875rem] text-ink-500">{row.label}</dt>
+              <dd className="text-xs font-bold text-ink-900 tabular">
+                {row.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {result && !result.ok ? (
+          <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
+            {result.error}
+          </Toast>
+        ) : null}
+      </Modal>
     </li>
   );
 }
