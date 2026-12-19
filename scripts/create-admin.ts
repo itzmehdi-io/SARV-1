@@ -14,7 +14,7 @@
  * PBKDF2 parameters to keep in sync.
  */
 import { resolve } from "node:path";
-import { openSqlite } from "../app/.server/db/d1-compat.ts";
+import { openSqlite } from "../app/.server/db/sqlite.ts";
 import { hashPassword } from "../app/.server/password.ts";
 
 const positional = process.argv.slice(2);

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { openSqlite, type SqliteDatabaseCompat } from "./d1-compat";
+import { openSqlite, type SqliteDb } from "./sqlite";
 import { appliedMigrations, listMigrations, migrate } from "./migrate";
 
 const MIGRATION_NAMES = [
@@ -30,7 +30,7 @@ const TABLES = [
   "admin_messages",
 ];
 
-async function tableNames(db: SqliteDatabaseCompat): Promise<string[]> {
+async function tableNames(db: SqliteDb): Promise<string[]> {
   const rows = await db
     .prepare(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
@@ -39,7 +39,7 @@ async function tableNames(db: SqliteDatabaseCompat): Promise<string[]> {
   return rows.results.map((row) => row.name);
 }
 
-async function indexNames(db: SqliteDatabaseCompat): Promise<string[]> {
+async function indexNames(db: SqliteDb): Promise<string[]> {
   const rows = await db
     .prepare(
       "SELECT name FROM sqlite_master WHERE type = 'index' AND name NOT LIKE 'sqlite_%' ORDER BY name",
@@ -49,7 +49,7 @@ async function indexNames(db: SqliteDatabaseCompat): Promise<string[]> {
 }
 
 async function seedStudent(
-  db: SqliteDatabaseCompat,
+  db: SqliteDb,
   id: string,
   seatNo: number,
   nationalId = id,
@@ -79,7 +79,7 @@ async function seedStudent(
 }
 
 describe("migrate", () => {
-  let db: SqliteDatabaseCompat;
+  let db: SqliteDb;
 
   beforeEach(async () => {
     db = openSqlite();
@@ -134,8 +134,8 @@ describe("migrate", () => {
   });
 });
 
-describe("D1-compatible adapter", () => {
-  let db: SqliteDatabaseCompat;
+describe("SQLite adapter", () => {
+  let db: SqliteDb;
 
   beforeEach(async () => {
     db = openSqlite();

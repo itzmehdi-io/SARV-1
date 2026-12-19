@@ -9,7 +9,7 @@
  * so a second invocation is a no-op.
  */
 import { resolve } from "node:path";
-import { openSqlite } from "../app/.server/db/d1-compat.ts";
+import { openSqlite } from "../app/.server/db/sqlite.ts";
 import {
   appliedMigrations,
   listMigrations,

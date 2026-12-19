@@ -1,10 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { D1DatabaseCompat, SqliteDatabaseCompat } from "./d1-compat";
+import type { Db, SqliteDb } from "./sqlite";
 
 /**
- * Applies the project's plain-SQL migrations to any D1-compatible database.
+ * Applies the project's plain-SQL migrations to any `Db` implementation.
  *
  * The `drizzle/` directory already holds the source of truth used on
  * Cloudflare (`wrangler d1 migrations apply`), and the files are pure SQLite,
@@ -31,7 +31,7 @@ export function listMigrations(dir: string = MIGRATIONS_DIR): Migration[] {
  * and returns the names it ran. Re-running is a no-op.
  */
 export async function migrate(
-  db: D1DatabaseCompat,
+  db: Db,
   dir: string = MIGRATIONS_DIR,
 ): Promise<string[]> {
   await db.exec(
@@ -54,7 +54,7 @@ export async function migrate(
     // ("table already exists" forever). PRAGMA foreign_keys inside a
     // transaction is a no-op, which is fine — openSqlite already enables it,
     // and defer_foreign_keys still applies within the transaction.
-    const raw = (db as SqliteDatabaseCompat).raw;
+    const raw = (db as SqliteDb).raw;
     if (raw) {
       const apply = raw.transaction(() => {
         raw.exec(migration.sql);
@@ -81,7 +81,7 @@ export async function migrate(
 
 /** Every migration name already recorded in the database. */
 export async function appliedMigrations(
-  db: D1DatabaseCompat,
+  db: Db,
 ): Promise<string[]> {
   const recorded = await db
     .prepare("SELECT name FROM schema_migrations ORDER BY name")
