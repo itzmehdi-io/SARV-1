@@ -1,5 +1,5 @@
 import type { Route } from "./+types/admin.settings";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { Form, useFetcher, useRevalidator } from "react-router";
 import { requireAdmin, mutationGuard, fail, zodFieldErrors } from "~/.server/guards";
 import { getSettings, saveSettings } from "~/.server/services/settings";
@@ -169,7 +169,7 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
   const [dirty, setDirty] = useState(false);
   const markDirty = () => setDirty(true);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (actionData?.ok) setDirty(false);
   }, [actionData]);
 
@@ -185,7 +185,7 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
         </Toast>
       ) : null}
 
-      {dirty && !actionData?.ok ? (
+      {dirty ? (
         <Toast
           key="unsaved-settings"
           tone="warning"

@@ -41,7 +41,7 @@ export function BrandLogo({
         draggable={false}
         className={cn(
           "block w-auto shrink-0 select-none rounded-lg",
-          imgClassName ?? (compact ? "h-9" : "h-11"),
+          imgClassName ?? (compact ? "h-10" : "h-12"),
         )}
       />
       {compact && !smallText ? null : (
@@ -228,14 +228,14 @@ function DrawerNav({
           onKeyDown={trapFocus}
           className="drawer-in fixed inset-y-0 start-0 z-modal flex w-[min(320px,88vw)] flex-col overflow-hidden bg-navy text-white shadow-modal outline-none"
         >
-          {/* Faded star lattice along the bottom quarter of the menu. */}
+          {/* Faded star lattice along the bottom half of the menu. */}
           <div
             aria-hidden="true"
-            className="sarv-stars-fade pointer-events-none absolute inset-x-0 bottom-0 h-1/4"
+            className="sarv-stars-fade pointer-events-none absolute inset-x-0 bottom-0 h-1/2"
           />
           <div className="relative z-10 flex h-16 items-center justify-between gap-2 border-b border-white/10 px-4">
             <Link to="/" onClick={onClose} className="min-w-0" aria-label="صفحه اصلی">
-              <BrandLogo compact light />
+              <BrandLogo compact light imgClassName="h-12" />
             </Link>
             <button
               ref={closeRef}
@@ -311,10 +311,10 @@ export function PortalShell({
 
       {/* ── Desktop sidebar (right column in RTL) ───────────────────────── */}
       <aside className="no-print sticky top-0 hidden h-screen flex-col overflow-hidden bg-navy text-white lg:flex">
-        {/* Faded star lattice along the bottom quarter of the menu. */}
+        {/* Faded star lattice along the bottom half of the menu. */}
         <div
           aria-hidden="true"
-          className="sarv-stars-fade pointer-events-none absolute inset-x-0 bottom-0 h-1/4"
+          className="sarv-stars-fade pointer-events-none absolute inset-x-0 bottom-0 h-1/2"
         />
         {/* Sidebar head shows only the official SARV lockup. */}
         <div className="relative z-10 flex h-16 shrink-0 items-center border-b border-white/10 px-4">
@@ -324,7 +324,7 @@ export function PortalShell({
             prefetch="intent"
             className="min-w-0 rounded-lg transition-opacity hover:opacity-90"
           >
-            <BrandLogo compact light imgClassName="h-12" />
+            <BrandLogo compact light imgClassName="h-14" />
           </Link>
         </div>
 
@@ -359,7 +359,7 @@ export function PortalShell({
               aria-label="صفحه اصلی"
               className="shrink-0 rounded-lg lg:hidden"
             >
-              <BrandLogo compact />
+              <BrandLogo compact imgClassName="h-12" />
             </Link>
 
             {/* Panel header: today's date on top, the active panel below. */}

@@ -150,8 +150,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           className="sarv-stars pointer-events-none absolute inset-0 opacity-[0.05]"
         />
         <div className="relative mx-auto flex min-w-0 flex-nowrap items-center gap-2 px-3 py-2.5 sm:max-w-[96rem] sm:gap-3 sm:px-5">
-          <BrandLogo compact smallText light className="sm:hidden" />
-          <BrandLogo light subtitle={HOME_CAMP_NAME} className="hidden sm:flex" />
+          <BrandLogo compact smallText light className="sm:hidden" imgClassName="h-11" />
+          <BrandLogo light subtitle={HOME_CAMP_NAME} className="hidden sm:flex" imgClassName="h-14" />
           <div className="ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
             {user ? (
               <UserMenu

@@ -154,6 +154,23 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
         actions={<ExportButton href={exportHref} />}
       />
 
+      <div className="mb-4 flex flex-wrap gap-1 rounded-xl border border-ink-200 bg-card p-1" data-tour-id="reports-tabs">
+        {(Object.keys(TAB_LABELS) as Tab[]).map((item) => (
+          <Link
+            key={item}
+            to={tabLink(item)}
+            className={cn(
+              "flex-1 rounded-lg px-3 py-2 text-center text-[0.6875rem] font-bold transition sm:text-xs",
+              tab === item
+                ? "bg-brand-700 text-white shadow-sm"
+                : "text-ink-500 hover:bg-ink-100 hover:text-ink-800",
+            )}
+          >
+            {TAB_LABELS[item]}
+          </Link>
+        ))}
+      </div>
+
       {tab !== "daily" ? (
         <Card className="mb-4 p-3">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -189,23 +206,6 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
           </Form>
         </Card>
       ) : null}
-
-      <div className="mb-4 flex flex-wrap gap-1 rounded-xl border border-ink-200 bg-card p-1" data-tour-id="reports-tabs">
-        {(Object.keys(TAB_LABELS) as Tab[]).map((item) => (
-          <Link
-            key={item}
-            to={tabLink(item)}
-            className={cn(
-              "flex-1 rounded-lg px-3 py-2 text-center text-[0.6875rem] font-bold transition sm:text-xs",
-              tab === item
-                ? "bg-brand-700 text-white shadow-sm"
-                : "text-ink-500 hover:bg-ink-100 hover:text-ink-800",
-            )}
-          >
-            {TAB_LABELS[item]}
-          </Link>
-        ))}
-      </div>
 
       {tab === "daily" ? (
         <>

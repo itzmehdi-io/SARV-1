@@ -466,7 +466,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
 
       {/* Latest attendance sits beside the membership card: the two boxes
           complement each other and together take one row instead of two. */}
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+      <div className="grid gap-3 lg:grid-cols-2">
         <Card className="min-w-0 overflow-hidden">
         <CardHeader
           title="آخرین سوابق حضور"
@@ -573,7 +573,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
       )}
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+      <div className="grid gap-3 lg:grid-cols-2">
         <Card className="min-w-0 overflow-hidden">
         <CardHeader
           title="اعتبار عضویت"
