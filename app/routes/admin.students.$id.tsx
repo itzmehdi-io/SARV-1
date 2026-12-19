@@ -349,7 +349,9 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Flex-nowrap + a shrinkable name chip keeps back button, name and
+          the punch action on one line at every phone width. */}
+      <div className="flex flex-nowrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2 max-sm:gap-1.5">
           <LinkButton
             to="/admin/students"
@@ -398,7 +400,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
           variant={pendingReview ? "outline" : openSession ? "danger" : "success"}
           size="sm"
           icon={pendingReview ? "clock" : openSession ? "logout" : "clock"}
-          className="max-sm:gap-1! max-sm:px-2.5! max-sm:text-[0.6875rem]!"
+          className="max-sm:gap-1! max-sm:px-2! max-sm:text-[0.625rem]!"
           title={
             pendingReview
               ? "درخواست ثبت ورود یا خروج این عضو در انتظار بررسی است."
