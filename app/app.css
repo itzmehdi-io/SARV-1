@@ -753,12 +753,12 @@
   color: var(--card-navy);
 }
 
-/* Top-left issuing-body mark and name. */
+/* Top-left issuing-body mark and two-line name. */
 .sarv-card__issuer {
   position: absolute;
   top: calc(14 * var(--u));
-  left: calc(46 * var(--u));
-  width: calc(76 * var(--u));
+  left: calc(36 * var(--u));
+  width: calc(92 * var(--u));
   z-index: 2;
   display: flex;
   flex-direction: column;
@@ -768,8 +768,8 @@
 }
 
 .sarv-card__issuer-mark {
-  width: calc(30 * var(--u));
-  height: calc(30 * var(--u));
+  width: calc(38 * var(--u));
+  height: calc(38 * var(--u));
   color: var(--card-navy);
 }
 
@@ -779,9 +779,9 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   max-width: 100%;
-  font-size: calc(6.8 * var(--u));
+  font-size: calc(8 * var(--u));
   font-weight: 700;
-  line-height: 1.55;
+  line-height: 1.5;
   color: var(--card-navy);
 }
 
@@ -947,7 +947,7 @@
   display: flex;
   align-items: center;
   gap: calc(10 * var(--u));
-  padding: 0 calc(10 * var(--u)) 0 calc(84 * var(--u));
+  padding: 0 calc(10 * var(--u)) 0 calc(100 * var(--u));
   border: 1px solid rgb(11 45 91 / 0.1);
   border-radius: calc(12 * var(--u));
   background: var(--card-paper);
@@ -1020,26 +1020,28 @@
   white-space: nowrap;
 }
 
-/* Bottom-left QR tile; rises above the band like the mockup. */
+/* Bottom-left QR tile; rises above the band like the mockup. The tile sits
+   far enough above the band's bottom border that the caption can never touch
+   it in print. */
 .sarv-card__qr {
   position: absolute;
   left: calc(16 * var(--u));
-  bottom: calc(11 * var(--u));
-  width: calc(64 * var(--u));
+  bottom: calc(18 * var(--u));
+  width: calc(80 * var(--u));
   z-index: 3;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: calc(2 * var(--u));
+  gap: calc(3 * var(--u));
 }
 
 .sarv-card__qr-box {
-  width: calc(64 * var(--u));
-  height: calc(64 * var(--u));
+  width: calc(80 * var(--u));
+  height: calc(80 * var(--u));
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: calc(4.5 * var(--u));
+  padding: calc(5 * var(--u));
   border: 1px solid rgb(11 45 91 / 0.1);
   border-radius: calc(9 * var(--u));
   background: #fff;
@@ -1672,6 +1674,12 @@
   }
 
   .no-print {
+    display: none !important;
+  }
+
+  /* Printed seat sheets carry only the seat number and, for taken seats, the
+     member's name — never the "خالی" placeholder. */
+  [data-tone="empty"] .seat-cell-name {
     display: none !important;
   }
 

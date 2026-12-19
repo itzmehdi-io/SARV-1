@@ -3,12 +3,15 @@ import { cn } from "./cn";
 
 export function PageHeader({
   title,
+  titleAdornment,
   description,
   actions,
   eyebrow,
   actionsGrid = false,
 }: {
   title: string;
+  /** Rendered inline right after the title (e.g. the status badge on phones). */
+  titleAdornment?: ReactNode;
   description?: string;
   actions?: ReactNode;
   eyebrow?: string;
@@ -30,6 +33,11 @@ export function PageHeader({
         ) : null}
         <h1 className="text-[1.375rem] font-extrabold leading-8 tracking-tight text-ink-900 sm:text-[1.625rem] sm:leading-9">
           {title}
+          {titleAdornment ? (
+            <span className="ms-2 inline-flex align-middle">
+              {titleAdornment}
+            </span>
+          ) : null}
         </h1>
         {description ? (
           <p

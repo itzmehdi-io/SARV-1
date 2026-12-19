@@ -335,27 +335,56 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
       </Card>
 
       <Card className="mb-4 overflow-hidden">
-        <form method="get" className="flex flex-wrap items-end gap-2 p-3.5 sm:p-4">
-          <Field label="تاریخ" className="w-52">
-            <JalaliDatePicker value={dateValue} onChange={setDateValue} name="date" today={today} />
+        {/* Mobile: two rows — search on top, then «نمایش» with the date box
+            right behind it and the quick links, all compacted. */}
+        <form method="get" className="flex flex-wrap items-end gap-2 p-3.5 sm:p-4 max-sm:gap-1.5">
+          <Field
+            label="تاریخ"
+            className="w-52 max-sm:order-3 max-sm:w-auto max-sm:flex-auto"
+          >
+            <JalaliDatePicker
+              value={dateValue}
+              onChange={setDateValue}
+              name="date"
+              today={today}
+              triggerClassName="max-sm:justify-center max-sm:gap-1 max-sm:px-1.5 max-sm:text-[0.6875rem] max-sm:[&>span>svg]:hidden max-sm:[&>svg]:hidden"
+            />
           </Field>
-          <Field label="جستجوی عضو" htmlFor="attendance-search" className="min-w-44 flex-1">
+          <Field
+            label="جستجوی عضو"
+            htmlFor="attendance-search"
+            className="min-w-44 max-sm:order-1 max-sm:basis-full sm:flex-1"
+          >
             <div className="relative">
               <Input id="attendance-search" name="q" defaultValue={q} placeholder="نام، کد ملی یا صندلی" className="pl-10" />
               <Icon name="search" className="pointer-events-none absolute left-3 top-3 h-4.5 w-4.5 text-ink-500" />
             </div>
           </Field>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" icon="search">
-              نمایش
-            </Button>
-            <Link to={queryFor({ date: today })} className={buttonClass({ variant: "secondary" })}>
-              امروز
-            </Link>
-            <Link to={queryFor({ date: dateValue })} className={buttonClass({ variant: "ghost" })}>
-              پاک‌سازی
-            </Link>
-          </div>
+          <Button
+            type="submit"
+            icon="search"
+            className="max-sm:order-2 max-sm:gap-1! max-sm:px-1.5! max-sm:text-[0.6875rem]!"
+          >
+            نمایش
+          </Button>
+          <Link
+            to={queryFor({ date: today })}
+            className={buttonClass({
+              variant: "secondary",
+              className: "max-sm:order-4 max-sm:gap-1! max-sm:px-1.5! max-sm:text-[0.6875rem]!",
+            })}
+          >
+            امروز
+          </Link>
+          <Link
+            to={queryFor({ date: dateValue })}
+            className={buttonClass({
+              variant: "ghost",
+              className: "max-sm:order-5 max-sm:gap-1! max-sm:px-1.5! max-sm:text-[0.6875rem]!",
+            })}
+          >
+            پاک‌سازی
+          </Link>
         </form>
         <div className="flex items-center justify-between gap-2 border-t border-ink-100 px-4 py-2.5">
           <Link

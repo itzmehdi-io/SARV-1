@@ -156,21 +156,19 @@ export function PublicAttendanceTable({
       </div>
 
       <div className="space-y-2 p-3 md:hidden">
-        {rows.map((row, index) => (
+        {rows.map((row) => (
           <div
             key={row.ref}
             onClick={rowClick(row)}
             className={cn(
-              "rounded-xl border border-ink-200 bg-card p-3",
+              "rounded-xl border border-ink-200 bg-card p-2.5",
               memberHref(row) && "cursor-pointer transition-colors hover:border-brand-200",
             )}
           >
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-50 text-[0.625rem] font-bold text-brand-700">
-                  {toPersianDigits(index + 1)}
-                </span>
-                <span className="text-sm font-bold text-ink-900">
+            {/* Row 1: name | seat on the right, quick action on the left. */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="min-w-0 truncate text-sm font-bold text-ink-900">
                   {linkHref(row) ? (
                     memberHref(row) ? (
                       <Link
@@ -193,18 +191,22 @@ export function PublicAttendanceTable({
                     `${row.firstName} ${row.lastName}`
                   )}
                 </span>
+                <span aria-hidden="true" className="shrink-0 text-ink-300">
+                  |
+                </span>
+                <span className="shrink-0 text-[0.6875rem] font-semibold text-ink-600">
+                  صندلی {toPersianDigits(row.seatNo)}
+                </span>
               </div>
-              <span className="rounded-lg bg-ink-100 px-2 py-0.5 text-[0.625rem] font-semibold text-ink-600">
-                صندلی {toPersianDigits(row.seatNo)}
-              </span>
+              {actions ? <div className="shrink-0">{actions(row)}</div> : null}
             </div>
-            <div className="grid grid-cols-4 gap-1.5">
+            {/* Row 2: both entry/exit pairs, compact. */}
+            <div className="mt-2 grid grid-cols-4 gap-1.5">
               <MiniTime label="ورود" value={row.entry1} timeZone={timeZone} />
               <MiniTime label="خروج" value={row.exit1} timeZone={timeZone} />
               <MiniTime label="ورود" value={row.entry2} timeZone={timeZone} />
               <MiniTime label="خروج" value={row.exit2} timeZone={timeZone} />
             </div>
-            {actions ? <div className="mt-2 flex justify-end">{actions(row)}</div> : null}
           </div>
         ))}
       </div>

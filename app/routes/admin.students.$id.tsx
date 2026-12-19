@@ -359,9 +359,14 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
       <PageHeader
         eyebrow="جزئیات عضو"
         title={`${student.firstName} ${student.lastName}`}
+        titleAdornment={
+          <Badge tone={student.isActive ? "green" : "red"} dot className="sm:hidden">
+            {student.isActive ? "فعال" : "غیرفعال"}
+          </Badge>
+        }
         description={`کد ملی ${formatNationalId(student.nationalId)} • صندلی ${toPersianDigits(student.seatNo)}`}
         actions={
-          <Badge tone={student.isActive ? "green" : "red"} dot>
+          <Badge tone={student.isActive ? "green" : "red"} dot className="max-sm:hidden">
             {student.isActive ? "فعال" : "غیرفعال"}
           </Badge>
         }
@@ -566,6 +571,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
             title="کارت عضویت"
             description={membershipEndText(student.membershipEnd)}
             icon="card"
+            inlineDescription
           />
           <div className="p-3">
             <div className="mx-auto w-full max-w-md">

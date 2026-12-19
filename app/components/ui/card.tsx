@@ -30,12 +30,16 @@ export function CardHeader({
   action,
   icon,
   className,
+  inlineDescription = false,
 }: {
   title: string;
   description?: string;
   action?: ReactNode;
   icon?: IconName;
   className?: string;
+  /** On phones the description rides next to the title after a separator
+      instead of taking its own line. */
+  inlineDescription?: boolean;
 }) {
   return (
     <div
@@ -53,9 +57,24 @@ export function CardHeader({
         <div className="min-w-0">
           <h2 className="text-[0.9375rem] font-bold leading-6 text-ink-900">
             {title}
+            {inlineDescription && description ? (
+              <span className="ms-1.5 inline-flex items-baseline text-[0.6875rem] font-medium leading-5 text-ink-500 sm:hidden">
+                <span aria-hidden="true" className="mx-1.5 text-ink-300">
+                  |
+                </span>
+                {description}
+              </span>
+            ) : null}
           </h2>
           {description ? (
-            <p className="mt-0.5 text-xs leading-5 text-ink-500">{description}</p>
+            <p
+              className={cn(
+                "mt-0.5 text-xs leading-5 text-ink-500",
+                inlineDescription && "max-sm:hidden",
+              )}
+            >
+              {description}
+            </p>
           ) : null}
         </div>
       </div>
@@ -97,10 +116,11 @@ export function MobileStatTable({
                 index < 2 ? "col-span-3" : "col-span-2",
               )}
             >
-              <dt className="text-[0.625rem] leading-4 text-ink-500">
+              {/* Number flows inline right after its own label. */}
+              <dt className="inline text-[0.6875rem] leading-5 text-ink-500">
                 {item.label}
               </dt>
-              <dd className="mt-0.5 truncate text-xs font-bold leading-4 text-ink-900 tabular">
+              <dd className="ms-1.5 inline whitespace-nowrap text-sm font-bold leading-5 text-ink-900 tabular">
                 {item.value}
               </dd>
             </div>

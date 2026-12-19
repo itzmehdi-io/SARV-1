@@ -87,11 +87,13 @@ export function MembershipCard({
           </span>
         </div>
 
-        {/* ── Top-left: issuing-body mark + name ────────────────────────── */}
+        {/* ── Top-left: issuing-body mark + two-line name ──────────────── */}
         <div className="sarv-card__issuer">
           <BrandMark className="sarv-card__issuer-mark" />
           <span className="sarv-card__issuer-name" title={ISSUER_NAME}>
-            {ISSUER_NAME}
+            سازمان ملی پرورش
+            <br />
+            استعداد های درخشان
           </span>
         </div>
 
@@ -202,7 +204,7 @@ export function MembershipCard({
           <div className="sarv-card__qr-box">
             <QRCodeSVG
               value={passUrl}
-              size={64}
+              size={80}
               level="M"
               marginSize={0}
               bgColor="#ffffff"

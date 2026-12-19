@@ -99,7 +99,7 @@ export function Welcome({
           ref={cardRef}
           tabIndex={-1}
           onKeyDown={trapFocus}
-          className="onboard-card relative w-full max-w-5xl overflow-hidden rounded-2xl border border-ink-200 bg-card text-card-foreground shadow-modal outline-none"
+          className="onboard-card relative flex h-[calc(100dvh-1.5rem)] max-h-[56rem] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-ink-200 bg-card text-card-foreground shadow-modal outline-none sm:h-[calc(100dvh-3rem)]"
         >
           <button
             type="button"
@@ -110,44 +110,44 @@ export function Welcome({
             <Icon name="x" className="h-4 w-4" />
           </button>
 
-          <div className="grid md:grid-cols-[1.05fr_1fr]">
+          <div className="grid min-h-0 flex-1 md:grid-cols-[1.05fr_1fr]">
             {/* Content (right column in RTL) */}
-            <div className="relative flex flex-col justify-between p-6 pt-16 sm:p-9 sm:pt-10">
+            <div className="relative flex min-h-0 flex-col justify-between overflow-y-auto p-6 pt-16 sm:p-9 sm:pt-10 lg:p-11 lg:pt-12">
               <div>
                 <div className="flex items-center gap-2.5">
-                  <span className="relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-brand-700 text-white ring-1 ring-brand-800/20">
-                    <BrandMark className="h-7 w-7" />
+                  <span className="relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-brand-700 text-white ring-1 ring-brand-800/20 lg:h-12 lg:w-12">
+                    <BrandMark className="h-7 w-7 lg:h-8 lg:w-8" />
                   </span>
                   <div className="leading-tight">
-                    <p className="text-[0.6875rem] font-extrabold text-ink-900">
+                    <p className="text-[0.6875rem] font-extrabold text-ink-900 lg:text-xs">
                       سامانه هوشمند حضور و غیاب
                     </p>
-                    <p className="mt-0.5 text-[0.625rem] font-medium text-ink-500">
+                    <p className="mt-0.5 text-[0.625rem] font-medium text-ink-500 lg:text-[0.6875rem]">
                       {ROLE_LABEL[role]} · راهنمای شروع
                     </p>
                   </div>
                 </div>
 
-                <div key={slide.id} className="onboard-slide mt-7">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-[0.625rem] font-bold text-brand-700 ring-1 ring-inset ring-brand-100">
+                <div key={slide.id} className="onboard-slide mt-7 lg:mt-9">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-[0.625rem] font-bold text-brand-700 ring-1 ring-inset ring-brand-100 lg:text-[0.6875rem]">
                     <Icon name={slide.icon} className="h-3.5 w-3.5" />
                     {slide.eyebrow}
                   </span>
-                  <h1 className="mt-3 text-2xl font-extrabold leading-snug tracking-tight text-ink-900 sm:text-3xl">
+                  <h1 className="mt-3 text-2xl font-extrabold leading-snug tracking-tight text-ink-900 sm:text-3xl lg:text-[2.125rem] lg:leading-tight">
                     {slide.title}
                   </h1>
-                  <p className="mt-2.5 max-w-md text-xs leading-6 text-ink-500 sm:text-sm sm:leading-7">
+                  <p className="mt-2.5 max-w-md text-xs leading-6 text-ink-500 sm:text-sm sm:leading-7 lg:text-[0.9375rem] lg:leading-8">
                     {slide.body}
                   </p>
 
-                  <ul className="mt-5 space-y-2.5">
+                  <ul className="mt-5 space-y-2.5 lg:mt-6 lg:space-y-3">
                     {slide.points.map((point, pointIndex) => (
                       <li
                         key={point}
-                        className="onboard-point flex items-center gap-2.5 text-[0.6875rem] font-semibold text-ink-700 sm:text-xs"
+                        className="onboard-point flex items-center gap-2.5 text-[0.6875rem] font-semibold text-ink-700 sm:text-xs lg:text-[0.8125rem]"
                         style={{ animationDelay: `${120 + pointIndex * 70}ms` }}
                       >
-                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-success-50 text-success-700 ring-1 ring-inset ring-success-100">
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-success-50 text-success-700 ring-1 ring-inset ring-success-100 lg:h-[1.375rem] lg:w-[1.375rem]">
                           <Icon name="check" className="h-3 w-3" />
                         </span>
                         {point}
@@ -157,7 +157,7 @@ export function Welcome({
                 </div>
               </div>
 
-              <div className="mt-8">
+              <div className="mt-8 lg:mt-10">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-1.5">
                     {slides.map((item, itemIndex) => (
@@ -180,14 +180,14 @@ export function Welcome({
                         />
                       </button>
                     ))}
-                    <span className="ms-2 text-[0.625rem] font-semibold text-ink-500">
+                    <span className="ms-2 text-[0.625rem] font-semibold text-ink-500 lg:text-[0.6875rem]">
                       {toPersianDigits(index + 1)} از {toPersianDigits(slides.length)}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={onSkip}
-                    className="text-[0.6875rem] font-semibold text-ink-500 transition hover:text-ink-700"
+                    className="text-[0.6875rem] font-semibold text-ink-500 transition hover:text-ink-700 lg:text-xs"
                   >
                     رد کردن
                   </button>
@@ -198,7 +198,7 @@ export function Welcome({
                     <button
                       type="button"
                       onClick={() => setIndex((current) => Math.max(0, current - 1))}
-                      className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-ink-300 bg-white px-4 text-xs font-bold text-ink-700 transition hover:border-brand-400 hover:text-brand-700"
+                      className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-ink-300 bg-white px-4 text-xs font-bold text-ink-700 transition hover:border-brand-400 hover:text-brand-700 lg:h-12 lg:text-[0.8125rem]"
                     >
                       <Icon name="chevron-right" className="h-4 w-4" />
                       قبلی
@@ -210,7 +210,7 @@ export function Welcome({
                       if (isLast) onStart();
                       else setIndex((current) => Math.min(slides.length - 1, current + 1));
                     }}
-                    className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-brand-700 px-5 text-sm font-bold text-white shadow-lg shadow-brand-600/25 transition hover:bg-brand-800 active:scale-[0.99]"
+                    className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-brand-700 px-5 text-sm font-bold text-white shadow-lg shadow-brand-600/25 transition hover:bg-brand-800 active:scale-[0.99] lg:h-12 lg:text-[0.9375rem]"
                   >
                     {isLast ? (
                       <>
@@ -226,7 +226,7 @@ export function Welcome({
                   </button>
                 </div>
 
-                <p className="mt-3 text-center text-[0.625rem] leading-5 text-ink-500">
+                <p className="mt-3 text-center text-[0.625rem] leading-5 text-ink-500 lg:text-[0.6875rem]">
                   اگر الان وقت نداری، «رد کردن» را بزن؛ هر وقت خواستی از دکمه
                   «راهنمای پنل» در هدر تور را اجرا کن.
                 </p>

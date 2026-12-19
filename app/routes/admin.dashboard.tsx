@@ -186,6 +186,7 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
               title="درخواست‌های ثبت نام"
               description="آخرین درخواست‌های ثبت‌نام و تمدید عضویت"
               icon="ticket"
+              className="max-sm:gap-2 max-sm:px-3 max-sm:py-2.5 max-sm:[&_h2+p]:hidden"
               action={
                 <div className="flex items-center gap-2">
                   <Badge
@@ -212,6 +213,7 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
               <ListSkeleton rows={3} />
             ) : pendingRequests.length === 0 ? (
               <EmptyState
+                dense
                 title="درخواستی در انتظار نیست"
                 description="تمام درخواست‌های ثبت‌نام بررسی شده‌اند."
                 icon="check-circle"
@@ -222,7 +224,7 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
                   {pendingRequests.map((row) => (
                     <li
                       key={row.id}
-                      className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+                      className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 max-sm:px-3 max-sm:py-2.5"
                     >
                       <div className="min-w-0">
                         <p className="truncate text-xs font-bold text-ink-800">
@@ -245,7 +247,7 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
                 {pendingCount > pendingRequests.length ? (
                   <Link
                     to="/admin/requests"
-                    className="flex items-center justify-center gap-1 border-t border-ink-100 px-4 py-3 text-[0.6875rem] font-bold text-brand-700 transition-colors hover:bg-brand-50/40 hover:underline"
+                    className="flex items-center justify-center gap-1 border-t border-ink-100 px-4 py-3 text-[0.6875rem] font-bold text-brand-700 transition-colors hover:bg-brand-50/40 hover:underline max-sm:px-3 max-sm:py-2.5"
                   >
                     و {toPersianDigits(pendingCount - pendingRequests.length)} درخواست دیگر
                     <Icon name="chevron-left" className="h-3.5 w-3.5" />
@@ -261,6 +263,7 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
                 title="درخواست‌های ثبت حضور"
                 description="ثبت‌های خودکار امروز در انتظار تایید"
                 icon="clock"
+                className="max-sm:gap-2 max-sm:px-3 max-sm:py-2.5 max-sm:[&_h2+p]:hidden"
                 action={
                   <div className="flex items-center gap-2">
                     <Badge tone="amber">
@@ -280,6 +283,7 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
                 <ListSkeleton rows={3} />
               ) : pendingPunches.length === 0 ? (
                 <EmptyState
+                  dense
                   title="درخواستی در انتظار نیست"
                   description="همه ثبت‌های حضور امروز بررسی شده‌اند."
                   icon="check-circle"
@@ -290,7 +294,7 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
                     {pendingPunches.map((item) => (
                       <li
                         key={`${item.id}:${item.action}`}
-                        className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+                        className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 max-sm:px-3 max-sm:py-2.5"
                       >
                         <div className="min-w-0">
                           <p className="truncate text-xs font-bold text-ink-800">
@@ -314,7 +318,7 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
                   {pendingPunchCount > pendingPunches.length ? (
                     <Link
                       to="/admin/attendance"
-                      className="flex items-center justify-center gap-1 border-t border-ink-100 px-4 py-3 text-[0.6875rem] font-bold text-brand-700 transition-colors hover:bg-brand-50/40 hover:underline"
+                      className="flex items-center justify-center gap-1 border-t border-ink-100 px-4 py-3 text-[0.6875rem] font-bold text-brand-700 transition-colors hover:bg-brand-50/40 hover:underline max-sm:px-3 max-sm:py-2.5"
                     >
                       و {toPersianDigits(pendingPunchCount - pendingPunches.length)} درخواست دیگر
                       <Icon name="chevron-left" className="h-3.5 w-3.5" />

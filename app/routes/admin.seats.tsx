@@ -51,7 +51,7 @@ export default function AdminSeats({ loaderData }: Route.ComponentProps) {
         description="چیدمان مطابق موقعیت میزها در فایل سالن‌ها؛ فاصله‌های خالی، راهروها و درهای ورودی حفظ شده‌اند."
         actions={
           <>
-            <Badge tone="green" dot>
+            <Badge tone="green" dot className="no-print">
               {toPersianDigits(presentIds.length)} نفر حاضر امروز
             </Badge>
             <LinkButton to="/admin/seats/print" icon="printer" variant="outline" size="sm">
