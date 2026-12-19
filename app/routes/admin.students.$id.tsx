@@ -446,7 +446,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
         </Card>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2 lg:grid-cols-5">
         <Stat label="حضور امروز" value={<span className="text-base">{stateText(todayState)}</span>} icon="clock" tone="brand" />
         <Stat
           label="تاریخ آخرین پرداخت"
