@@ -149,6 +149,7 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
         ) : (
           <>
             <MobileStatTable
+              layout="grid"
               items={[
                 { label: "اعضای فعال", value: toPersianDigits(stats.activeStudents) },
                 { label: "حاضر در کمپ (الان)", value: toPersianDigits(stats.present) },

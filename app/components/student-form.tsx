@@ -59,7 +59,11 @@ export function StudentForm({
           }
           icon="user"
         />
-        <div className="grid gap-3.5 p-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 sm:p-5">
+        {/* Fields sit in two equal columns on phones (at least two boxes per
+            row); an odd last field spans the full row instead of leaving a
+            hole. lg stacks the cards single-column, so the span is skipped
+            there. */}
+        <div className="grid grid-cols-2 gap-3.5 p-4 sm:p-5 lg:grid-cols-1 xl:grid-cols-2 max-lg:[&>*:nth-child(odd):last-child]:col-span-2 xl:[&>*:nth-child(odd):last-child]:col-span-2">
           <Field label="نام" htmlFor="firstName" required error={fieldErrors?.firstName}>
             <Input
               id="firstName"
@@ -120,7 +124,11 @@ export function StudentForm({
 
       <Card className="min-w-0 overflow-hidden">
         <CardHeader title="اطلاعات تحصیلی و صندلی" icon="school" />
-        <div className="grid gap-3.5 p-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 sm:p-5">
+        {/* Fields sit in two equal columns on phones (at least two boxes per
+            row); an odd last field spans the full row instead of leaving a
+            hole. lg stacks the cards single-column, so the span is skipped
+            there. */}
+        <div className="grid grid-cols-2 gap-3.5 p-4 sm:p-5 lg:grid-cols-1 xl:grid-cols-2 max-lg:[&>*:nth-child(odd):last-child]:col-span-2 xl:[&>*:nth-child(odd):last-child]:col-span-2">
           <Field label="پایه تحصیلی" htmlFor="grade" error={fieldErrors?.grade}>
             <Select id="grade" name="grade" defaultValue={values.grade}>
               <option value="">انتخاب نشده</option>

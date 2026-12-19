@@ -498,7 +498,7 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
                   <li
                     key={row.id}
                     onClick={openRow(row.studentId)}
-                    className="flex cursor-pointer items-center gap-1.5 px-3 transition-colors hover:bg-brand-50/40"
+                    className="flex cursor-pointer items-center gap-2 px-3 transition-colors hover:bg-brand-50/40"
                   >
                     <Link
                       to={`/admin/students/${row.studentId}`}
@@ -509,11 +509,12 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
                     <span className="shrink-0 rounded-md bg-brand-50 px-1.5 py-0.5 text-[0.625rem] font-bold text-brand-700 tabular">
                       {toPersianDigits(row.seatNo)}
                     </span>
-                    <span className="shrink-0 whitespace-nowrap text-[0.6875rem] text-ink-600 tabular">
+                    <span className="shrink-0 whitespace-nowrap text-xs text-ink-600 tabular">
                       {toPersianDigits(localTimeString(row.entryAt, timeZone))}
+                      <span className="mx-1.5 text-ink-400">تا</span>
                       {row.exitAt
-                        ? `–${toPersianDigits(localTimeString(row.exitAt, timeZone))}`
-                        : "–—"}
+                        ? toPersianDigits(localTimeString(row.exitAt, timeZone))
+                        : "—"}
                     </span>
                     <span className="hidden shrink-0 whitespace-nowrap text-[0.625rem] text-ink-500 tabular min-[520px]:inline">
                       {formatMinutes(row.minutes)}

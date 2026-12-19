@@ -65,24 +65,53 @@ export function CardHeader({
 }
 
 /**
- * Compact one-line label/value table for phones. Pages pair it with their
- * `hidden sm:grid` KPI tiles so phones get a dense table and wider screens
- * keep the icon cards.
+ * Compact stat table for phones. Pages pair it with their `hidden sm:grid`
+ * KPI tiles so phones get a dense table and wider screens keep the icon
+ * cards. `layout="rows"` stacks one label/value line per row; `layout="grid"`
+ * folds the first two stats into a 2-column row and the rest into a
+ * 3-column row so five KPIs take two lines instead of five.
  */
 export function MobileStatTable({
   items,
+  layout = "rows",
   className,
 }: {
   items: Array<{ label: string; value: ReactNode }>;
+  layout?: "rows" | "grid";
   className?: string;
 }) {
+  const shell = cn(
+    "overflow-hidden rounded-2xl border border-ink-200 bg-card shadow-card sm:hidden",
+    className,
+  );
+
+  if (layout === "grid") {
+    return (
+      <div className={shell}>
+        <dl className="grid grid-cols-6 gap-px bg-ink-100">
+          {items.map((item, index) => (
+            <div
+              key={item.label}
+              className={cn(
+                "min-w-0 bg-card px-2.5 py-1.5",
+                index < 2 ? "col-span-3" : "col-span-2",
+              )}
+            >
+              <dt className="text-[0.625rem] leading-4 text-ink-500">
+                {item.label}
+              </dt>
+              <dd className="mt-0.5 truncate text-xs font-bold leading-4 text-ink-900 tabular">
+                {item.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    );
+  }
+
   return (
-    <div
-      className={cn(
-        "overflow-hidden rounded-2xl border border-ink-200 bg-card shadow-card sm:hidden",
-        className,
-      )}
-    >
+    <div className={shell}>
       <dl className="divide-y divide-ink-100">
         {items.map((item) => (
           <div
