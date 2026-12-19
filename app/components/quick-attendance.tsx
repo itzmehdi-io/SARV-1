@@ -3,7 +3,7 @@ import { useFetcher } from "react-router";
 import { formatJalali, localTimeString } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
 import type { ActionResult } from "~/shared/types";
-import { Button, Field, Modal, Toast, cn } from "./ui";
+import { Button, Field, Modal, Toast, toastKey, cn } from "./ui";
 import { Icon } from "./icons";
 import { TimeInput24 } from "./time-input-24";
 
@@ -133,8 +133,6 @@ export function QuickAttendanceModal({
       { method: "post", action: "/admin/attendance" },
     );
   }
-
-  const error = result && !result.ok ? result.error : null;
 
   return (
     <Modal
@@ -279,9 +277,9 @@ export function QuickAttendanceModal({
             : "در حالت «زمان حال»، زمان لحظه ذخیره ثبت می‌شود. برای ثبت زمان دیگر، «زمان دستی» را انتخاب کن."}
         </p>
 
-        {error ? (
-          <Toast key={error} tone="error" position="bottom-left" autoHideMs={7000}>
-            {error}
+        {result && !result.ok ? (
+          <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
+            {result.error}
           </Toast>
         ) : null}
       </div>

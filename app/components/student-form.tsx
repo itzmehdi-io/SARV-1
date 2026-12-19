@@ -28,6 +28,7 @@ export function StudentForm({
   fieldErrors,
   settings,
   error,
+  errorKey,
   busy,
 }: {
   mode: "create" | "edit";
@@ -35,12 +36,15 @@ export function StudentForm({
   fieldErrors?: Record<string, string>;
   settings: AppSettings;
   error?: string;
+  /** Identity of the action that produced `error`, so repeating the exact
+      same failure remounts the toast instead of staying hidden. */
+  errorKey?: string | number;
   busy?: boolean;
 }) {
   return (
     <Form method="post" className="space-y-4">
       {error ? (
-        <Toast key={error} tone="error" position="bottom-left" autoHideMs={7000}>
+        <Toast key={errorKey ?? error} tone="error" position="bottom-left" autoHideMs={7000}>
           {error}
         </Toast>
       ) : null}

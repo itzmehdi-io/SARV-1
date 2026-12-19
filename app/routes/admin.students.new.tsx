@@ -5,7 +5,7 @@ import { clientIp } from "~/.server/session";
 import { createStudent } from "~/.server/services/students";
 import { getSettings } from "~/.server/services/settings";
 import { studentCreateSchema } from "~/shared/schemas";
-import { LinkButton, PageHeader } from "~/components/ui";
+import { LinkButton, PageHeader, toastKey } from "~/components/ui";
 import { StudentForm, type StudentFormValues } from "~/components/student-form";
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -99,6 +99,7 @@ export default function NewStudent({ loaderData, actionData }: Route.ComponentPr
         values={values}
         fieldErrors={actionData && !actionData.ok ? actionData.fieldErrors : undefined}
         error={actionData && !actionData.ok ? actionData.error : undefined}
+        errorKey={actionData ? toastKey(actionData) : undefined}
         settings={settings}
       />
     </div>
