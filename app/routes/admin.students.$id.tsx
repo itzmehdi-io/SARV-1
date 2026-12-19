@@ -1,6 +1,6 @@
 import type { Route } from "./+types/admin.students.$id";
 import { useEffect, useRef, useState } from "react";
-import { Link, redirect, useFetcher, useRevalidator } from "react-router";
+import { Link, redirect, useFetcher, useLocation, useRevalidator } from "react-router";
 import { requireAdmin, mutationGuard, fail, zodFieldErrors } from "~/.server/guards";
 import { clientIp } from "~/.server/session";
 import {
@@ -240,6 +240,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
   const [membershipOpen, setMembershipOpen] = useState(false);
   const [punchOpen, setPunchOpen] = useState(false);
   const revalidator = useRevalidator();
+  const location = useLocation();
   const accountFetcher = useFetcher<ActionResult>();
   const accountBusy = accountFetcher.state !== "idle";
   const [accountResult, setAccountResult] = useState<ActionResult | null>(null);
@@ -292,6 +293,13 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
   useEffect(() => {
     if (actionData) setActionSeq((value) => value + 1);
   }, [actionData]);
+
+  useEffect(() => {
+    if (location.hash !== "#student-edit") return;
+    const target = document.getElementById("student-edit");
+    if (!target) return;
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [location.hash, location.key]);
 
   useEffect(() => {
     if (!awaitingAccount.current) return;
@@ -650,7 +658,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
         </Card>
       </div>
 
-      <Card className="min-w-0 overflow-hidden" id="student-edit">
+      <Card className="min-w-0 scroll-mt-24 overflow-hidden" id="student-edit">
         <CardHeader title="ویرایش اطلاعات" icon="edit" />
         <div className="p-3 sm:p-4">
           <StudentForm
