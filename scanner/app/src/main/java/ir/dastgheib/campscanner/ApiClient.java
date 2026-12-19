@@ -49,10 +49,6 @@ public final class ApiClient {
         return instance;
     }
 
-    public String server() {
-        return server;
-    }
-
     public String username() {
         return prefs.username();
     }
