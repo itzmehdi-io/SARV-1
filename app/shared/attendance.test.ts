@@ -126,19 +126,20 @@ describe("working hours", () => {
     ).toBe(false);
   });
 
-  it("accepts times inside the window and rejects the edges outside it", () => {
+  it("accepts the whole window including both boundaries", () => {
     const day = { enabled: true, start: "07:00", end: "20:00" };
     expect(isWithinWorkHours(day, "07:00")).toBe(true);
     expect(isWithinWorkHours(day, "12:30")).toBe(true);
     expect(isWithinWorkHours(day, "06:59")).toBe(false);
-    expect(isWithinWorkHours(day, "20:00")).toBe(false);
+    expect(isWithinWorkHours(day, "20:00")).toBe(true);
+    expect(isWithinWorkHours(day, "20:01")).toBe(false);
   });
 
   it("treats 24:00 as the end of the day, not the start", () => {
     const day = { enabled: true, start: "07:00", end: "24:00" };
     expect(isWithinWorkHours(day, "23:59")).toBe(true);
     expect(isWithinWorkHours(day, "00:00")).toBe(false);
-    expect(isWithinWorkHours(day, "24:00")).toBe(false);
+    expect(isWithinWorkHours(day, "24:00")).toBe(true);
   });
 });
 

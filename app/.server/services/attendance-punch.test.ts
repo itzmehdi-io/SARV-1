@@ -85,13 +85,24 @@ describe("punchStudent working hours", () => {
     expect(result.ok).toBe(false);
   });
 
-  it("rejects a manual self punch at/after the window end", async () => {
+  it("accepts the window end for manual self punches but nothing after it", async () => {
     vi.setSystemTime(new Date("2026-12-18T20:30:00.000Z"));
     const id = await makeStudent();
     expect((await punchStudent(id, "entry1", "07:00")).ok).toBe(true);
-    // End boundary is exclusive for manual self punches.
-    expect((await punchStudent(id, "exit1", "20:00")).ok).toBe(false);
-    expect((await punchStudent(id, "exit1", "19:59")).ok).toBe(true);
+    // Both boundaries are inside the window: entry at the start, exit at the
+    // work-day end (20:00) — only times after the end are rejected.
+    expect((await punchStudent(id, "exit1", "20:00")).ok).toBe(true);
+    const late = await makeStudent();
+    expect((await punchStudent(late, "entry1", "07:00")).ok).toBe(true);
+    expect((await punchStudent(late, "exit1", "20:01")).ok).toBe(false);
+  });
+
+  it("allows a now-punch exactly at the window end", async () => {
+    // 20:00 UTC — the end boundary of the window, now-mode (no manual time).
+    vi.setSystemTime(new Date("2026-12-18T20:00:00.000Z"));
+    const id = await makeStudent();
+    expect((await punchStudent(id, "entry1", "07:00")).ok).toBe(true);
+    expect((await punchStudent(id, "exit1")).ok).toBe(true);
   });
 
   it("rejects every self punch on a closed day, manual included", async () => {
