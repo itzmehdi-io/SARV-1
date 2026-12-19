@@ -18,7 +18,7 @@ import {
 import { PUNCH_STEP_LABELS } from "~/shared/attendance";
 import { formatJalali, localTimeString, todayLocalDate } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
-import { Badge, Button, Card, CardHeader, EmptyState, LinkButton, ListSkeleton, PageHeader, Stat, StatSkeleton } from "~/components/ui";
+import { Badge, Button, Card, CardHeader, EmptyState, LinkButton, ListSkeleton, MobileStatTable, PageHeader, Skeleton, Stat, StatSkeleton } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { PublicAttendanceTable } from "~/components/attendance";
 import { QuickAttendanceModal } from "~/components/quick-attendance";
@@ -127,16 +127,41 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
         }
       />
 
-      <div className="mb-4 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 lg:grid-cols-5" data-tour-id="admin-stats">
+      <div className="mb-4" data-tour-id="admin-stats">
         {reloading ? (
-          Array.from({ length: 5 }).map((_, index) => <StatSkeleton key={index} />)
+          <>
+            <div className="overflow-hidden rounded-2xl border border-ink-200 bg-card shadow-card sm:hidden">
+              <div className="divide-y divide-ink-100">
+                {Array.from({ length: 5 }).map((_, index) => (
+                  <div key={index} className="flex items-center justify-between gap-3 px-3 py-2">
+                    <Skeleton className="h-3 w-24" />
+                    <Skeleton className="h-3 w-10" />
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="hidden grid-cols-2 gap-3 sm:grid lg:grid-cols-5">
+              {Array.from({ length: 5 }).map((_, index) => (
+                <StatSkeleton key={index} />
+              ))}
+            </div>
+          </>
         ) : (
           <>
-            <Stat label="اعضای فعال" value={toPersianDigits(stats.activeStudents)} hint={`از ${toPersianDigits(stats.totalStudents)} نفر`} icon="users" tone="brand" />
-            <Stat label="حاضر در کمپ (الان)" value={toPersianDigits(stats.present)} hint="ورود تاییدشده بدون خروج" icon="check-circle" tone="green" />
-            <Stat label="اعضای دارای ورود امروز" value={toPersianDigits(attendanceRows.length)} hint={`${toPersianDigits(stats.todayEntries)} رکورد ورود`} icon="users" tone="sky" />
-            <Stat label="حضور ناقص" value={toPersianDigits(stats.incomplete)} hint="بدون تکمیل نوبت دوم" icon="clock" tone="amber" />
-            <div className="min-[360px]:col-span-2 lg:col-span-1">
+            <MobileStatTable
+              items={[
+                { label: "اعضای فعال", value: toPersianDigits(stats.activeStudents) },
+                { label: "حاضر در کمپ (الان)", value: toPersianDigits(stats.present) },
+                { label: "اعضای دارای ورود امروز", value: toPersianDigits(attendanceRows.length) },
+                { label: "حضور ناقص", value: toPersianDigits(stats.incomplete) },
+                { label: "غایب", value: toPersianDigits(stats.absent) },
+              ]}
+            />
+            <div className="hidden grid-cols-2 gap-3 sm:grid lg:grid-cols-5">
+              <Stat label="اعضای فعال" value={toPersianDigits(stats.activeStudents)} hint={`از ${toPersianDigits(stats.totalStudents)} نفر`} icon="users" tone="brand" />
+              <Stat label="حاضر در کمپ (الان)" value={toPersianDigits(stats.present)} hint="ورود تاییدشده بدون خروج" icon="check-circle" tone="green" />
+              <Stat label="اعضای دارای ورود امروز" value={toPersianDigits(attendanceRows.length)} hint={`${toPersianDigits(stats.todayEntries)} رکورد ورود`} icon="users" tone="sky" />
+              <Stat label="حضور ناقص" value={toPersianDigits(stats.incomplete)} hint="بدون تکمیل نوبت دوم" icon="clock" tone="amber" />
               <Stat label="غایب" value={toPersianDigits(stats.absent)} hint="بدون ورود تاییدشده" icon="warning" tone="red" />
             </div>
           </>

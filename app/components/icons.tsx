@@ -48,7 +48,8 @@ export type IconName =
   | "message"
   | "user-plus"
   | "login"
-  | "eraser";
+  | "eraser"
+  | "more";
 
 const paths: Record<IconName, React.ReactNode> = {
   check: <path d="M5 12.5l4.5 4.5L19 6.5" />,
@@ -285,6 +286,13 @@ const paths: Record<IconName, React.ReactNode> = {
     <>
       <path d="M19 14l-6-6a2 2 0 0 0-2.8 0l-6 6a2 2 0 0 0 0 2.8L8 20h8l3-3a2 2 0 0 0 0-3z" />
       <path d="M8 20h12" />
+    </>
+  ),
+  more: (
+    <>
+      <circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none" />
     </>
   ),
 };

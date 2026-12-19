@@ -1,7 +1,7 @@
 import type { Route } from "./+types/admin.requests.$id";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
-import { requireAdmin, mutationGuard, readJson, zodFieldErrors } from "~/.server/guards";
+import { requireAdmin, mutationGuard, adminMutationLimit, readJson, zodFieldErrors } from "~/.server/guards";
 import { getSettings } from "~/.server/services/settings";
 import {
   approveRegistrationRequest,
@@ -35,6 +35,7 @@ import {
   PageHeader,
   Textarea,
   Toast,
+  toastKey,
 } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { JalaliDatePicker } from "~/components/jalali-date-picker";
@@ -62,6 +63,8 @@ export async function action({ request, params }: Route.ActionArgs) {
   const admin = await requireAdmin(request);
   const guard = mutationGuard(request);
   if (guard) return guard;
+  const limited = await adminMutationLimit(admin);
+  if (limited) return limited;
 
   const body = (await readJson(request)) as Record<string, unknown> | null;
   if (!body) return { ok: false, error: "درخواست نامعتبر است." } satisfies ActionResult;
@@ -144,8 +147,10 @@ export default function AdminRequestDetail({
   const [paidOn, setPaidOn] = useState(today);
   const [paymentNote, setPaymentNote] = useState("");
   const [rejectNote, setRejectNote] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ id: number; text: string } | null>(null);
+  const [error, setError] = useState<{ id: number; text: string } | null>(null);
+  const toastSeq = useRef(0);
+  const notice = (text: string) => ({ id: ++toastSeq.current, text });
   const [receiptOpen, setReceiptOpen] = useState(false);
 
   const meta = REQUEST_STATUS_META[requestRow.status];
@@ -159,10 +164,10 @@ export default function AdminRequestDetail({
     handled.current = data;
     if (data.ok) {
       setApproveOpen(false);
-      setMessage(data.message ?? "درخواست تایید شد.");
+      setMessage(notice(data.message ?? "درخواست تایید شد."));
       setError(null);
     } else {
-      setError(data.error);
+      setError(notice(data.error));
     }
   }, [fetcher.data]);
 
@@ -171,11 +176,11 @@ export default function AdminRequestDetail({
     if (!data || data === rejectHandled.current) return;
     rejectHandled.current = data;
     if (data.ok) {
-      setMessage(data.message ?? "درخواست رد شد.");
+      setMessage(notice(data.message ?? "درخواست رد شد."));
       setError(null);
       setRejectNote("");
     } else {
-      setError(data.error);
+      setError(notice(data.error));
     }
   }, [rejectFetcher.data]);
 
@@ -226,11 +231,11 @@ export default function AdminRequestDetail({
       />
 
       {message ? (
-        <Toast tone="success">{message}</Toast>
+        <Toast key={`message-${message.id}`} tone="success">{message.text}</Toast>
       ) : null}
       {error ? (
-        <Toast key={error} tone="error" position="bottom-left" autoHideMs={7000}>
-          {error}
+        <Toast key={`error-${error.id}`} tone="error" position="bottom-left" autoHideMs={7000}>
+          {error.text}
         </Toast>
       ) : null}
 
@@ -439,7 +444,7 @@ export default function AdminRequestDetail({
       >
         <div className="space-y-4">
           {fetcher.data && !fetcher.data.ok ? (
-            <Toast key={fetcher.data.error} tone="error" position="bottom-left" autoHideMs={7000}>
+            <Toast key={toastKey(fetcher.data)} tone="error" position="bottom-left" autoHideMs={7000}>
               {fetcher.data.error}
             </Toast>
           ) : null}

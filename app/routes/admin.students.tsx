@@ -1,7 +1,7 @@
 import type { Route } from "./+types/admin.students";
-import { useState, useEffect, useRef } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Form, Link, useFetcher, useNavigate, useNavigation, useRevalidator, useSearchParams } from "react-router";
-import { requireAdmin, getParam, getIntParam, mutationGuard, fail, zodFieldErrors } from "~/.server/guards";
+import { requireAdmin, getParam, getIntParam, mutationGuard, adminMutationLimit, fail, zodFieldErrors } from "~/.server/guards";
 import { getSettings } from "~/.server/services/settings";
 import {
   createStudent,
@@ -35,7 +35,14 @@ import {
   buttonClass,
   Alert,
   Toast,
+  toastKey,
+  cn,
 } from "~/components/ui";
+import {
+  Portal,
+  useDismissable,
+  useFloatingPosition,
+} from "~/components/ui/overlay";
 import { Icon } from "~/components/icons";
 import { formatToman } from "~/lib/format";
 import { PhoneNumber } from "~/components/phone-number";
@@ -66,6 +73,8 @@ export async function action({ request }: Route.ActionArgs) {
   const admin = await requireAdmin(request);
   const guard = mutationGuard(request);
   if (guard) return guard;
+  const limited = await adminMutationLimit(admin);
+  if (limited) return limited;
 
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
@@ -208,12 +217,18 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
       <PageHeader
         title="مدیریت اعضا"
         description={`${toPersianDigits(total)} عضو ثبت‌شده`}
+        actionsGrid
         actions={
           <>
             <a
               href="/admin/students/template"
               download
-              className={buttonClass({ variant: "outline", size: "md" })}
+              className={buttonClass({
+                variant: "outline",
+                size: "md",
+                className:
+                  "whitespace-nowrap max-sm:gap-1! max-sm:px-2! max-sm:text-[length:clamp(0.625rem,3.1vw,0.8125rem)]!",
+              })}
             >
               <Icon name="download" className="h-4 w-4" />
               دانلود فایل نمونه
@@ -223,14 +238,26 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
               variant="outline"
               size="md"
               icon="clipboard"
+              className="max-sm:gap-1! max-sm:px-2! max-sm:text-[length:clamp(0.625rem,3.1vw,0.8125rem)]!"
               onClick={() => setImportOpen(true)}
             >
               ورود از اکسل
             </Button>
-            <LinkButton to="/admin/cards" icon="printer" variant="outline" size="md">
+            <LinkButton
+              to="/admin/cards"
+              icon="printer"
+              variant="outline"
+              size="md"
+              className="max-sm:gap-1! max-sm:px-2! max-sm:text-[length:clamp(0.625rem,3.1vw,0.8125rem)]!"
+            >
               چاپ کارتها
             </LinkButton>
-            <LinkButton to="/admin/students/new" icon="plus" size="md">
+            <LinkButton
+              to="/admin/students/new"
+              icon="plus"
+              size="md"
+              className="max-sm:gap-1! max-sm:px-2! max-sm:text-[length:clamp(0.625rem,3.1vw,0.8125rem)]!"
+            >
               افزودن عضو
             </LinkButton>
           </>
@@ -243,9 +270,13 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
         <Form
           method="get"
           key={`${filters.q}|${filters.grade}|${filters.school}|${filters.active}`}
-          className="flex flex-wrap items-end gap-2 p-3.5 sm:p-4"
+          className="grid grid-cols-2 items-end gap-2 p-3.5 sm:flex sm:flex-wrap sm:gap-2 sm:p-4"
         >
-          <Field label="جستجو" htmlFor="student-search" className="min-w-48 flex-1">
+          <Field
+            label="جستجو"
+            htmlFor="student-search"
+            className="col-span-2 min-w-0 sm:min-w-48 sm:flex-1"
+          >
             <div className="relative">
               <Input
                 id="student-search"
@@ -257,7 +288,7 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
               <Icon name="search" className="pointer-events-none absolute left-3 top-3 h-4.5 w-4.5 text-ink-500" />
             </div>
           </Field>
-          <Field label="پایه" className="w-36">
+          <Field label="پایه" className="min-w-0 sm:w-36">
             <Select name="grade" defaultValue={filters.grade}>
               <option value="">همه</option>
               {settings.grades.map((grade) => (
@@ -267,7 +298,14 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
               ))}
             </Select>
           </Field>
-          <Field label="مدرسه" className="w-44">
+          <Field label="وضعیت" className="min-w-0 sm:w-32">
+            <Select name="active" defaultValue={filters.active}>
+              <option value="all">همه</option>
+              <option value="active">فعال</option>
+              <option value="inactive">غیرفعال</option>
+            </Select>
+          </Field>
+          <Field label="مدرسه" className="col-span-2 min-w-0 sm:w-44">
             <Select name="school" defaultValue={filters.school}>
               <option value="">همه</option>
               {schoolOptions.map((school) => (
@@ -277,18 +315,18 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
               ))}
             </Select>
           </Field>
-          <Field label="وضعیت" className="w-32">
-            <Select name="active" defaultValue={filters.active}>
-              <option value="all">همه</option>
-              <option value="active">فعال</option>
-              <option value="inactive">غیرفعال</option>
-            </Select>
-          </Field>
-          <div className="flex items-center gap-2">
-            <Button type="submit" size="md" icon="search">
+          <div className="col-span-2 flex items-center gap-2 sm:col-auto">
+            <Button type="submit" size="md" icon="search" className="flex-1 sm:flex-none">
               جستجو
             </Button>
-            <Link to="/admin/students" className={buttonClass({ variant: "ghost", size: "md" })}>
+            <Link
+              to="/admin/students"
+              className={buttonClass({
+                variant: "ghost",
+                size: "md",
+                className: "flex-1 sm:flex-none",
+              })}
+            >
               پاک‌سازی
             </Link>
           </div>
@@ -378,26 +416,26 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
                 <li
                   key={row.id}
                   onClick={openRow(row.id)}
-                  className="cursor-pointer px-4 py-3.5 transition-colors hover:bg-brand-50/40"
+                  className="cursor-pointer px-4 py-3 transition-colors hover:bg-brand-50/40"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <Link to={`/admin/students/${row.id}`} className="text-[0.9375rem] font-bold text-ink-900">
+                    <div className="min-w-0">
+                      <Link
+                        to={`/admin/students/${row.id}`}
+                        className="block truncate text-[0.9375rem] font-bold text-ink-900"
+                      >
                         {row.firstName} {row.lastName}
                       </Link>
-                      <p className="mt-0.5 text-[0.6875rem] text-ink-500 tabular">
-                        کد ملی {toPersianDigits(row.nationalId)} • صندلی {toPersianDigits(row.seatNo)}
-                      </p>
-                      <p className="text-[0.6875rem] text-ink-500">
+                      <p className="mt-0.5 text-[0.6875rem] text-ink-500">
                         {row.grade ?? "—"} • {row.school ?? "—"}
                       </p>
                     </div>
-                    <Badge tone={row.isActive ? "green" : "red"}>
-                      {row.isActive ? "فعال" : "غیرفعال"}
-                    </Badge>
-                  </div>
-                  <div className="mt-2">
-                    <RowActions id={row.id} active={row.isActive} name={`${row.firstName} ${row.lastName}`} />
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Badge tone={row.isActive ? "green" : "red"}>
+                        {row.isActive ? "فعال" : "غیرفعال"}
+                      </Badge>
+                      <RowActions id={row.id} active={row.isActive} name={`${row.firstName} ${row.lastName}`} />
+                    </div>
                   </div>
                 </li>
               ))}
@@ -560,7 +598,7 @@ function ImportStudentsModal({
             ) : null}
           </Alert>
         ) : data && !data.ok ? (
-          <Toast key={data.error} tone="error" position="bottom-left" autoHideMs={7000}>
+          <Toast key={toastKey(data)} tone="error" position="bottom-left" autoHideMs={7000}>
             {data.error}
           </Toast>
         ) : null}
@@ -569,19 +607,62 @@ function ImportStudentsModal({
   );
 }
 
+const ACTION_MENU_ITEM =
+  "flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-xs font-semibold outline-none transition-colors";
+
 function RowActions({ id, active, name }: { id: string; active: boolean; name: string }) {
   const fetcher = useFetcher<ActionResult>();
   const [confirm, setConfirm] = useState<null | "toggle" | "reset" | "delete">(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const busy = fetcher.state !== "idle";
   const handled = useRef<ActionResult | null>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  useDismissable({
+    open: menuOpen,
+    onClose: closeMenu,
+    triggerRef: menuTriggerRef,
+    floatingRef: menuRef,
+  });
+  const menuPosition = useFloatingPosition({
+    open: menuOpen,
+    triggerRef: menuTriggerRef,
+    floatingRef: menuRef,
+    offset: 6,
+    align: "end",
+    minWidth: 192,
+    estimatedHeight: 210,
+  });
+
+  // Opening moves focus into the menu (WAI-ARIA menu button pattern).
+  useEffect(() => {
+    if (!menuOpen) return;
+    const raf = window.requestAnimationFrame(() => {
+      menuRef.current
+        ?.querySelector<HTMLElement>('[role="menuitem"]')
+        ?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [menuOpen]);
 
   // پس از پاسخ موفق بسته می‌شود تا در صورت خطا، پیام داخل همان پاپ‌آپ دیده شود.
   useEffect(() => {
     const data = fetcher.data;
     if (!data || data === handled.current) return;
     handled.current = data;
-    if (data.ok) setConfirm(null);
+    if (data.ok) {
+      setConfirm(null);
+      setMenuOpen(false);
+    }
   }, [fetcher.data]);
+
+  const pick = (kind: "toggle" | "reset" | "delete") => {
+    setMenuOpen(false);
+    setConfirm(kind);
+  };
 
   const title =
     confirm === "reset"
@@ -593,46 +674,156 @@ function RowActions({ id, active, name }: { id: string; active: boolean; name: s
           : "فعال‌سازی عضو";
 
   return (
-    <div className="flex items-center justify-center gap-1.5">
-      <Link
-        to={`/admin/students/${id}#student-edit`}
-        className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-ink-100 hover:text-brand-700"
-        aria-label="ویرایش"
-        title="ویرایش"
-      >
-        <Icon name="edit" className="h-5 w-5" />
-      </Link>
-      <button
-        type="button"
-        onClick={() => setConfirm("reset")}
-        className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-warning-50 hover:text-warning-700"
-        aria-label="بازنشانی رمز"
-        title="بازنشانی رمز"
-      >
-        <Icon name="eraser" className="h-5 w-5" />
-      </button>
-      <button
-        type="button"
-        onClick={() => setConfirm("toggle")}
-        className={
-          active
-            ? "inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-danger-50 hover:text-danger-600"
-            : "inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-success-50 hover:text-success-700"
-        }
-        aria-label={active ? "غیرفعال‌سازی" : "فعال‌سازی"}
-        title={active ? "غیرفعال‌سازی" : "فعال‌سازی"}
-      >
-        <Icon name={active ? "lock" : "lock-open"} className="h-5 w-5" />
-      </button>
-      <button
-        type="button"
-        onClick={() => setConfirm("delete")}
-        className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-danger-50 hover:text-danger-600"
-        aria-label="حذف کاربر"
-        title="حذف کاربر"
-      >
-        <Icon name="trash" className="h-5 w-5" />
-      </button>
+    <>
+      {/* Pointer-friendly inline icons on desktop. */}
+      <div className="hidden items-center justify-center gap-1.5 md:flex">
+        <Link
+          to={`/admin/students/${id}#student-edit`}
+          className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-ink-100 hover:text-brand-700"
+          aria-label="ویرایش"
+          title="ویرایش"
+        >
+          <Icon name="edit" className="h-5 w-5" />
+        </Link>
+        <button
+          type="button"
+          onClick={() => setConfirm("reset")}
+          className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-warning-50 hover:text-warning-700"
+          aria-label="بازنشانی رمز"
+          title="بازنشانی رمز"
+        >
+          <Icon name="eraser" className="h-5 w-5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setConfirm("toggle")}
+          className={
+            active
+              ? "inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-danger-50 hover:text-danger-600"
+              : "inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-success-50 hover:text-success-700"
+          }
+          aria-label={active ? "غیرفعال‌سازی" : "فعال‌سازی"}
+          title={active ? "غیرفعال‌سازی" : "فعال‌سازی"}
+        >
+          <Icon name={active ? "lock" : "lock-open"} className="h-5 w-5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setConfirm("delete")}
+          className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-danger-50 hover:text-danger-600"
+          aria-label="حذف کاربر"
+          title="حذف کاربر"
+        >
+          <Icon name="trash" className="h-5 w-5" />
+        </button>
+      </div>
+
+      {/* Phones fold the same actions into a compact three-dot menu. The
+          oversized hit area and row-ignore marker keep taps near the icon from
+          opening the member page by accident. */}
+      <div className="-my-1 md:hidden" data-row-ignore>
+        <button
+          ref={menuTriggerRef}
+          type="button"
+          onClick={() => setMenuOpen((value) => !value)}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          aria-controls={menuOpen ? menuId : undefined}
+          aria-label={`عملیات ${name}`}
+          className={cn(
+            "inline-flex h-14 w-14 items-center justify-center rounded-xl text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-900",
+            menuOpen && "bg-ink-100 text-ink-900",
+          )}
+        >
+          <Icon name="more" className="h-5 w-5" />
+        </button>
+      </div>
+
+      {menuOpen ? (
+        <Portal>
+          <div
+            ref={menuRef}
+            id={menuId}
+            role="menu"
+            aria-label={`عملیات ${name}`}
+            dir="rtl"
+            style={menuPosition ?? { position: "fixed", top: -9999, left: -9999 }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                const items = Array.from(
+                  menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [],
+                );
+                if (items.length === 0) return;
+                const index = items.indexOf(document.activeElement as HTMLElement);
+                const next =
+                  event.key === "ArrowDown"
+                    ? (index + 1 + items.length) % items.length
+                    : (index - 1 + items.length) % items.length;
+                items[next]?.focus({ preventScroll: true });
+              } else if (event.key === "Tab") {
+                setMenuOpen(false);
+              }
+            }}
+            className="fade-in z-dropdown w-48 overflow-hidden rounded-xl border border-ink-200 bg-popover p-1.5 text-popover-foreground shadow-pop"
+          >
+            <Link
+              role="menuitem"
+              to={`/admin/students/${id}#student-edit`}
+              onClick={closeMenu}
+              className={cn(
+                ACTION_MENU_ITEM,
+                "text-ink-700 hover:bg-brand-50 hover:text-brand-800 focus-visible:bg-brand-50 focus-visible:text-brand-800",
+              )}
+            >
+              <Icon name="edit" className="h-4 w-4 text-ink-500" />
+              ویرایش
+            </Link>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => pick("reset")}
+              className={cn(
+                ACTION_MENU_ITEM,
+                "text-ink-700 hover:bg-warning-50 hover:text-warning-800 focus-visible:bg-warning-50",
+              )}
+            >
+              <Icon name="eraser" className="h-4 w-4 text-ink-500" />
+              بازنشانی رمز
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => pick("toggle")}
+              className={cn(
+                ACTION_MENU_ITEM,
+                active
+                  ? "text-ink-700 hover:bg-danger-50 hover:text-danger-700 focus-visible:bg-danger-50"
+                  : "text-ink-700 hover:bg-success-50 hover:text-success-800 focus-visible:bg-success-50",
+              )}
+            >
+              <Icon
+                name={active ? "lock" : "lock-open"}
+                className="h-4 w-4 text-ink-500"
+              />
+              {active ? "غیرفعال‌سازی" : "فعال‌سازی"}
+            </button>
+            <div aria-hidden="true" className="my-1 h-px bg-ink-100" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => pick("delete")}
+              className={cn(
+                ACTION_MENU_ITEM,
+                "text-danger-600 hover:bg-danger-50 focus-visible:bg-danger-50",
+              )}
+            >
+              <Icon name="trash" className="h-4 w-4" />
+              حذف عضو
+            </button>
+          </div>
+        </Portal>
+      ) : null}
 
       <ConfirmDialog
         open={confirm !== null}
@@ -688,11 +879,11 @@ function RowActions({ id, active, name }: { id: string; active: boolean; name: s
           </Alert>
         )}
         {fetcher.data && !fetcher.data.ok ? (
-          <Toast key={fetcher.data.error} tone="error" position="bottom-left" autoHideMs={7000}>
+          <Toast key={toastKey(fetcher.data)} tone="error" position="bottom-left" autoHideMs={7000}>
             {fetcher.data.error}
           </Toast>
         ) : null}
       </ConfirmDialog>
-    </div>
+    </>
   );
 }

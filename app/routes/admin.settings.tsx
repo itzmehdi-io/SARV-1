@@ -1,7 +1,7 @@
 import type { Route } from "./+types/admin.settings";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { Form, useFetcher, useRevalidator } from "react-router";
-import { requireAdmin, mutationGuard, fail, zodFieldErrors } from "~/.server/guards";
+import { requireAdmin, mutationGuard, adminMutationLimit, fail, zodFieldErrors } from "~/.server/guards";
 import { getSettings, saveSettings } from "~/.server/services/settings";
 import { listStudentOptions } from "~/.server/services/students";
 import {
@@ -32,6 +32,7 @@ import {
   Select,
   Textarea,
   Toast,
+  toastKey,
   cn,
 } from "~/components/ui";
 import { Icon } from "~/components/icons";
@@ -51,6 +52,8 @@ export async function action({ request }: Route.ActionArgs) {
   const admin = await requireAdmin(request);
   const guard = mutationGuard(request);
   if (guard) return guard;
+  const limited = await adminMutationLimit(admin);
+  if (limited) return limited;
 
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
@@ -178,9 +181,9 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
       <PageHeader title="تنظیمات سامانه" />
 
       {actionData?.ok ? (
-        <Toast tone="success">{actionData.message}</Toast>
+        <Toast key={toastKey(actionData)} tone="success">{actionData.message}</Toast>
       ) : actionData && !actionData.ok ? (
-        <Toast key={actionData.error} tone="error" position="bottom-left" autoHideMs={7000}>
+        <Toast key={toastKey(actionData)} tone="error" position="bottom-left" autoHideMs={7000}>
           {actionData.error}
         </Toast>
       ) : null}
@@ -199,6 +202,7 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
               size="xs"
               variant="outline"
               icon="check"
+              className="max-sm:h-11! max-sm:min-h-11! max-sm:gap-1! max-sm:px-1.5! max-sm:text-[0.625rem]! max-sm:[&_[data-icon]]:hidden"
               onClick={() => {
                 const form = document.getElementById(
                   "settings-form",
@@ -651,7 +655,7 @@ function CleanupSection({
       <div className="space-y-3.5 p-4 sm:p-5">
         {message ? (
           <Toast
-            key={message.text}
+            key={toastKey(message)}
             tone={message.tone === "success" ? "success" : "error"}
             position="bottom-left"
             autoHideMs={message.tone === "success" ? 4500 : 7000}
@@ -660,7 +664,7 @@ function CleanupSection({
           </Toast>
         ) : null}
         {fetcher.data && !fetcher.data.ok ? (
-          <Toast key={fetcher.data.error} tone="error" position="bottom-left" autoHideMs={7000}>
+          <Toast key={toastKey(fetcher.data)} tone="error" position="bottom-left" autoHideMs={7000}>
             {fetcher.data.error}
           </Toast>
         ) : null}

@@ -1,6 +1,6 @@
 import type { Route } from "./+types/admin.students.new";
 import { redirect } from "react-router";
-import { requireAdmin, mutationGuard, fail, zodFieldErrors } from "~/.server/guards";
+import { requireAdmin, mutationGuard, adminMutationLimit, fail, zodFieldErrors } from "~/.server/guards";
 import { clientIp } from "~/.server/session";
 import { createStudent } from "~/.server/services/students";
 import { getSettings } from "~/.server/services/settings";
@@ -28,6 +28,8 @@ export async function action({ request }: Route.ActionArgs) {
   const admin = await requireAdmin(request);
   const guard = mutationGuard(request);
   if (guard) return guard;
+  const limited = await adminMutationLimit(admin);
+  if (limited) return limited;
 
   const form = await request.formData();
   const values: StudentFormValues = {

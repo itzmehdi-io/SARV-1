@@ -1,4 +1,5 @@
 import type { Route } from "./+types/admin.requests";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { requireAdmin } from "~/.server/guards";
 import {
@@ -19,6 +20,11 @@ import {
   EmptyState,
   PageHeader,
 } from "~/components/ui";
+import {
+  Portal,
+  useDismissable,
+  useFloatingPosition,
+} from "~/components/ui/overlay";
 import { Icon } from "~/components/icons";
 
 const FILTERS: Array<{ value: RegistrationRequestStatus | "all"; label: string }> =
@@ -59,6 +65,42 @@ export function meta() {
 
 export default function AdminRequests({ loaderData }: Route.ComponentProps) {
   const { requests, pendingCount, status } = loaderData;
+  const activeFilter = FILTERS.find((filter) => filter.value === status) ?? FILTERS[0];
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  useDismissable({
+    open: menuOpen,
+    onClose: closeMenu,
+    triggerRef: menuTriggerRef,
+    floatingRef: menuRef,
+  });
+  const menuPosition = useFloatingPosition({
+    open: menuOpen,
+    triggerRef: menuTriggerRef,
+    floatingRef: menuRef,
+    offset: 6,
+    align: "start",
+    matchWidth: true,
+    estimatedHeight: 248,
+  });
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [status]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const raf = window.requestAnimationFrame(() => {
+      menuRef.current
+        ?.querySelector<HTMLElement>('[role="menuitem"]')
+        ?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [menuOpen]);
 
   return (
     <div>
@@ -80,34 +122,134 @@ export default function AdminRequests({ loaderData }: Route.ComponentProps) {
         }
       />
 
-      <div
-        className="mb-4 grid grid-cols-2 gap-1 rounded-xl border border-ink-200 bg-card p-1 sm:flex sm:flex-wrap"
-        data-tour-id="requests-tabs"
-      >
-        {FILTERS.map((filter) => {
-          const active = status === filter.value;
-          return (
-            <Link
-              key={filter.value}
-              to={`/admin/requests?status=${filter.value}`}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-center text-xs font-bold transition sm:min-h-0 sm:flex-1",
-                filter.value === "all" && "max-sm:col-span-2",
-                active
-                  ? "bg-brand-700 text-white shadow-sm"
-                  : "text-ink-500 hover:bg-ink-100 hover:text-ink-800",
-              )}
-            >
-              {filter.label}
-              {filter.value === "pending" && pendingCount > 0 ? (
+      <div className="mb-4" data-tour-id="requests-tabs">
+        {/* Phones use a compact toggle; tablets and desktop keep the full tabs. */}
+        <div className="relative sm:hidden">
+          <button
+            ref={menuTriggerRef}
+            type="button"
+            onClick={() => setMenuOpen((value) => !value)}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            aria-controls={menuOpen ? menuId : undefined}
+            className={cn(
+              "flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border bg-card px-3.5 py-2 text-start text-[0.8125rem] font-bold text-ink-900 shadow-card transition-colors",
+              menuOpen
+                ? "border-brand-400 ring-2 ring-brand-500/15"
+                : "border-ink-200 hover:border-ink-300",
+            )}
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <Icon name="list" className="h-4 w-4 shrink-0 text-ink-500" />
+              <span className="truncate">{activeFilter.label}</span>
+              {status === "pending" && pendingCount > 0 ? (
                 <span className="rounded-full bg-warning-400 px-1.5 text-[0.625rem] font-bold leading-4 text-warning-950">
                   {toPersianDigits(pendingCount)}
                 </span>
               ) : null}
-            </Link>
-          );
-        })}
+            </span>
+            <Icon
+              name="chevron-down"
+              className={cn(
+                "h-4 w-4 shrink-0 text-ink-500 transition-transform",
+                menuOpen && "rotate-180",
+              )}
+            />
+          </button>
+
+          {menuOpen ? (
+            <Portal>
+              <div
+                ref={menuRef}
+                id={menuId}
+                role="menu"
+                aria-label="وضعیت درخواست‌ها"
+                dir="rtl"
+                style={menuPosition ?? { position: "fixed", top: -9999, left: -9999 }}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                    event.preventDefault();
+                    const items = Array.from(
+                      menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [],
+                    );
+                    if (items.length === 0) return;
+                    const index = items.indexOf(document.activeElement as HTMLElement);
+                    const next =
+                      event.key === "ArrowDown"
+                        ? (index + 1 + items.length) % items.length
+                        : (index - 1 + items.length) % items.length;
+                    items[next]?.focus({ preventScroll: true });
+                  } else if (event.key === "Tab") {
+                    setMenuOpen(false);
+                  }
+                }}
+                className="fade-in z-dropdown max-h-[min(70dvh,20rem)] overflow-y-auto overscroll-contain rounded-xl border border-ink-200 bg-popover p-1.5 text-popover-foreground shadow-pop"
+              >
+                {FILTERS.map((filter) => {
+                  const active = status === filter.value;
+                  return (
+                    <Link
+                      key={filter.value}
+                      to={`/admin/requests?status=${filter.value}`}
+                      role="menuitem"
+                      aria-current={active ? "page" : undefined}
+                      onClick={closeMenu}
+                      className={cn(
+                        "flex min-h-11 items-center justify-between gap-2 rounded-lg px-3 py-2 text-[0.8125rem] font-semibold outline-none transition-colors",
+                        active
+                          ? "bg-brand-700 text-white"
+                          : "text-ink-600 hover:bg-ink-50 hover:text-ink-900 focus-visible:bg-ink-50",
+                      )}
+                    >
+                      <span className="flex items-center gap-2">
+                        {filter.label}
+                        {filter.value === "pending" && pendingCount > 0 ? (
+                          <span
+                            className={cn(
+                              "rounded-full px-1.5 text-[0.625rem] font-bold leading-4",
+                              active
+                                ? "bg-white/20 text-white"
+                                : "bg-warning-400 text-warning-950",
+                            )}
+                          >
+                            {toPersianDigits(pendingCount)}
+                          </span>
+                        ) : null}
+                      </span>
+                      {active ? <Icon name="check" className="h-4 w-4" /> : null}
+                    </Link>
+                  );
+                })}
+              </div>
+            </Portal>
+          ) : null}
+        </div>
+
+        <div className="hidden flex-wrap gap-1 rounded-xl border border-ink-200 bg-card p-1 sm:flex">
+          {FILTERS.map((filter) => {
+            const active = status === filter.value;
+            return (
+              <Link
+                key={filter.value}
+                to={`/admin/requests?status=${filter.value}`}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-center text-xs font-bold transition",
+                  active
+                    ? "bg-brand-700 text-white shadow-sm"
+                    : "text-ink-500 hover:bg-ink-100 hover:text-ink-800",
+                )}
+              >
+                {filter.label}
+                {filter.value === "pending" && pendingCount > 0 ? (
+                  <span className="rounded-full bg-warning-400 px-1.5 text-[0.625rem] font-bold leading-4 text-warning-950">
+                    {toPersianDigits(pendingCount)}
+                  </span>
+                ) : null}
+              </Link>
+            );
+          })}
+        </div>
       </div>
 
       <Card className="overflow-hidden" data-tour-id="requests-card">

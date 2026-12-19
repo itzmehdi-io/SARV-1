@@ -1,7 +1,7 @@
 import type { Route } from "./+types/admin.messages";
 import { useEffect, useState } from "react";
 import { Form, useFetcher } from "react-router";
-import { requireAdmin, mutationGuard, fail } from "~/.server/guards";
+import { requireAdmin, mutationGuard, adminMutationLimit, fail } from "~/.server/guards";
 import { clientIp } from "~/.server/session";
 import { listStudents } from "~/.server/services/students";
 import { getSettings } from "~/.server/services/settings";
@@ -21,6 +21,7 @@ import {
   Select,
   Textarea,
   Toast,
+  toastKey,
 } from "~/components/ui";
 import { Icon } from "~/components/icons";
 
@@ -72,6 +73,8 @@ export async function action({ request }: Route.ActionArgs) {
   const admin = await requireAdmin(request);
   const guard = mutationGuard(request);
   if (guard) return guard;
+  const limited = await adminMutationLimit(admin);
+  if (limited) return limited;
   const service = await import("~/.server/services/messages");
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "create");
@@ -179,9 +182,9 @@ export default function AdminMessages({ loaderData, actionData }: Route.Componen
       />
 
       {actionData?.ok ? (
-        <Toast tone="success">{actionData.message}</Toast>
+        <Toast key={toastKey(actionData)} tone="success">{actionData.message}</Toast>
       ) : actionData && !actionData.ok ? (
-        <Toast tone="error">{actionData.error}</Toast>
+        <Toast key={toastKey(actionData)} tone="error">{actionData.error}</Toast>
       ) : null}
 
       <Card className="mb-4 overflow-hidden">

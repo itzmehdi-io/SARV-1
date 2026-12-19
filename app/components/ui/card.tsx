@@ -29,14 +29,21 @@ export function CardHeader({
   description,
   action,
   icon,
+  className,
 }: {
   title: string;
   description?: string;
   action?: ReactNode;
   icon?: IconName;
+  className?: string;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 px-4 py-4 sm:px-5">
+    <div
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 px-4 py-4 sm:px-5",
+        className,
+      )}
+    >
       <div className="flex min-w-0 items-center gap-3">
         {icon ? (
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
@@ -53,6 +60,44 @@ export function CardHeader({
         </div>
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
+    </div>
+  );
+}
+
+/**
+ * Compact one-line label/value table for phones. Pages pair it with their
+ * `hidden sm:grid` KPI tiles so phones get a dense table and wider screens
+ * keep the icon cards.
+ */
+export function MobileStatTable({
+  items,
+  className,
+}: {
+  items: Array<{ label: string; value: ReactNode }>;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "overflow-hidden rounded-2xl border border-ink-200 bg-card shadow-card sm:hidden",
+        className,
+      )}
+    >
+      <dl className="divide-y divide-ink-100">
+        {items.map((item) => (
+          <div
+            key={item.label}
+            className="flex items-center justify-between gap-3 px-3 py-1.5"
+          >
+            <dt className="shrink-0 whitespace-nowrap text-[0.6875rem] text-ink-500">
+              {item.label}
+            </dt>
+            <dd className="min-w-0 flex-1 truncate text-end text-xs font-bold text-ink-900 tabular">
+              {item.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }

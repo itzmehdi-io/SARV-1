@@ -1,7 +1,7 @@
 import type { Route } from "./+types/admin.attendance";
-import { useState, useEffect, useRef } from "react";
+import { useCallback, useState, useEffect, useId, useRef } from "react";
 import { Link, useFetcher, useNavigate, useNavigation, useSearchParams } from "react-router";
-import { requireAdmin, getParam, mutationGuard, fail, zodFieldErrors } from "~/.server/guards";
+import { requireAdmin, getParam, mutationGuard, adminMutationLimit, fail, zodFieldErrors } from "~/.server/guards";
 import {
   adminCreateAttendance,
   adminDeleteAttendance,
@@ -39,8 +39,15 @@ import {
   Stat,
   TableSkeleton,
   Toast,
+  toastKey,
   buttonClass,
+  cn,
 } from "~/components/ui";
+import {
+  Portal,
+  useDismissable,
+  useFloatingPosition,
+} from "~/components/ui/overlay";
 import { Icon } from "~/components/icons";
 import { JalaliDatePicker } from "~/components/jalali-date-picker";
 import { TimeInput24 } from "~/components/time-input-24";
@@ -105,6 +112,8 @@ export async function action({ request }: Route.ActionArgs) {
   const admin = await requireAdmin(request);
   const guard = mutationGuard(request);
   if (guard) return guard;
+  const limited = await adminMutationLimit(admin);
+  if (limited) return limited;
 
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
@@ -282,9 +291,9 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
       />
 
       {actionData?.ok ? (
-        <Toast tone="success">{actionData.message ?? "عملیات انجام شد."}</Toast>
+        <Toast key={toastKey(actionData)} tone="success">{actionData.message ?? "عملیات انجام شد."}</Toast>
       ) : actionData && !actionData.ok ? (
-        <Toast key={actionData.error} tone="error" position="bottom-left" autoHideMs={7000}>
+        <Toast key={toastKey(actionData)} tone="error" position="bottom-left" autoHideMs={7000}>
           {actionData.error}
         </Toast>
       ) : null}
@@ -304,7 +313,7 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
             <p className="text-xs font-bold text-ink-900">
               الزام تایید ورود و خروج توسط مدیر
             </p>
-            <p className="mt-0.5 text-[0.6875rem] leading-5 text-ink-500">
+            <p className="mt-0.5 hidden text-[0.6875rem] leading-5 text-ink-500 sm:block">
               {requireApproval
                 ? "فعال است: هر ثبت ورود یا خروج تا بررسی مدیر نهایی نمی‌شود و در آمار حاضرین شمرده نمی‌شود."
                 : "غیرفعال است: ورود و خروج اعضا بلافاصله ثبت و در آمار لحاظ می‌شود."}
@@ -367,7 +376,7 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
         </div>
       </Card>
 
-      <div className="mb-4 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:grid-cols-4">
+      <div className="mb-4 hidden grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:grid sm:grid-cols-4">
         <Stat label="روز انتخابی" value={formatJalali(date, "weekday")} icon="calendar" tone="brand" />
         <Stat label="تعداد رکورد" value={toPersianDigits(rows.length)} icon="list" tone="sky" />
         <Stat
@@ -420,7 +429,8 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
             <TableSkeleton rows={5} columns={6} />
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-sm">
               <thead>
                 <tr className="bg-ink-50/80 text-[0.6875rem] text-ink-500">
@@ -478,7 +488,54 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+
+            <ul className="divide-y divide-ink-100 md:hidden">
+              {rows.map((row) => {
+                const pending =
+                  row.entryStatus === "pending" || row.exitStatus === "pending";
+                return (
+                  <li
+                    key={row.id}
+                    onClick={openRow(row.studentId)}
+                    className="flex cursor-pointer items-center gap-1.5 px-3 transition-colors hover:bg-brand-50/40"
+                  >
+                    <Link
+                      to={`/admin/students/${row.studentId}`}
+                      className="min-w-0 flex-1 truncate py-2.5 text-xs font-bold text-ink-900"
+                    >
+                      {row.firstName} {row.lastName}
+                    </Link>
+                    <span className="shrink-0 rounded-md bg-brand-50 px-1.5 py-0.5 text-[0.625rem] font-bold text-brand-700 tabular">
+                      {toPersianDigits(row.seatNo)}
+                    </span>
+                    <span className="shrink-0 whitespace-nowrap text-[0.6875rem] text-ink-600 tabular">
+                      {toPersianDigits(localTimeString(row.entryAt, timeZone))}
+                      {row.exitAt
+                        ? `–${toPersianDigits(localTimeString(row.exitAt, timeZone))}`
+                        : "–—"}
+                    </span>
+                    <span className="hidden shrink-0 whitespace-nowrap text-[0.625rem] text-ink-500 tabular min-[520px]:inline">
+                      {formatMinutes(row.minutes)}
+                    </span>
+                    {pending ? (
+                      <span
+                        title="در انتظار تایید"
+                        aria-label="در انتظار تایید"
+                        className="h-2 w-2 shrink-0 rounded-full bg-warning-500"
+                      />
+                    ) : null}
+                    <RowMenu
+                      row={row}
+                      timeZone={timeZone}
+                      date={date}
+                      onExit={() => setExitRowId(row.id)}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         )}
       </Card>
 
@@ -563,6 +620,9 @@ function PendingPunchRow({
   );
 }
 
+const ACTION_MENU_ITEM =
+  "flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-xs font-semibold outline-none transition-colors";
+
 function RowMenu({
   row,
   timeZone,
@@ -589,6 +649,37 @@ function RowMenu({
   const [result, setResult] = useState<ActionResult | null>(null);
   const awaiting = useRef(false);
   const baseline = useRef<ActionResult | undefined>(undefined);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+
+  useDismissable({
+    open: menuOpen,
+    onClose: closeMenu,
+    triggerRef: menuTriggerRef,
+    floatingRef: menuRef,
+  });
+  const menuPosition = useFloatingPosition({
+    open: menuOpen,
+    triggerRef: menuTriggerRef,
+    floatingRef: menuRef,
+    offset: 6,
+    align: "end",
+    minWidth: 192,
+    estimatedHeight: 160,
+  });
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const raf = window.requestAnimationFrame(() => {
+      menuRef.current
+        ?.querySelector<HTMLElement>('[role="menuitem"]')
+        ?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [menuOpen]);
 
   // فقط پس از پاسخ موفق سرور بسته می‌شود تا خطاهای اعتبارسنجی دیده شوند.
   useEffect(() => {
@@ -626,7 +717,8 @@ function RowMenu({
   };
 
   return (
-    <div className="flex items-center justify-center gap-1.5">
+    <>
+      <div className="hidden items-center justify-center gap-1.5 md:flex">
       {!row.exitAt ? (
         <button
           type="button"
@@ -656,6 +748,106 @@ function RowMenu({
       >
         <Icon name="trash" className="h-5 w-5" />
       </button>
+      </div>
+
+      {/* Phones fold row actions into a compact three-dot menu. */}
+      <div className="md:hidden" data-row-ignore>
+        <button
+          ref={menuTriggerRef}
+          type="button"
+          onClick={() => setMenuOpen((value) => !value)}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          aria-controls={menuOpen ? menuId : undefined}
+          aria-label={`عملیات ${row.firstName} ${row.lastName}`}
+          className={cn(
+            "inline-flex h-11 w-11 items-center justify-center rounded-xl text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-900",
+            menuOpen && "bg-ink-100 text-ink-900",
+          )}
+        >
+          <Icon name="more" className="h-5 w-5" />
+        </button>
+      </div>
+
+      {menuOpen ? (
+        <Portal>
+          <div
+            ref={menuRef}
+            id={menuId}
+            role="menu"
+            aria-label={`عملیات ${row.firstName} ${row.lastName}`}
+            dir="rtl"
+            style={menuPosition ?? { position: "fixed", top: -9999, left: -9999 }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                const items = Array.from(
+                  menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [],
+                );
+                if (items.length === 0) return;
+                const index = items.indexOf(document.activeElement as HTMLElement);
+                const next =
+                  event.key === "ArrowDown"
+                    ? (index + 1 + items.length) % items.length
+                    : (index - 1 + items.length) % items.length;
+                items[next]?.focus({ preventScroll: true });
+              } else if (event.key === "Tab") {
+                setMenuOpen(false);
+              }
+            }}
+            className="fade-in z-dropdown w-48 overflow-hidden rounded-xl border border-ink-200 bg-popover p-1.5 text-popover-foreground shadow-pop"
+          >
+            {!row.exitAt ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onExit();
+                }}
+                className={cn(
+                  ACTION_MENU_ITEM,
+                  "text-ink-700 hover:bg-success-50 hover:text-success-800 focus-visible:bg-success-50",
+                )}
+              >
+                <Icon name="logout" className="h-4 w-4 text-ink-500" />
+                ثبت خروج
+              </button>
+            ) : null}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false);
+                openEdit();
+              }}
+              className={cn(
+                ACTION_MENU_ITEM,
+                "text-ink-700 hover:bg-brand-50 hover:text-brand-800 focus-visible:bg-brand-50",
+              )}
+            >
+              <Icon name="edit" className="h-4 w-4 text-ink-500" />
+              ویرایش
+            </button>
+            <div aria-hidden="true" className="my-1 h-px bg-ink-100" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false);
+                openDelete();
+              }}
+              className={cn(
+                ACTION_MENU_ITEM,
+                "text-danger-600 hover:bg-danger-50 focus-visible:bg-danger-50",
+              )}
+            >
+              <Icon name="trash" className="h-4 w-4" />
+              حذف
+            </button>
+          </div>
+        </Portal>
+      ) : null}
 
       <Modal
         open={editOpen}
@@ -724,7 +916,7 @@ function RowMenu({
           </Field>
         </div>
         {result && !result.ok ? (
-          <Toast key={result.error} tone="error" position="bottom-left" autoHideMs={7000}>
+          <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
             {result.error}
           </Toast>
         ) : null}
@@ -757,12 +949,12 @@ function RowMenu({
           این رکورد برای تاریخ {formatJalali(date)} حذف می‌شود. این عملیات قابل بازگشت نیست.
         </Alert>
         {result && !result.ok ? (
-          <Toast key={result.error} tone="error" position="bottom-left" autoHideMs={7000}>
+          <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
             {result.error}
           </Toast>
         ) : null}
       </Modal>
-    </div>
+    </>
   );
 }
 
@@ -900,7 +1092,7 @@ function CreateAttendanceModal({
           </Field>
         </div>
         {result && !result.ok ? (
-          <Toast key={result.error} tone="error" position="bottom-left" autoHideMs={7000}>
+          <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
             {result.error}
           </Toast>
         ) : null}
@@ -1033,7 +1225,7 @@ function ExitAttendanceModal({
         </p>
 
         {result && !result.ok ? (
-          <Toast key={result.error} tone="error" position="bottom-left" autoHideMs={7000}>
+          <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
             {result.error}
           </Toast>
         ) : null}

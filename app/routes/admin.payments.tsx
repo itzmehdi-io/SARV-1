@@ -1,7 +1,7 @@
 import type { Route } from "./+types/admin.payments";
 import { useEffect, useRef, useState } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
-import { requireAdmin, getParam, getIntParam, mutationGuard, fail, zodFieldErrors } from "~/.server/guards";
+import { requireAdmin, getParam, getIntParam, mutationGuard, adminMutationLimit, fail, zodFieldErrors } from "~/.server/guards";
 import {
   createPayment,
   deletePayment,
@@ -32,6 +32,7 @@ import {
   Stat,
   Textarea,
   Toast,
+  toastKey,
   buttonClass,
 } from "~/components/ui";
 import { Icon } from "~/components/icons";
@@ -66,6 +67,8 @@ export async function action({ request }: Route.ActionArgs) {
   const admin = await requireAdmin(request);
   const guard = mutationGuard(request);
   if (guard) return guard;
+  const limited = await adminMutationLimit(admin);
+  if (limited) return limited;
 
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "create");
@@ -155,9 +158,9 @@ export default function AdminPayments({ loaderData, actionData }: Route.Componen
       />
 
       {actionData?.ok ? (
-        <Toast tone="success">{actionData.message}</Toast>
+        <Toast key={toastKey(actionData)} tone="success">{actionData.message}</Toast>
       ) : actionData && !actionData.ok ? (
-        <Toast key={actionData.error} tone="error" position="bottom-left" autoHideMs={7000}>
+        <Toast key={toastKey(actionData)} tone="error" position="bottom-left" autoHideMs={7000}>
           {actionData.error}
         </Toast>
       ) : null}
@@ -168,29 +171,37 @@ export default function AdminPayments({ loaderData, actionData }: Route.Componen
       </div>
 
       <Card className="mb-4 overflow-hidden">
-        <form method="get" key={`${filters.q}|${filters.from}|${filters.to}|${filters.studentId}`} className="flex flex-wrap items-end gap-2 p-3.5 sm:p-4">
-          <Field label="جستجو" htmlFor="payments-search" className="min-w-44 flex-1">
+        <form
+          method="get"
+          key={`${filters.q}|${filters.from}|${filters.to}|${filters.studentId}`}
+          className="grid grid-cols-2 items-end gap-2 p-3.5 sm:flex sm:flex-wrap sm:gap-2 sm:p-4"
+        >
+          <Field
+            label="جستجو"
+            htmlFor="payments-search"
+            className="col-span-2 min-w-0 sm:min-w-44 sm:flex-1"
+          >
             <div className="relative">
               <Input id="payments-search" name="q" defaultValue={filters.q} placeholder="نام، کد ملی یا صندلی" className="pl-10" />
               <Icon name="search" className="pointer-events-none absolute left-3 top-3 h-4.5 w-4.5 text-ink-500" />
             </div>
           </Field>
-          <Field label="از تاریخ" className="w-44">
+          <Field label="از تاریخ" className="min-w-0 sm:w-44">
             <FilterDate name="from" initial={filters.from} today={today} placeholder="بدون محدودیت" />
           </Field>
-          <Field label="تا تاریخ" className="w-44">
+          <Field label="تا تاریخ" className="min-w-0 sm:w-44">
             <FilterDate name="to" initial={filters.to} today={today} placeholder="بدون محدودیت" />
           </Field>
           {filters.studentId ? (
             <input type="hidden" name="studentId" value={filters.studentId} />
           ) : null}
-          <div className="flex items-center gap-2">
-            <Button type="submit" icon="search">
+          <div className="col-span-2 flex items-center gap-2 sm:col-auto">
+            <Button type="submit" icon="search" className="flex-1 sm:flex-none">
               اعمال فیلتر
             </Button>
             <Link
               to={filters.studentId ? `/admin/payments?studentId=${filters.studentId}` : "/admin/payments"}
-              className={buttonClass({ variant: "ghost" })}
+              className={buttonClass({ variant: "ghost", className: "flex-1 sm:flex-none" })}
             >
               پاک‌سازی
             </Link>
@@ -311,6 +322,7 @@ function FilterDate({
       today={today}
       clearable
       placeholder={placeholder}
+      triggerClassName="max-sm:gap-1 max-sm:px-2 max-sm:text-xs"
     />
   );
 }
@@ -388,7 +400,7 @@ function PaymentModal({
           <Textarea id="note" name="note" placeholder="اختیاری" />
         </Field>
         {data && !data.ok ? (
-          <Toast key={data.error} tone="error" position="bottom-left" autoHideMs={7000}>
+          <Toast key={toastKey(data)} tone="error" position="bottom-left" autoHideMs={7000}>
             {data.error}
           </Toast>
         ) : null}
@@ -469,7 +481,7 @@ function PaymentRowActions({
         </Alert>
         {fetcher.data && !fetcher.data.ok ? (
           <Toast
-            key={fetcher.data.error}
+            key={toastKey(fetcher.data)}
             tone="error"
             position="bottom-left"
             autoHideMs={7000}
@@ -562,7 +574,7 @@ function EditPaymentModal({
         </Field>
         {fetcher.data && !fetcher.data.ok ? (
           <Toast
-            key={fetcher.data.error}
+            key={toastKey(fetcher.data)}
             tone="error"
             position="bottom-left"
             autoHideMs={7000}
