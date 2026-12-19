@@ -1,6 +1,6 @@
 import type { Route } from "./+types/admin.students.$id";
 import { useEffect, useRef, useState } from "react";
-import { Link, redirect, useFetcher, useLocation, useRevalidator } from "react-router";
+import { Link, redirect, useFetcher, useLocation, useNavigate, useRevalidator } from "react-router";
 import { requireAdmin, mutationGuard, adminMutationLimit, fail, zodFieldErrors } from "~/.server/guards";
 import { clientIp } from "~/.server/session";
 import {
@@ -44,13 +44,14 @@ import {
   LinkButton,
   MobileStatTable,
   Modal,
-  PageHeader,
   Stat,
   Textarea,
   Toast,
   toastKey,
+  buttonClass,
   cn,
 } from "~/components/ui";
+import { Icon } from "~/components/icons";
 import { JalaliDatePicker } from "~/components/jalali-date-picker";
 import { MoneyInput } from "~/components/money-input";
 import { StudentForm, type StudentFormValues } from "~/components/student-form";
@@ -246,6 +247,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
   const [punchOpen, setPunchOpen] = useState(false);
   const revalidator = useRevalidator();
   const location = useLocation();
+  const navigate = useNavigate();
   const accountFetcher = useFetcher<ActionResult>();
   const accountBusy = accountFetcher.state !== "idle";
   const [accountResult, setAccountResult] = useState<ActionResult | null>(null);
@@ -272,7 +274,15 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
   const todayState = buildState(
     history
       .filter((row) => row.localDate === today)
-      .map((row) => ({ slot: row.slot, entryAt: row.entryAt, exitAt: row.exitAt })),
+      .map((row) => ({
+        slot: row.slot,
+        entryAt: row.entryAt,
+        exitAt: row.exitAt,
+        // Statuses decide the pending/review state — dropping them here made
+        // queued punches look like ordinary open days.
+        entryStatus: row.entryStatus,
+        exitStatus: row.exitStatus,
+      })),
   );
 
   const openRow = history
@@ -291,6 +301,11 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
     : null;
   const punchBlocked =
     todayState.completed || Boolean(todayState.pendingAction);
+  // With approval turned on, a queued entry/exit request turns the punch
+  // button into a shortcut to reviewing it on the attendance page.
+  const pendingReview = Boolean(
+    settings.requireAttendanceApproval && todayState.pendingAction,
+  );
 
   const actionMessage =
     actionData && actionData.ok ? actionData.message : undefined;
@@ -334,43 +349,71 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <LinkButton to="/admin/students" variant="outline" size="sm" icon="chevron-right">
-          بازگشت به لیست اعضا
-        </LinkButton>
+        <div className="flex min-w-0 items-center gap-2 max-sm:gap-1.5">
+          <LinkButton
+            to="/admin/students"
+            variant="outline"
+            size="sm"
+            icon="chevron-right"
+            className="max-sm:hidden"
+          >
+            بازگشت به لیست اعضا
+          </LinkButton>
+          {/* Phones: icon-only back button with the member name right in
+              front of it. */}
+          <Link
+            to="/admin/students"
+            aria-label="بازگشت به لیست اعضا"
+            className={buttonClass({
+              variant: "outline",
+              size: "sm",
+              className: "sm:hidden max-sm:min-w-11 max-sm:px-2",
+            })}
+          >
+            <Icon name="chevron-right" className="h-4 w-4" />
+          </Link>
+          <span className="flex min-w-0 items-center gap-1.5 rounded-lg border border-ink-200 bg-ink-50/60 px-2 py-1 text-[0.6875rem] font-bold text-ink-900 max-sm:gap-1 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:py-0 max-sm:text-sm">
+            <span className="truncate">
+              {student.firstName} {student.lastName}
+            </span>
+            <Badge tone={student.isActive ? "green" : "red"} dot className="shrink-0 max-sm:px-1.5 max-sm:text-[0.625rem]">
+              {student.isActive ? "فعال" : "غیرفعال"}
+            </Badge>
+          </span>
+        </div>
         <Button
           type="button"
-          onClick={() => setPunchOpen(true)}
-          disabled={punchBlocked}
-          variant={openSession ? "danger" : "success"}
+          onClick={() => {
+            if (pendingReview) {
+              navigate(`/admin/attendance?date=${today}`);
+              return;
+            }
+            setPunchOpen(true);
+          }}
+          disabled={!pendingReview && punchBlocked}
+          variant={pendingReview ? "outline" : openSession ? "danger" : "success"}
           size="sm"
-          icon={openSession ? "logout" : "clock"}
+          icon={pendingReview ? "clock" : openSession ? "logout" : "clock"}
+          className="max-sm:gap-1! max-sm:px-2.5! max-sm:text-[0.6875rem]!"
           title={
-            todayState.pendingAction
-              ? "ثبت ورود یا خروج این عضو در انتظار تایید است."
-              : todayState.completed
-                ? "تعداد دفعات ورود و خروج امروز به پایان رسیده است."
-                : undefined
+            pendingReview
+              ? "درخواست ثبت ورود یا خروج این عضو در انتظار بررسی است."
+              : todayState.pendingAction
+                ? "ثبت ورود یا خروج این عضو در انتظار تایید است."
+                : todayState.completed
+                  ? "تعداد دفعات مجاز شما برای ثبت ورود یا خروج در این روز به پایان رسیده است."
+                  : undefined
           }
         >
-          {openSession ? "ثبت خروج" : "ثبت حضور"}
+          {pendingReview
+            ? todayState.pendingAction?.startsWith("exit")
+              ? "بررسی درخواست خروج"
+              : "بررسی درخواست ورود"
+            : openSession
+              ? "ثبت خروج"
+              : "ثبت حضور"}
         </Button>
       </div>
-
-      <PageHeader
-        eyebrow="جزئیات عضو"
-        title={`${student.firstName} ${student.lastName}`}
-        titleAdornment={
-          <Badge tone={student.isActive ? "green" : "red"} dot className="sm:hidden">
-            {student.isActive ? "فعال" : "غیرفعال"}
-          </Badge>
-        }
-        description={`کد ملی ${formatNationalId(student.nationalId)} • صندلی ${toPersianDigits(student.seatNo)}`}
-        actions={
-          <Badge tone={student.isActive ? "green" : "red"} dot className="max-sm:hidden">
-            {student.isActive ? "فعال" : "غیرفعال"}
-          </Badge>
-        }
-      />
 
       {created ? (
         <Toast tone="success">

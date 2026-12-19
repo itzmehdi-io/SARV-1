@@ -99,7 +99,7 @@ export function Welcome({
           ref={cardRef}
           tabIndex={-1}
           onKeyDown={trapFocus}
-          className="onboard-card relative flex h-[calc(100dvh-1.5rem)] max-h-[56rem] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-ink-200 bg-card text-card-foreground shadow-modal outline-none sm:h-[calc(100dvh-3rem)]"
+          className="onboard-card relative flex h-[calc(100dvh-1.5rem)] max-h-[56rem] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-ink-200 bg-card text-card-foreground shadow-modal outline-none md:h-auto md:max-h-none"
         >
           <button
             type="button"
@@ -112,7 +112,7 @@ export function Welcome({
 
           <div className="grid min-h-0 flex-1 md:grid-cols-[1.05fr_1fr]">
             {/* Content (right column in RTL) */}
-            <div className="relative flex min-h-0 flex-col justify-between overflow-y-auto p-6 pt-16 sm:p-9 sm:pt-10 lg:p-11 lg:pt-12">
+            <div className="relative flex min-h-0 flex-col justify-between overflow-y-auto p-6 pt-16 sm:p-9 sm:pt-10 md:overflow-visible lg:p-11 lg:pt-12">
               <div>
                 <div className="flex items-center gap-2.5">
                   <span className="relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-brand-700 text-white ring-1 ring-brand-800/20 lg:h-12 lg:w-12">

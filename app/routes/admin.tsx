@@ -54,7 +54,7 @@ const NAV: NavItem[] = [
   { to: "/admin", label: "داشبورد", icon: "home", end: true },
   { to: "/admin/students", label: "اعضا", icon: "users" },
   { to: "/admin/requests", label: "درخواست‌ها", icon: "ticket", badgeTone: "amber" },
-  { to: "/admin/attendance", label: "حضور", icon: "clock" },
+  { to: "/admin/attendance", label: "حضور", icon: "clock", badgeTone: "amber" as const },
   { to: "/admin/seats", label: "صندلی‌ها", icon: "seat" },
   { to: "/admin/payments", label: "پرداخت‌ها", icon: "card" },
   { to: "/admin/reports", label: "گزارش‌ها", icon: "clipboard" },

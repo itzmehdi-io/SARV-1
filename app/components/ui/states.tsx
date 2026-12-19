@@ -121,42 +121,38 @@ export function EmptyState({
   /** Minimal-height variant for boxes that must not grow when empty. */
   dense?: boolean;
 }) {
+  if (dense) {
+    // One compact row: icon, title and (from sm up) the description. Phones
+    // keep only icon + title so the box takes the least space possible.
+    return (
+      <div className="flex flex-wrap items-center justify-center gap-2 px-4 py-3 text-center">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ink-50 text-ink-500 ring-1 ring-inset ring-ink-200">
+          <Icon name={icon} className="h-4 w-4" />
+        </span>
+        <p className="text-[0.6875rem] font-bold text-ink-700 sm:text-xs">
+          {title}
+        </p>
+        {description ? (
+          <p className="hidden text-[0.625rem] leading-5 text-ink-500 sm:inline">
+            {description}
+          </p>
+        ) : null}
+        {action ? <div className="ms-auto">{action}</div> : null}
+      </div>
+    );
+  }
   return (
-    <div
-      className={cn(
-        "flex flex-col items-center justify-center px-6 text-center",
-        dense ? "py-3" : "py-12",
-      )}
-    >
-      <span
-        className={cn(
-          "flex items-center justify-center rounded-2xl ring-1 ring-inset",
-          dense
-            ? "mb-1 h-8 w-8 bg-ink-50 text-ink-500 ring-ink-200"
-            : "mb-3 h-14 w-14 bg-brand-50 text-brand-600 ring-brand-100",
-        )}
-      >
-        <Icon name={icon} className={dense ? "h-4 w-4" : "h-6 w-6"} />
+    <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
+      <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-100">
+        <Icon name={icon} className="h-6 w-6" />
       </span>
-      <p
-        className={cn(
-          "font-bold text-ink-700",
-          dense ? "text-[0.6875rem]" : "text-sm",
-        )}
-      >
-        {title}
-      </p>
+      <p className="text-sm font-bold text-ink-700">{title}</p>
       {description ? (
-        <p
-          className={cn(
-            "max-w-sm text-ink-500",
-            dense ? "mt-0.5 text-[0.625rem] leading-5" : "mt-1 text-xs leading-6",
-          )}
-        >
+        <p className="mt-1 max-w-sm text-xs leading-6 text-ink-500">
           {description}
         </p>
       ) : null}
-      {action ? <div className={dense ? "mt-2" : "mt-4"}>{action}</div> : null}
+      {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );
 }

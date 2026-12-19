@@ -298,8 +298,32 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
         </Toast>
       ) : null}
 
-      <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 p-3.5" data-tour-id="attendance-approval">
-        <div className="flex items-start gap-3">
+      {/* Pending approvals sit directly under the page title so a review
+          request is the first thing an admin sees. */}
+      {pending.length > 0 ? (
+        <Card className="mb-4 overflow-hidden border-warning-200">
+          <CardHeader
+            title="در انتظار تایید"
+            description={`${toPersianDigits(pending.length)} ثبت خودکار برای ${formatJalali(date, "weekday")}`}
+            icon="warning"
+          />
+          <ul className="divide-y divide-ink-100">
+            {pending.map((item) => (
+              <PendingPunchRow
+                key={`${item.id}:${item.action}`}
+                item={item}
+                timeZone={timeZone}
+              />
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
+      <Card
+        className="mb-4 flex flex-wrap items-center justify-between gap-3 p-3.5 max-sm:gap-2 max-sm:[&>div:first-child>span]:hidden"
+        data-tour-id="attendance-approval"
+      >
+        <div className="flex min-w-0 items-start gap-3 max-sm:items-center max-sm:gap-2">
           <span
             className={
               requireApproval
@@ -309,8 +333,8 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
           >
             <Icon name="shield" className="h-4.5 w-4.5" />
           </span>
-          <div>
-            <p className="text-xs font-bold text-ink-900">
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-ink-900 max-sm:truncate max-sm:text-[0.6875rem]">
               الزام تایید ورود و خروج توسط مدیر
             </p>
             <p className="mt-0.5 hidden text-[0.6875rem] leading-5 text-ink-500 sm:block">
@@ -328,6 +352,7 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
             variant={requireApproval ? "outline" : "success"}
             icon={requireApproval ? "x" : "check"}
             loading={approvalFetcher.state !== "idle"}
+            className="max-sm:gap-1! max-sm:px-2! max-sm:text-[0.625rem]!"
           >
             {requireApproval ? "غیرفعال کردن تایید" : "فعال کردن تایید"}
           </Button>
@@ -340,14 +365,14 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
         <form method="get" className="flex flex-wrap items-end gap-2 p-3.5 sm:p-4 max-sm:gap-1.5">
           <Field
             label="تاریخ"
-            className="w-52 max-sm:order-3 max-sm:w-auto max-sm:flex-auto"
+            className="w-52 max-sm:order-3 max-sm:w-auto max-sm:flex-auto max-sm:grow-0"
           >
             <JalaliDatePicker
               value={dateValue}
               onChange={setDateValue}
               name="date"
               today={today}
-              triggerClassName="max-sm:justify-center max-sm:gap-1 max-sm:px-1.5 max-sm:text-[0.6875rem] max-sm:[&>span>svg]:hidden max-sm:[&>svg]:hidden"
+              triggerClassName="max-sm:justify-center max-sm:gap-0.5 max-sm:px-1 max-sm:text-[0.625rem] max-sm:[&>span>svg]:hidden max-sm:[&>svg]:hidden"
             />
           </Field>
           <Field
@@ -417,25 +442,6 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
         />
         <Stat label="اعضای فعال" value={toPersianDigits(students.length)} icon="users" tone="amber" />
       </div>
-
-      {pending.length > 0 ? (
-        <Card className="mb-4 overflow-hidden border-warning-200">
-          <CardHeader
-            title="در انتظار تایید"
-            description={`${toPersianDigits(pending.length)} ثبت خودکار برای ${formatJalali(date, "weekday")}`}
-            icon="warning"
-          />
-          <ul className="divide-y divide-ink-100">
-            {pending.map((item) => (
-              <PendingPunchRow
-                key={`${item.id}:${item.action}`}
-                item={item}
-                timeZone={timeZone}
-              />
-            ))}
-          </ul>
-        </Card>
-      ) : null}
 
       <Card className="overflow-hidden" data-tour-id="attendance-records">
         <CardHeader title="رکوردهای حضور" description={formatJalali(date, "weekday")} icon="clock" />

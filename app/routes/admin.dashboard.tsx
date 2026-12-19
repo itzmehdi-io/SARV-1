@@ -18,7 +18,7 @@ import {
 import { PUNCH_STEP_LABELS } from "~/shared/attendance";
 import { formatJalali, localTimeString, todayLocalDate } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
-import { Badge, Button, Card, CardHeader, EmptyState, LinkButton, ListSkeleton, MobileStatTable, PageHeader, Skeleton, Stat, StatSkeleton } from "~/components/ui";
+import { Badge, Button, Card, CardHeader, EmptyState, LinkButton, ListSkeleton, MobileStatTable, PageHeader, Skeleton, Stat, StatSkeleton, cn } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { PublicAttendanceTable } from "~/components/attendance";
 import { QuickAttendanceModal } from "~/components/quick-attendance";
@@ -186,22 +186,23 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
               title="درخواست‌های ثبت نام"
               description="آخرین درخواست‌های ثبت‌نام و تمدید عضویت"
               icon="ticket"
-              className="max-sm:gap-2 max-sm:px-3 max-sm:py-2.5 max-sm:[&_h2+p]:hidden"
+              className="max-sm:flex-nowrap max-sm:gap-2 max-sm:px-3 max-sm:py-2.5 max-sm:[&_h2+p]:hidden max-sm:[&>div:first-child>span]:hidden max-sm:[&_h2]:text-xs max-sm:[&_h2]:truncate"
               action={
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 max-sm:gap-1.5">
                   <Badge
                     tone={pendingCount > 0 ? "amber" : "green"}
-                    className={
+                    className={cn(
+                      "max-sm:px-1.5 max-sm:text-[0.625rem]",
                       pendingCount > 0
                         ? "!bg-warning-400 !text-warning-950 !ring-warning-500/40"
-                        : undefined
-                    }
+                        : undefined,
+                    )}
                   >
                     {toPersianDigits(pendingCount)} در انتظار
                   </Badge>
                   <Link
                     to="/admin/requests"
-                    className="flex items-center gap-1 text-[0.6875rem] font-bold text-brand-700 hover:underline"
+                    className="flex items-center gap-1 text-[0.6875rem] font-bold text-brand-700 hover:underline max-sm:text-[0.625rem]"
                   >
                     همه درخواست‌ها
                     <Icon name="chevron-left" className="h-3.5 w-3.5" />
@@ -263,15 +264,23 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
                 title="درخواست‌های ثبت حضور"
                 description="ثبت‌های خودکار امروز در انتظار تایید"
                 icon="clock"
-                className="max-sm:gap-2 max-sm:px-3 max-sm:py-2.5 max-sm:[&_h2+p]:hidden"
+                className="max-sm:flex-nowrap max-sm:gap-2 max-sm:px-3 max-sm:py-2.5 max-sm:[&_h2+p]:hidden max-sm:[&>div:first-child>span]:hidden max-sm:[&_h2]:text-xs max-sm:[&_h2]:truncate"
                 action={
-                  <div className="flex items-center gap-2">
-                    <Badge tone="amber">
+                  <div className="flex items-center gap-2 max-sm:gap-1.5">
+                    <Badge
+                      tone="amber"
+                      className={cn(
+                        "max-sm:px-1.5 max-sm:text-[0.625rem]",
+                        pendingPunchCount > 0
+                          ? "!bg-warning-400 !text-warning-950 !ring-warning-500/40"
+                          : undefined,
+                      )}
+                    >
                       {toPersianDigits(pendingPunchCount)} در انتظار
                     </Badge>
                     <Link
                       to="/admin/attendance"
-                      className="flex items-center gap-1 text-[0.6875rem] font-bold text-brand-700 hover:underline"
+                      className="flex items-center gap-1 text-[0.6875rem] font-bold text-brand-700 hover:underline max-sm:text-[0.625rem]"
                     >
                       مدیریت حضور
                       <Icon name="chevron-left" className="h-3.5 w-3.5" />

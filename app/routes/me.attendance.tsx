@@ -277,6 +277,13 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
         </Alert>
       ) : null}
 
+      {state.completed && !state.pendingAction ? (
+        <Alert tone="info" className="mb-4">
+          تعداد دفعات مجاز شما برای ثبت ورود یا خروج در این روز به پایان
+          رسیده است.
+        </Alert>
+      ) : null}
+
       {message ? (
         <Toast
           key={message.id}

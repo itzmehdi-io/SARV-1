@@ -4,6 +4,7 @@ import { cn } from "./cn";
 export function PageHeader({
   title,
   titleAdornment,
+  titleClassName,
   description,
   actions,
   eyebrow,
@@ -12,6 +13,8 @@ export function PageHeader({
   title: string;
   /** Rendered inline right after the title (e.g. the status badge on phones). */
   titleAdornment?: ReactNode;
+  /** Extra classes for the heading itself (e.g. hiding it on phones). */
+  titleClassName?: string;
   description?: string;
   actions?: ReactNode;
   eyebrow?: string;
@@ -31,7 +34,12 @@ export function PageHeader({
         {eyebrow ? (
           <p className="mb-1 text-xs font-semibold text-cypress-700">{eyebrow}</p>
         ) : null}
-        <h1 className="text-[1.375rem] font-extrabold leading-8 tracking-tight text-ink-900 sm:text-[1.625rem] sm:leading-9">
+        <h1
+          className={cn(
+            "text-[1.375rem] font-extrabold leading-8 tracking-tight text-ink-900 sm:text-[1.625rem] sm:leading-9",
+            titleClassName,
+          )}
+        >
           {title}
           {titleAdornment ? (
             <span className="ms-2 inline-flex align-middle">

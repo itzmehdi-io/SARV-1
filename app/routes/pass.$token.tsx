@@ -762,7 +762,8 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
               </p>
             ) : state.completed ? (
               <p className="text-center text-[0.6875rem] font-semibold text-success-700">
-                تعداد دفعات مجاز ورود/خروج {"این عضو"} در این روز به اتمام رسیده است
+                تعداد دفعات مجاز {byAdmin ? "این عضو" : "شما"} برای ثبت ورود یا
+                خروج در این روز به پایان رسیده است
               </p>
             ) : (
               <p className="text-center text-[0.625rem] text-ink-500">
