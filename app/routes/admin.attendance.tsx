@@ -611,6 +611,7 @@ function PendingPunchRow({
   const [open, setOpen] = useState(false);
   const busy = fetcher.state !== "idle";
   const [result, setResult] = useState<ActionResult | null>(null);
+  const [submitting, setSubmitting] = useState<"approve" | "reject" | null>(null);
   const awaiting = useRef(false);
   const baseline = useRef<ActionResult | undefined>(undefined);
 
@@ -622,6 +623,7 @@ function PendingPunchRow({
     if (fetcher.state !== "idle" || !data || data === baseline.current) return;
     awaiting.current = false;
     setResult(data);
+    setSubmitting(null);
     if (data.ok) {
       setOpen(false);
       setResult(null);
@@ -631,6 +633,7 @@ function PendingPunchRow({
   const openReview = () => {
     setResult(null);
     awaiting.current = false;
+    setSubmitting(null);
     setOpen(true);
   };
 
@@ -638,6 +641,7 @@ function PendingPunchRow({
     awaiting.current = true;
     baseline.current = fetcher.data;
     setResult(null);
+    setSubmitting(intent);
     fetcher.submit(
       { intent, id: item.id, punchAction: item.action },
       { method: "post" },
@@ -686,8 +690,10 @@ function PendingPunchRow({
             <Button
               type="button"
               variant="ghost"
-              onClick={() => setOpen(false)}
-              disabled={busy}
+              icon="x"
+              disabled={busy && submitting !== "reject"}
+              loading={busy && submitting === "reject"}
+              onClick={() => submit("reject")}
             >
               رد
             </Button>
@@ -695,7 +701,8 @@ function PendingPunchRow({
               type="button"
               variant="success"
               icon="check"
-              loading={busy}
+              disabled={busy && submitting !== "approve"}
+              loading={busy && submitting === "approve"}
               onClick={() => submit("approve")}
             >
               تایید
