@@ -25,9 +25,7 @@ import type {
 } from "~/shared/types";
 import {
   ACTION_ORDER,
-  PUNCH_STEP_LABELS,
   buildState,
-  isPresentNow,
   isWithinWorkHours,
   type SlotRow,
   stateToPublicRow,

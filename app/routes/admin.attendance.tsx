@@ -362,8 +362,10 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
       </Card>
 
       <Card className="mb-4 overflow-hidden">
-        {/* Mobile: two rows — search on top, then «نمایش» with the date box
-            right behind it and the quick links, all compacted. */}
+        {/* Mobile: search on top, then «نمایش / امروز / پاک‌سازی» sharing the
+            row width evenly — the date field stays in the DOM (its hidden
+            input still submits) but is hidden below `sm`; the weekday line
+            under the form opens the calendar instead. */}
         <form method="get" className="flex flex-wrap items-end gap-2 p-3.5 sm:p-4 max-sm:gap-1.5">
           <Field label="تاریخ" className="w-52 max-sm:hidden">
             <JalaliDatePicker value={dateValue} onChange={setDateValue} name="date" today={today} />

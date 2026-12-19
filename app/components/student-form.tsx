@@ -2,7 +2,6 @@ import { Form, Link } from "react-router";
 import type { AppSettings } from "~/shared/types";
 import { SchoolInput } from "~/components/school-input";
 import {
-  Alert,
   Button,
   Card,
   CardHeader,

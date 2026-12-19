@@ -4,7 +4,6 @@ import { Link } from "react-router";
 import { requireAdmin } from "~/.server/guards";
 import { getStudent } from "~/.server/services/students";
 import { ensureCardToken } from "~/.server/services/registrations";
-import { getSettings } from "~/.server/services/settings";
 import { Card } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { MembershipCard } from "~/components/membership-card";
@@ -14,10 +13,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const student = await getStudent(params.id);
   if (!student) throw new Response("عضو پیدا نشد", { status: 404 });
 
-  const [settings, token] = await Promise.all([
-    getSettings(),
-    student.seatNo > 0 ? ensureCardToken(student.id) : Promise.resolve(null),
-  ]);
+  const token =
+    student.seatNo > 0 ? await ensureCardToken(student.id) : null;
   const origin = new URL(request.url).origin;
 
   return {

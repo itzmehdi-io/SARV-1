@@ -94,13 +94,6 @@ export function toastKey(value: unknown): string {
   return `toast-${typeof value}-${String(value ?? "")}`;
 }
 
-/** Test hook: clears the burst window so cases start clean. */
-export function resetToastBurstLimit() {
-  toastTriggerTimes = [];
-  toastBlockedUntil = 0;
-  toastTriggerDecisions.clear();
-}
-
 function flattenText(node: ReactNode): string {
   if (node == null || typeof node === "boolean") return "";
   if (typeof node === "string" || typeof node === "number") return String(node);

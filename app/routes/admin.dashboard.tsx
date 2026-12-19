@@ -130,15 +130,22 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
       <div className="mb-4" data-tour-id="admin-stats">
         {reloading ? (
           <>
+            {/* Mobile skeleton mirrors the 2 + 3 KPI grid below. */}
             <div className="overflow-hidden rounded-2xl border border-ink-200 bg-card shadow-card sm:hidden">
-              <div className="divide-y divide-ink-100">
+              <dl className="grid grid-cols-6 gap-px bg-ink-100">
                 {Array.from({ length: 5 }).map((_, index) => (
-                  <div key={index} className="flex items-center justify-between gap-3 px-3 py-2">
-                    <Skeleton className="h-3 w-24" />
-                    <Skeleton className="h-3 w-10" />
+                  <div
+                    key={index}
+                    className={cn(
+                      "bg-card px-2.5 py-1.5",
+                      index < 2 ? "col-span-3" : "col-span-2",
+                    )}
+                  >
+                    <Skeleton className="h-3 w-2/3" />
+                    <Skeleton className="mt-1.5 h-3.5 w-1/3" />
                   </div>
                 ))}
-              </div>
+              </dl>
             </div>
             <div className="hidden grid-cols-2 gap-3 sm:grid lg:grid-cols-5">
               {Array.from({ length: 5 }).map((_, index) => (

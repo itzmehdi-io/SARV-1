@@ -3,7 +3,7 @@ import { useFetcher } from "react-router";
 import { formatJalali, localTimeString } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
 import type { ActionResult } from "~/shared/types";
-import { Alert, Button, Field, Modal, Toast, cn } from "./ui";
+import { Button, Field, Modal, Toast, cn } from "./ui";
 import { Icon } from "./icons";
 import { TimeInput24 } from "./time-input-24";
 

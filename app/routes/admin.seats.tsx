@@ -7,7 +7,7 @@ import { todayLocalDate } from "~/shared/date";
 import { SEAT_HALLS, hallForSeat, type HallId } from "~/shared/seat-layout";
 import { toPersianDigits } from "~/shared/persian";
 import { Badge, Card, CardHeader, LinkButton, PageHeader } from "~/components/ui";
-import { SeatLegend, type SeatCell } from "~/components/seat-map";
+import { type SeatCell } from "~/components/seat-map";
 import { SeatBoard } from "~/components/seat-board";
 import { Icon } from "~/components/icons";
 
