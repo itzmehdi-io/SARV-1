@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import {
+  normalizeName,
+  normalizeNationalId,
+  searchLikePattern,
+  toAsciiDigits,
+  toPersianDigits,
+} from "./persian";
+
+describe("digit conversion", () => {
+  it("maps Persian and Arabic-Indic digits to ASCII", () => {
+    expect(toAsciiDigits("۰۱۲۳۴۵۶۷۸۹")).toBe("0123456789");
+    expect(toAsciiDigits("٠١٢٣٤٥٦٧٨٩")).toBe("0123456789");
+    expect(toAsciiDigits("ab ۱۲ cd 3")).toBe("ab 12 cd 3");
+  });
+
+  it("maps ASCII digits (numbers or strings) to Persian", () => {
+    expect(toPersianDigits(1405)).toBe("۱۴۰۵");
+    expect(toPersianDigits("09:30")).toBe("۰۹:۳۰");
+  });
+
+  it("round-trips", () => {
+    expect(toAsciiDigits(toPersianDigits("0123456789"))).toBe("0123456789");
+  });
+});
+
+describe("normalizeName", () => {
+  it("folds Arabic letter variants into Persian ones", () => {
+    expect(normalizeName("علي")).toBe("علی");
+    expect(normalizeName("كريم")).toBe("کریم");
+  });
+
+  it("drops diacritics and tatweel, collapses whitespace and zero-width chars", () => {
+    expect(normalizeName("  محمّد   رضا ")).toBe("محمد رضا");
+    expect(normalizeName("مح\u0640مد")).toBe("محمد");
+    expect(normalizeName("علی\u200cرضا")).toBe("علی رضا");
+  });
+
+  it("lower-cases Latin text", () => {
+    expect(normalizeName("  ALI  Reza ")).toBe("ali reza");
+  });
+});
+
+describe("searchLikePattern", () => {
+  it("wraps the normalized term and converts Persian digits", () => {
+    expect(searchLikePattern(" علي ۱۲ ")).toBe("%علی 12%");
+  });
+
+  it("escapes LIKE wildcards so they match literally", () => {
+    expect(searchLikePattern("50%_off\\")).toBe("%50\\%\\_off\\\\%");
+  });
+});
+
+describe("normalizeNationalId", () => {
+  it("accepts Persian digits, spaces and dashes", () => {
+    expect(normalizeNationalId("۰۰۱۲-۳۴۵ ۶۷۸")).toBe("0012345678");
+  });
+});
