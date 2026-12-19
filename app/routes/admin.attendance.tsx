@@ -363,17 +363,8 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
         {/* Mobile: two rows — search on top, then «نمایش» with the date box
             right behind it and the quick links, all compacted. */}
         <form method="get" className="flex flex-wrap items-end gap-2 p-3.5 sm:p-4 max-sm:gap-1.5">
-          <Field
-            label="تاریخ"
-            className="w-52 max-sm:order-3 max-sm:w-auto max-sm:flex-auto max-sm:grow-0"
-          >
-            <JalaliDatePicker
-              value={dateValue}
-              onChange={setDateValue}
-              name="date"
-              today={today}
-              triggerClassName="max-sm:justify-center max-sm:gap-0.5 max-sm:px-1 max-sm:text-[0.625rem] max-sm:[&>span>svg]:hidden max-sm:[&>svg]:hidden"
-            />
+          <Field label="تاریخ" className="w-52 max-sm:hidden">
+            <JalaliDatePicker value={dateValue} onChange={setDateValue} name="date" today={today} />
           </Field>
           <Field
             label="جستجوی عضو"
@@ -388,7 +379,7 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
           <Button
             type="submit"
             icon="search"
-            className="max-sm:order-2 max-sm:gap-1! max-sm:px-1.5! max-sm:text-[0.6875rem]!"
+            className="max-sm:order-2 max-sm:flex-1 max-sm:gap-1! max-sm:px-1.5! max-sm:text-[0.6875rem]!"
           >
             نمایش
           </Button>
@@ -396,7 +387,7 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
             to={queryFor({ date: today })}
             className={buttonClass({
               variant: "secondary",
-              className: "max-sm:order-4 max-sm:gap-1! max-sm:px-1.5! max-sm:text-[0.6875rem]!",
+              className: "max-sm:order-4 max-sm:flex-1 max-sm:gap-1! max-sm:px-1.5! max-sm:text-[0.6875rem]!",
             })}
           >
             امروز
@@ -405,7 +396,7 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
             to={queryFor({ date: dateValue })}
             className={buttonClass({
               variant: "ghost",
-              className: "max-sm:order-5 max-sm:gap-1! max-sm:px-1.5! max-sm:text-[0.6875rem]!",
+              className: "max-sm:order-5 max-sm:flex-1 max-sm:gap-1! max-sm:px-1.5! max-sm:text-[0.6875rem]!",
             })}
           >
             پاک‌سازی
@@ -419,7 +410,16 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
             <Icon name="chevron-right" className="h-3.5 w-3.5" />
             روز قبل
           </Link>
-          <span className="text-sm font-bold text-ink-800">{formatJalali(date, "weekday")}</span>
+          {/* The weekday line doubles as a calendar trigger on every width. */}
+          <JalaliDatePicker
+            value={dateValue}
+            onChange={(next) => {
+              setDateValue(next);
+              navigate(queryFor({ date: next }));
+            }}
+            today={today}
+            triggerClassName="w-auto! border-0! bg-transparent! px-1.5! py-1! shadow-none! text-ink-800! font-bold max-sm:min-h-11!"
+          />
           <Link
             to={queryFor({ date: addDaysToDateString(date, 1) })}
             className={buttonClass({ variant: "ghost", size: "xs" })}

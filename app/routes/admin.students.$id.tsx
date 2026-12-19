@@ -44,6 +44,7 @@ import {
   LinkButton,
   MobileStatTable,
   Modal,
+  PageHeader,
   Stat,
   Textarea,
   Toast,
@@ -261,6 +262,14 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
     today,
   );
   const defaultEnd = renewalDefaultMembershipEnd(today, student.membershipEnd);
+  const fullName = `${student.firstName} ${student.lastName}`.trim();
+  // Long names shrink one step so the phone row never leaves one line.
+  const nameSizeClass =
+    fullName.length > 26
+      ? "text-[0.75rem]"
+      : fullName.length > 16
+        ? "text-[0.8125rem]"
+        : "text-sm";
 
   const values: StudentFormValues = {
     firstName: student.firstName,
@@ -372,8 +381,8 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
           >
             <Icon name="chevron-right" className="h-4 w-4" />
           </Link>
-          <span className="flex min-w-0 items-center gap-1.5 rounded-lg border border-ink-200 bg-ink-50/60 px-2 py-1 text-[0.6875rem] font-bold text-ink-900 max-sm:gap-1 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:py-0 max-sm:text-sm">
-            <span className="truncate">
+          <span className="flex min-w-0 items-center gap-1.5 rounded-lg border border-ink-200 bg-ink-50/60 px-2 py-1 text-[0.6875rem] font-bold text-ink-900 max-sm:gap-1 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:py-0 sm:hidden">
+            <span className={cn("truncate", nameSizeClass)}>
               {student.firstName} {student.lastName}
             </span>
             <Badge tone={student.isActive ? "green" : "red"} dot className="shrink-0 max-sm:px-1.5 max-sm:text-[0.625rem]">
@@ -413,6 +422,19 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
               ? "ثبت خروج"
               : "ثبت حضور"}
         </Button>
+      </div>
+
+      {/* Desktop keeps the classic big member title (without eyebrow or
+          description); phones carry the name in the row above. */}
+      <div className="hidden sm:block">
+        <PageHeader
+          title={`${student.firstName} ${student.lastName}`}
+          actions={
+            <Badge tone={student.isActive ? "green" : "red"} dot>
+              {student.isActive ? "فعال" : "غیرفعال"}
+            </Badge>
+          }
+        />
       </div>
 
       {created ? (
