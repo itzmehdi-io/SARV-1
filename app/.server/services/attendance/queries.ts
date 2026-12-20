@@ -1,0 +1,252 @@
+import { env } from "~/.server/env";
+import {
+  addDaysToDateString,
+  lastNDays,
+  localDateString,
+  minutesBetween,
+} from "~/shared/date";
+import type {
+  AdminAttendanceRow,
+  AttendanceHistoryRow,
+  DashboardStats,
+} from "~/shared/types";
+import { searchLikePattern } from "~/shared/persian";
+import { type RawAttendanceJoin } from "./common";
+
+export async function getAdminAttendance(
+  date: string,
+  query = "",
+): Promise<AdminAttendanceRow[]> {
+  const q = query.trim();
+  const like = searchLikePattern(q);
+  const result = await env.DB.prepare(
+    `SELECT a.id, a.student_id, a.local_date, a.slot, a.entry_at, a.exit_at,
+            a.entry_source, a.exit_source, a.entry_status, a.exit_status,
+            s.first_name, s.last_name, s.seat_no, s.name_sort_key
+     FROM attendance_sessions a
+     JOIN students s ON s.id = a.student_id
+     WHERE a.local_date = ?
+       ${q ? "AND (s.name_norm LIKE ? ESCAPE '\\' OR s.national_id LIKE ? ESCAPE '\\' OR CAST(s.seat_no AS TEXT) LIKE ? ESCAPE '\\')" : ""}
+     ORDER BY s.name_sort_key, s.seat_no, a.slot`,
+  )
+    .bind(
+      date,
+      ...(q ? [like, like, like] : []),
+    )
+    .all<RawAttendanceJoin>();
+
+  return result.results.map((row) => {
+    const entryPending = row.entry_status === "pending";
+    const exitPending = row.exit_status === "pending";
+    return {
+      id: row.id,
+      studentId: row.student_id,
+      localDate: row.local_date,
+      slot: row.slot,
+      entryAt: row.entry_at,
+      exitAt: row.exit_at,
+      entrySource: row.entry_source,
+      exitSource: row.exit_source,
+      entryStatus: entryPending ? "pending" : "approved",
+      exitStatus: row.exit_at
+        ? exitPending
+          ? "pending"
+          : "approved"
+        : null,
+      firstName: row.first_name,
+      lastName: row.last_name,
+      seatNo: row.seat_no,
+      minutes:
+        entryPending || exitPending
+          ? null
+          : minutesBetween(row.entry_at, row.exit_at),
+    };
+  });
+}
+
+/** Total attendance sessions ever recorded for a student. */
+export async function countStudentAttendance(studentId: string): Promise<number> {
+  const row = await env.DB.prepare(
+    "SELECT COUNT(*) AS total FROM attendance_sessions WHERE student_id = ?",
+  )
+    .bind(studentId)
+    .first<{ total: number }>();
+  return row?.total ?? 0;
+}
+
+export async function getStudentHistory(
+  studentId: string,
+  options: { from?: string; to?: string; page?: number; pageSize?: number } = {},
+): Promise<{ rows: AttendanceHistoryRow[]; total: number; page: number; pageSize: number }> {
+  const page = Math.max(1, Math.floor(options.page ?? 1));
+  const pageSize = Math.min(100, Math.max(5, Math.floor(options.pageSize ?? 20)));
+  const conditions = ["student_id = ?"];
+  const params: Array<string | number> = [studentId];
+  if (options.from) {
+    conditions.push("local_date >= ?");
+    params.push(options.from);
+  }
+  if (options.to) {
+    conditions.push("local_date <= ?");
+    params.push(options.to);
+  }
+  const where = conditions.join(" AND ");
+
+  const count = await env.DB.prepare(
+    `SELECT COUNT(*) AS total FROM attendance_sessions WHERE ${where}`,
+  )
+    .bind(...params)
+    .first<{ total: number }>();
+
+  const result = await env.DB.prepare(
+    `SELECT id, local_date, slot, entry_at, exit_at, entry_source, exit_source, entry_status, exit_status
+     FROM attendance_sessions WHERE ${where}
+     ORDER BY local_date DESC, slot DESC
+     LIMIT ? OFFSET ?`,
+  )
+    .bind(...params, pageSize, (page - 1) * pageSize)
+    .all<{
+      id: string;
+      local_date: string;
+      slot: number;
+      entry_at: string;
+      exit_at: string | null;
+      entry_source: string;
+      exit_source: string | null;
+      entry_status: string;
+      exit_status: string | null;
+    }>();
+
+  return {
+    total: count?.total ?? 0,
+    page,
+    pageSize,
+    rows: result.results.map((row) => {
+      const entryPending = row.entry_status === "pending";
+      const exitPending = row.exit_status === "pending";
+      return {
+        id: row.id,
+        localDate: row.local_date,
+        slot: row.slot,
+        entryAt: row.entry_at,
+        // The member sees their own submitted time (with a "pending" badge) but
+        // it does not count toward minutes until it is approved.
+        exitAt: row.exit_at,
+        entrySource: row.entry_source,
+        exitSource: row.exit_source,
+        entryStatus: entryPending ? "pending" : "approved",
+        exitStatus: row.exit_at
+          ? exitPending
+            ? "pending"
+            : "approved"
+          : null,
+        minutes:
+          entryPending || exitPending
+            ? null
+            : minutesBetween(row.entry_at, row.exit_at),
+      };
+    }),
+  };
+}
+
+export async function getDashboardStats(date: string): Promise<DashboardStats> {
+  const students = await env.DB.prepare(
+    `SELECT
+       COUNT(*) AS total,
+       SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) AS active
+     FROM students`,
+  ).first<{ total: number; active: number | null }>();
+
+  const entries = await env.DB.prepare(
+    `SELECT COUNT(*) AS entries, COUNT(DISTINCT a.student_id) AS entrants
+     FROM attendance_sessions a
+     JOIN students s ON s.id = a.student_id
+     WHERE a.local_date = ? AND a.entry_at IS NOT NULL AND a.entry_status = 'approved' AND s.is_active = 1`,
+  )
+    .bind(date)
+    .first<{ entries: number; entrants: number }>();
+
+  const inside = await env.DB.prepare(
+    `SELECT COUNT(*) AS present FROM (
+       SELECT a.student_id
+       FROM attendance_sessions a
+       JOIN students s ON s.id = a.student_id
+       WHERE a.local_date = ? AND s.is_active = 1
+         AND a.entry_at IS NOT NULL AND a.entry_status = 'approved'
+         AND (a.exit_at IS NULL OR a.exit_status = 'pending')
+         AND a.slot = (
+           SELECT MAX(b.slot) FROM attendance_sessions b
+           WHERE b.student_id = a.student_id
+             AND b.local_date = a.local_date
+             AND b.entry_at IS NOT NULL
+             AND b.entry_status = 'approved'
+         )
+       GROUP BY a.student_id
+     )`,
+  )
+    .bind(date)
+    .first<{ present: number }>();
+
+  const complete = await env.DB.prepare(
+    `SELECT COUNT(*) AS complete FROM (
+       SELECT a.student_id
+       FROM attendance_sessions a
+       JOIN students s ON s.id = a.student_id
+       WHERE a.local_date = ? AND s.is_active = 1
+         AND a.entry_status = 'approved'
+         AND a.exit_at IS NOT NULL
+         AND (a.exit_status IS NULL OR a.exit_status = 'approved')
+       GROUP BY a.student_id
+       HAVING SUM(CASE WHEN a.slot = 2 THEN 1 ELSE 0 END) > 0
+     )`,
+  )
+    .bind(date)
+    .first<{ complete: number }>();
+
+  const total = students?.total ?? 0;
+  const active = students?.active ?? 0;
+  const present = inside?.present ?? 0;
+  const entrants = entries?.entrants ?? 0;
+  const completeCount = complete?.complete ?? 0;
+
+  return {
+    totalStudents: total,
+    activeStudents: active,
+    inactiveStudents: total - active,
+    todayEntries: entries?.entries ?? 0,
+    present,
+    complete: completeCount,
+    incomplete: Math.max(0, entrants - completeCount),
+    absent: Math.max(0, active - entrants),
+  };
+}
+
+/**
+ * Distinct members with an approved entry on each of the last `days` local
+ * days, oldest first. Days nobody attended come back as zero so a chart axis
+ * never skips a date.
+ */
+export async function getDailyEntrantTrend(
+  timezone: string,
+  days = 7,
+): Promise<Array<{ date: string; count: number }>> {
+  const today = localDateString(new Date(), timezone);
+  const { from } = lastNDays(today, days);
+
+  const rows = await env.DB.prepare(
+    `SELECT local_date AS date, COUNT(DISTINCT student_id) AS count
+     FROM attendance_sessions
+     WHERE local_date >= ? AND local_date <= ?
+       AND entry_at IS NOT NULL AND entry_status = 'approved'
+     GROUP BY local_date`,
+  )
+    .bind(from, today)
+    .all<{ date: string; count: number }>();
+
+  const counts = new Map(rows.results.map((row) => [row.date, row.count]));
+  const series: Array<{ date: string; count: number }> = [];
+  for (let day = from; day <= today; day = addDaysToDateString(day, 1)) {
+    series.push({ date: day, count: counts.get(day) ?? 0 });
+  }
+  return series;
+}
