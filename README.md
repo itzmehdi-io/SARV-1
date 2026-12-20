@@ -56,8 +56,10 @@ npm run build && npm start
   - `work_hours` (ساعت کاری مجاز هر روز هفته برای ثبت ورود/خروج اعضا)
 - متغیرهای محیطی سرور:
   - `DATABASE_PATH` → فایل دیتابیس (پیش‌فرض `data/camp-attendance.db`)
-  - `HOST` / `PORT` → آدرس و پورت شنود (پیش‌فرض `0.0.0.0:3000`)
+  - `HOST` / `PORT` → آدرس و پورت شنود (پیش‌فرض `127.0.0.1:3000`؛ فقط nginx به بیرون باز است)
   - `NODE_ENV=production` → حالت production (پیش‌فرض خارج از `npm run dev`)
+  - `ADMIN_PASSWORD` → رمز مدیر برای `scripts/create-admin.ts` (به‌جای ورودی خط فرمان)
+  - نمونه‌ی کامل همه‌ی متغیرها در فایل `.env.example` است (سرور آن را خودکار نمی‌خواند؛ برای اجرای محلی: `node --env-file=.env server.mjs`)
 - محدودیت نرخ و پخش زنده داخل همان پروسه نگهداری می‌شوند؛ اگر پشت یک پروکسی چندپردازه‌ای اجرا می‌کنید، sessionها باید sticky باشند.
 
 ## اسکریپت‌ها
@@ -73,6 +75,7 @@ npm run build && npm start
 | `npm run db:backup` | گرفتن نسخه پشتیبان از دیتابیس در `backups/` |
 | `node scripts/create-admin.ts <user> <pass> ["نام"]` | ساخت/به‌روزرسانی مدیر |
 | `E2E_ALLOW_REMOTE=1 ADMIN_USER=… ADMIN_PASS=*** node scripts/e2e-live.mjs` | تست سرتاسری تابلوی زنده (به سرور در حال اجرا نیاز دارد) |
+| `npm run format` | قالب‌بندی کد با Prettier (تنظیمات در `.prettierrc.json`) |
 | `npm test` | اجرای تست‌ها (Vitest) |
 
 ## استقرار روی سرور
