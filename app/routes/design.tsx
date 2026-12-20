@@ -26,7 +26,6 @@ import { FlipButton } from "~/components/dui/flip-button";
 import { GooSwitch } from "~/components/dui/goo-switch";
 import { InlineTimeEdit } from "~/components/dui/inline-time-edit";
 import { KpiChart } from "~/components/dui/kpi-chart";
-import { MagneticButton } from "~/components/dui/magnetic-button";
 import { Tabs } from "~/components/dui/tabs";
 import { Timeline } from "~/components/dui/timeline";
 import { BrandLockup, BrandMark, BrandTile } from "~/components/brand-mark";
@@ -205,14 +204,8 @@ export default function DesignGallery() {
 
         <Section
           title="دکمه‌ها"
-          note="مغناطیسی، فلیپ (برچسب می‌چرخد)، کپی و حذف تاییدشونده — همه روی توکن‌های سرو."
+          note="فلیپ (برچسب می‌چرخد)، کپی و حذف تاییدشونده — همه روی توکن‌های سرو."
         >
-          <MagneticButton
-            href="/login"
-            className="rounded-[10px] bg-brand-700 px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-brand-800"
-          >
-            ثبت ورود
-          </MagneticButton>
           <FlipButton
             variant="primary"
             iconRight={<IconArrowLeft />}
