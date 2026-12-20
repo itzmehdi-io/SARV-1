@@ -1,11 +1,11 @@
 import { resolve } from "node:path";
-import { openSqlite } from "./db/d1-compat";
+import { openSqlite } from "./db/sqlite";
 
 /**
  * The process-wide environment the services read through `env.DB`.
  *
  * On Workers this object came from `cloudflare:workers` and `env.DB` was a D1
- * binding; self-hosted it is a SQLite file behind the D1-compatible adapter,
+ * binding; self-hosted it is a SQLite file behind the `Db` adapter,
  * so the ~170 call sites stay untouched. The connection is a module singleton:
  * one file handle per process, opened lazily on first import.
  *

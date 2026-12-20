@@ -4,15 +4,14 @@ import Database from "better-sqlite3";
 import type { Database as SqliteDatabase } from "better-sqlite3";
 
 /**
- * A D1-shaped facade over a local SQLite file.
+ * A small promise-based database facade over a local SQLite file.
  *
- * The app talks to Cloudflare D1 through one small surface —
+ * The service layer talks to the database through one small surface —
  * `prepare(...).bind(...).first()/all()/run()` plus `batch()` — spread across
- * ~170 call sites. Rather than rewrite every one of them for a self-hosted
- * server, this module reproduces that surface on top of better-sqlite3, so the
- * service layer keeps compiling and behaving exactly as it did on Workers.
+ * ~185 call sites. The shape was inherited from Cloudflare D1, which the app
+ * used before it was self-hosted; it is kept on purpose so those call sites did
+ * not have to change. This module implements it on top of better-sqlite3:
  *
- * Only the parts D1 actually guarantees here are mirrored:
  *  - `bind()` returns a new statement (statements are immutable),
  *  - `first()` yields the row or `null`,
  *  - `all()` yields `{ results, success, meta }`,
@@ -20,37 +19,38 @@ import type { Database as SqliteDatabase } from "better-sqlite3";
  *  - `batch()` runs every statement inside one transaction, all-or-nothing.
  */
 
-export type D1Meta = {
+
+export type QueryMeta = {
   /** Rows inserted, updated or deleted by the last `run()`. */
   changes: number;
   last_row_id: number;
   duration: number;
 };
 
-export type D1Result<T> = {
+export type QueryResult<T> = {
   results: T[];
   success: boolean;
-  meta: D1Meta;
+  meta: QueryMeta;
 };
 
-export interface D1PreparedStatement {
-  bind(...params: unknown[]): D1PreparedStatement;
+export interface PreparedStatement {
+  bind(...params: unknown[]): PreparedStatement;
   first<T>(column?: string): Promise<T | null>;
-  all<T>(): Promise<D1Result<T>>;
-  run(): Promise<D1Result<never>>;
+  all<T>(): Promise<QueryResult<T>>;
+  run(): Promise<QueryResult<never>>;
 }
 
-export interface D1DatabaseCompat {
-  prepare(sql: string): D1PreparedStatement;
+export interface Db {
+  prepare(sql: string): PreparedStatement;
   /** Runs every statement in one transaction; any failure rolls all of them back. */
-  batch<T>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]>;
+  batch<T>(statements: PreparedStatement[]): Promise<QueryResult<T>[]>;
   /** Executes a script of one or more statements, as D1's `exec` does. */
   exec(sql: string): Promise<{ count: number; duration: number }>;
 }
 
 type SqliteValue = string | number | bigint | null | Uint8Array;
 
-function meta(changes: number, lastRowId: number, duration = 0): D1Meta {
+function meta(changes: number, lastRowId: number, duration = 0): QueryMeta {
   return { changes, last_row_id: lastRowId, duration };
 }
 
@@ -72,7 +72,7 @@ function coerce(value: unknown): SqliteValue {
   );
 }
 
-class Statement implements D1PreparedStatement {
+class Statement implements PreparedStatement {
   // Declared and assigned in the constructor rather than as parameter
   // properties: Node strips TypeScript types without transforming them, and
   // parameter properties need real code emission, which `node script.ts`
@@ -91,7 +91,7 @@ class Statement implements D1PreparedStatement {
     this.params = params;
   }
 
-  bind(...params: unknown[]): D1PreparedStatement {
+  bind(...params: unknown[]): PreparedStatement {
     return new Statement(this.db, this.sql, params);
   }
 
@@ -108,17 +108,17 @@ class Statement implements D1PreparedStatement {
     return row as T;
   }
 
-  async all<T>(): Promise<D1Result<T>> {
+  async all<T>(): Promise<QueryResult<T>> {
     const results = this.db.prepare(this.sql).all(...this.bound()) as T[];
     return { results, success: true, meta: meta(0, 0) };
   }
 
-  async run(): Promise<D1Result<never>> {
+  async run(): Promise<QueryResult<never>> {
     return this.runSync();
   }
 
   /** Synchronous core, used by `run()` and by `batch()`'s transaction. */
-  runSync(): D1Result<never> {
+  runSync(): QueryResult<never> {
     const info = this.db.prepare(this.sql).run(...this.bound());
     return {
       results: [],
@@ -133,22 +133,22 @@ class Statement implements D1PreparedStatement {
   }
 }
 
-export class SqliteDatabaseCompat implements D1DatabaseCompat {
+export class SqliteDb implements Db {
   private readonly db: SqliteDatabase;
 
   constructor(db: SqliteDatabase) {
     this.db = db;
   }
 
-  prepare(sql: string): D1PreparedStatement {
+  prepare(sql: string): PreparedStatement {
     return new Statement(this.db, sql);
   }
 
   // `async` so a constraint failure surfaces as a rejected promise the way
   // D1's batch() does, instead of throwing synchronously at the call site.
   async batch<T>(
-    statements: D1PreparedStatement[],
-  ): Promise<D1Result<T>[]> {
+    statements: PreparedStatement[],
+  ): Promise<QueryResult<T>[]> {
     const list = statements.map((statement) => {
       if (!(statement instanceof Statement)) {
         throw new TypeError("batch() expects statements built by prepare()");
@@ -160,7 +160,7 @@ export class SqliteDatabaseCompat implements D1DatabaseCompat {
     const transaction = this.db.transaction(() =>
       list.map((statement) => statement.runSync()),
     );
-    return transaction() as D1Result<T>[];
+    return transaction() as QueryResult<T>[];
   }
 
   async exec(sql: string): Promise<{ count: number; duration: number }> {
@@ -189,7 +189,7 @@ export type OpenOptions = {
  * keys, plus WAL and a busy timeout so a self-hosted server behaves under
  * concurrent requests.
  */
-export function openSqlite(options: OpenOptions = {}): SqliteDatabaseCompat {
+export function openSqlite(options: OpenOptions = {}): SqliteDb {
   const { path = ":memory:", wal = true, busyTimeoutMs = 5_000 } = options;
   if (path !== ":memory:") {
     // The file may not exist yet and neither may its parent directory — a
@@ -203,5 +203,5 @@ export function openSqlite(options: OpenOptions = {}): SqliteDatabaseCompat {
     : 5_000;
   db.pragma(`busy_timeout = ${busyTimeout}`);
   if (wal && path !== ":memory:") db.pragma("journal_mode = WAL");
-  return new SqliteDatabaseCompat(db);
+  return new SqliteDb(db);
 }

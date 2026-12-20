@@ -12,7 +12,7 @@
  */
 import { chmodSync, mkdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { openSqlite } from "../app/.server/db/d1-compat.ts";
+import { openSqlite } from "../app/.server/db/sqlite.ts";
 
 const configured = process.env.DATABASE_PATH ?? "data/camp-attendance.db";
 const source =
