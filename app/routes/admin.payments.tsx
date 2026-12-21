@@ -140,7 +140,6 @@ export default function AdminPayments({ loaderData, actionData }: Route.Componen
     <div>
       <PageHeader
         title="مدیریت پرداخت‌ها"
-        description="ثبت و پیگیری پرداخت‌های اعضا به تومان"
         actions={
           <>
             <LinkButton

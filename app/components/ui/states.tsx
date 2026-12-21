@@ -113,6 +113,7 @@ export function EmptyState({
   icon = "inbox",
   action,
   dense = false,
+  fill = false,
 }: {
   title: string;
   description?: string;
@@ -120,6 +121,8 @@ export function EmptyState({
   action?: ReactNode;
   /** Minimal-height variant for boxes that must not grow when empty. */
   dense?: boolean;
+  /** Stretches to fill the remaining height of its parent card. */
+  fill?: boolean;
 }) {
   if (dense) {
     // One compact row: icon, title and (from sm up) the description. Phones
@@ -142,9 +145,19 @@ export function EmptyState({
     );
   }
   return (
-    <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-      <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-100">
-        <Icon name={icon} className="h-6 w-6" />
+    <div
+      className={cn(
+        "flex flex-col items-center justify-center px-6 py-12 text-center",
+        fill && "flex-1 py-16",
+      )}
+    >
+      <span
+        className={cn(
+          "mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-100",
+          fill && "h-20 w-20 rounded-[20px] sm:h-24 sm:w-24",
+        )}
+      >
+        <Icon name={icon} className={cn("h-6 w-6", fill && "h-9 w-9 sm:h-10 sm:w-10")} />
       </span>
       <p className="text-sm font-bold text-ink-700">{title}</p>
       {description ? (

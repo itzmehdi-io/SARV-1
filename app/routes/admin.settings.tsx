@@ -243,9 +243,9 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
       >
         <div className="grid gap-4 lg:row-span-2 lg:grid-rows-subgrid">
           <Card className="overflow-hidden">
-            <CardHeader title="مشخصات کمپ" description="در عنوان‌ها و صفحه اصلی نمایش داده می‌شود" icon="home" />
+            <CardHeader title="مشخصات سامانه" icon="home" />
             <div className="space-y-3.5 p-4 sm:p-5">
-              <Field label="نام کمپ" htmlFor="campName" required error={fieldErrors?.campName}>
+              <Field label="نام سامانه" htmlFor="campName" required error={fieldErrors?.campName}>
                 <Input
                   id="campName"
                   name="campName"
@@ -335,11 +335,6 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
                 </div>
               </div>
             </div>
-            <p className="border-t border-ink-100 bg-ink-50/50 px-4 py-2.5 text-[0.625rem] leading-5 text-ink-500 sm:px-5">
-              با خاموش‌کردن هر گزینه، باکس مربوط به آن در صفحه اصلی به‌طور کامل
-              نمایش داده نمی‌شود. ثبت‌های در انتظار تایید، اطلاعات تماس و اطلاعات
-              مالی هرگز عمومی نمی‌شوند.
-            </p>
           </Card>
         </div>
 
@@ -350,7 +345,7 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
           >
             <CardHeader
               title="دسترسی سالن‌ها"
-              description="سالن غیرفعال در نقشه دیده می‌شود اما انتخاب صندلی در آن موقتاً بسته است."
+              description="با غیر فعال کردن هر یک از سالن ها، انتخاب صندلی در آنها غیرفعال می شود."
               icon="seat"
             />
             <div className="flex flex-1 flex-col divide-y divide-ink-100">
@@ -433,9 +428,6 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
                 );
               })}
             </div>
-            <p className="border-t border-ink-100 bg-ink-50/50 px-4 py-2.5 text-[0.625rem] leading-5 text-ink-500 sm:px-5">
-              پیام محدودیت هنگام باز کردن سالن به اعضا نمایش داده می‌شود؛ خود سالن از نقشه حذف نمی‌شود.
-            </p>
           </Card>
 
           <Card className="overflow-hidden" data-tour-id="settings-approval">
@@ -505,7 +497,6 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
         <Card className="overflow-hidden lg:col-span-2" data-tour-id="settings-workhours">
             <CardHeader
               title="ساعت کاری"
-              description="روز فعال یعنی ثبت اعضا (چه با زمان فعلی و چه با ورود دستی زمان) فقط داخل این بازه ممکن است. در روز غیرفعال، ثبت ورود و خروج اعضا به‌طور کامل بسته است؛ فقط مدیر می‌تواند ثبت کند. پایان ۲۴:۰۰ به معنی نیمه‌شب است."
               icon="clock"
             />
             <div className="divide-y divide-ink-100">
@@ -575,15 +566,11 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
       <Card className="mt-4 overflow-hidden">
         <CardHeader
           title="چاپ و خروجی"
-          description="تهیه فایل PDF کارت عضویت و چینش صندلیها از طریق پنجره چاپ مرورگر"
           icon="printer"
         />
         <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">
           <div className="rounded-xl border border-ink-200 p-3">
             <p className="text-xs font-bold text-ink-800">کارت عضویت اعضای فعال</p>
-            <p className="mt-1 text-[0.625rem] leading-5 text-ink-500">
-              کارت افقی با کیوآر کد، بارکد و شماره صندلی؛ ۸ کارت در هر صفحه A4.
-            </p>
             <div className="mt-3">
               <LinkButton to="/admin/cards" icon="printer" variant="outline" size="sm">
                 چاپ کارت عضویت
@@ -592,9 +579,6 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
           </div>
           <div className="rounded-xl border border-ink-200 p-3">
             <p className="text-xs font-bold text-ink-800">چینش صندلیها</p>
-            <p className="mt-1 text-[0.625rem] leading-5 text-ink-500">
-              شماره و نام عضو روی هر صندلی؛ هر سالن در یک صفحه جداگانه A4 چاپ میشود.
-            </p>
             <div className="mt-3">
               <LinkButton to="/admin/seats/print" icon="printer" variant="outline" size="sm">
                 چاپ چینش صندلیها
@@ -607,11 +591,6 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
       {isPrimary ? (
         <CleanupSection students={students} counts={counts} />
       ) : null}
-
-      <p className="mt-4 flex items-center gap-1 text-[0.625rem] text-ink-500">
-        <Icon name="warning" className="h-3.5 w-3.5" />
-        تغییر منطقه زمانی روی رکوردهای قبلی اثر ندارد و فقط ثبت‌های جدید را تغییر می‌دهد.
-      </p>
     </div>
   );
 }

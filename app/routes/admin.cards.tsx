@@ -51,7 +51,6 @@ export default function AdminBulkCards({ loaderData }: Route.ComponentProps) {
       <div className="no-print">
         <PageHeader
           title="چاپ کارت عضویت اعضا"
-          description="کارت عضویت تمام اعضای فعال و دارای صندلی، دقیقاً مشابه کارت عادی، در صفحات A4 چاپ می‌شود؛ در هر صفحه ۸ کارت (دو ستون چهار ردیفه) قرار می‌گیرد. در پنجره چاپ مرورگر، گزینه «ذخیره به عنوان PDF» را انتخاب کنید."
           actions={
             <Badge tone="green" dot>
               {toPersianDigits(students.length)} عضو فعال
@@ -62,7 +61,7 @@ export default function AdminBulkCards({ loaderData }: Route.ComponentProps) {
 
       <div className="no-print mb-4 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border border-ink-200 bg-card px-3 py-2.5">
         <span className="text-[0.6875rem] font-semibold text-ink-600">
-          {toPersianDigits(perPage)} کارت در هر صفحه · بارکد و کیوآر کد هم‌زمان روی کارت
+          {toPersianDigits(perPage)} کارت در هر صفحه قرار میگیرد
         </span>
         <button
           type="button"

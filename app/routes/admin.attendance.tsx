@@ -288,7 +288,6 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
     <div>
       <PageHeader
         title="مدیریت حضور"
-        description="ثبت دستی، اصلاح و حذف رکوردهای حضور"
         actions={
           <Button type="button" icon="plus" onClick={() => setCreateOpen(true)}>
             ثبت دستی حضور
@@ -347,7 +346,7 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
             </p>
             <p className="mt-0.5 hidden text-[0.6875rem] leading-5 text-ink-500 sm:block">
               {requireApproval
-                ? "فعال است: هر ثبت ورود یا خروج تا بررسی مدیر نهایی نمی‌شود و در آمار حاضرین شمرده نمی‌شود."
+                ? "فعال است: ثبت ورود و خروج نیازمند تایید مدیر است."
                 : "غیرفعال است: ورود و خروج اعضا بلافاصله ثبت و در آمار لحاظ می‌شود."}
             </p>
           </div>
@@ -465,7 +464,6 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
         {rows.length === 0 ? (
           <EmptyState
             title="رکوردی برای این روز نیست"
-            description="می‌توانید حضور را به‌صورت دستی ثبت کنید."
             icon="clock"
             action={<Button size="sm" icon="plus" onClick={() => setCreateOpen(true)}>ثبت دستی</Button>}
           />

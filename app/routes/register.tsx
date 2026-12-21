@@ -31,8 +31,12 @@ import { useJsonFetcher } from "~/lib/use-json";
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await getSessionUser(request);
   if (user) throw redirect(user.role === "admin" ? "/admin" : "/me");
-  const settings = await getSettings();
-  return { grades: settings.grades };
+  const { listActiveMessages } = await import("~/.server/services/messages");
+  const [settings, messages] = await Promise.all([
+    getSettings(),
+    listActiveMessages({ surface: "home" }),
+  ]);
+  return { grades: settings.grades, messages };
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -86,7 +90,7 @@ export function meta() {
 }
 
 export default function RegisterPage({ loaderData }: Route.ComponentProps) {
-  const { grades } = loaderData;
+  const { grades, messages } = loaderData;
   const { fetcher, submit } = useJsonFetcher<ActionResult>();
   const busy = fetcher.state !== "idle";
   const result = fetcher.data;
@@ -182,7 +186,7 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
   }
 
   return (
-    <AuthLayout wide>
+    <AuthLayout wide messages={messages}>
       <div className="mb-3 flex justify-start">
         <Link
           to="/"
@@ -199,15 +203,11 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
         </span>
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-ink-900">ثبت نام عضو جدید</h1>
-          <p className="mt-1 text-[0.6875rem] leading-5 text-ink-500">
-            حساب خود را بسازید؛ پس از آن صندلی دلخواه را انتخاب کرده و تصویر
-            رسید پرداخت را برای تایید مدیر ارسال کنید.
-          </p>
         </div>
       </div>
 
       <Steps
-        steps={["ساخت حساب", "انتخاب صندلی و رسید", "تایید مدیر"]}
+        steps={["ساخت حساب", "انتخاب صندلی و بارگذاری رسید پرداخت", "تایید مدیر"]}
         current={0}
         className="mb-5 rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-2.5"
       />
@@ -345,17 +345,22 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
           </div>
         </fieldset>
 
-        <div className="flex flex-col gap-2 border-t border-ink-100 pt-4 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-2 border-t border-ink-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
           <Button type="submit" size="lg" loading={busy} icon="check">
             ایجاد حساب و ادامه
           </Button>
-          <Link
-            to="/login"
-            className="inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] border border-ink-200 bg-card px-5 text-sm font-semibold text-ink-700 transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800"
-          >
-            <Icon name="arrow-left" className="h-4 w-4" />
-            ورود با حساب قبلی
-          </Link>
+          <div className="flex items-center justify-center gap-2 text-[0.6875rem]">
+            <span className="font-medium text-ink-500">
+              حساب کاربری دارید؟ همین حالا وارد شوید
+            </span>
+            <Link
+              to="/login"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-ink-300 bg-card px-3 text-xs font-semibold text-ink-700 transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800 dark:border-border dark:bg-secondary dark:text-foreground dark:hover:bg-accent"
+            >
+              <Icon name="login" className="h-3.5 w-3.5" />
+              ورود
+            </Link>
+          </div>
         </div>
       </form>
 
@@ -388,9 +393,7 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
         ) : null}
       </ConfirmDialog>
 
-      <p className="mt-4 text-center text-[0.625rem] leading-5 text-ink-500">
-        با ثبت نام، اطلاعات شما فقط برای مدیریت حضور و عضویت کمپ استفاده می‌شود.
-      </p>
+
     </AuthLayout>
   );
 }

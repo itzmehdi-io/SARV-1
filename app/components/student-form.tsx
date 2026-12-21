@@ -62,7 +62,7 @@ export function StudentForm({
           description={
             mode === "create"
               ? "نام کاربری و رمز اولیه اعضا همان کد ملی خواهد بود."
-              : "کد ملی توسط مدیر قابل تغییر است."
+              : ""
           }
           icon="user"
         />

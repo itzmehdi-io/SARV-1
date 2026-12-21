@@ -116,7 +116,6 @@ export default function AdminRequests({ loaderData }: Route.ComponentProps) {
     <div>
       <PageHeader
         title="درخواست‌های ثبت نام"
-        description="درخواست‌های ثبت نام و تمدید عضویت اعضا را بررسی، تایید یا رد کنید."
         actions={
           <Badge
             tone={pendingCount > 0 ? "amber" : "green"}
@@ -266,7 +265,6 @@ export default function AdminRequests({ loaderData }: Route.ComponentProps) {
         {requests.length === 0 ? (
           <EmptyState
             title="درخواستی وجود ندارد"
-            description="در این وضعیت هیچ درخواست ثبت نامی ثبت نشده است."
             icon="ticket"
             action={
               <Link to="/admin/requests?status=all" className="text-xs font-bold text-brand-700 hover:underline">

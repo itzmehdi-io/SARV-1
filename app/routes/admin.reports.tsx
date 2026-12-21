@@ -196,7 +196,6 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
     <div>
       <PageHeader
         title="گزارش‌ها"
-        description="گزارش روزانه، خلاصه اعضا، ریز رکوردها و پرداخت‌ها با خروجی اکسل"
         actions={<ExportButton href={exportHref} />}
       />
 
@@ -586,10 +585,6 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
         </>
       ) : null}
 
-      <p className="mt-4 flex items-center gap-1 text-[0.625rem] text-ink-500">
-        <Icon name="download" className="h-3.5 w-3.5" />
-        خروجی اکسل شامل داده‌های تب فعلی با همان بازه تاریخ است.
-      </p>
     </div>
   );
 }

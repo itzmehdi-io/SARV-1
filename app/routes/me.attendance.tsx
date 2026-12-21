@@ -301,7 +301,7 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
       ) : null}
 
       <Card className="mb-4" data-tour-id="punch-timeline">
-        <CardHeader title="وضعیت امروز" icon="clock" />
+        <CardHeader title="وضعیت حضور امروز" icon="clock" />
         <div className="p-4 sm:p-5">
           <TodayTimeline state={state} timeZone={timeZone} />
         </div>

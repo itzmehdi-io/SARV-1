@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Portal } from "../ui/overlay";
 import { Icon } from "../icons";
-import { BrandMark } from "../brand-mark";
 import { cn } from "../ui";
 import { toPersianDigits } from "~/shared/persian";
 import type { OnboardingCard, TourRole, WelcomeSlide } from "./types";
@@ -114,20 +113,6 @@ export function Welcome({
             {/* Content (right column in RTL) */}
             <div className="relative flex min-h-0 flex-col justify-between overflow-y-auto p-6 pt-16 sm:p-9 sm:pt-10 md:overflow-visible lg:p-11 lg:pt-12">
               <div>
-                <div className="flex items-center gap-2.5">
-                  <span className="relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-brand-700 text-white ring-1 ring-brand-800/20 lg:h-12 lg:w-12">
-                    <BrandMark className="h-7 w-7 lg:h-8 lg:w-8" />
-                  </span>
-                  <div className="leading-tight">
-                    <p className="text-[0.6875rem] font-extrabold text-ink-900 lg:text-xs">
-                      سامانه هوشمند حضور و غیاب
-                    </p>
-                    <p className="mt-0.5 text-[0.625rem] font-medium text-ink-500 lg:text-[0.6875rem]">
-                      {ROLE_LABEL[role]} · راهنمای شروع
-                    </p>
-                  </div>
-                </div>
-
                 <div key={slide.id} className="onboard-slide mt-7 lg:mt-9">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-[0.625rem] font-bold text-brand-700 ring-1 ring-inset ring-brand-100 lg:text-[0.6875rem]">
                     <Icon name={slide.icon} className="h-3.5 w-3.5" />
@@ -215,7 +200,7 @@ export function Welcome({
                     {isLast ? (
                       <>
                         <Icon name="spark" className="h-4 w-4" />
-                        شروع تور پنل
+                        شروع راهنمای پنل
                       </>
                     ) : (
                       <>
@@ -227,8 +212,7 @@ export function Welcome({
                 </div>
 
                 <p className="mt-3 text-center text-[0.625rem] leading-5 text-ink-500 lg:text-[0.6875rem]">
-                  اگر الان وقت نداری، «رد کردن» را بزن؛ هر وقت خواستی از دکمه
-                  «راهنمای پنل» در هدر تور را اجرا کن.
+
                 </p>
               </div>
             </div>
@@ -238,7 +222,7 @@ export function Welcome({
               <div aria-hidden="true" className="sarv-stars pointer-events-none absolute inset-0 opacity-[0.05]" />
               <Preview kind={slide.preview} userName={userName} card={card} />
               <p className="absolute bottom-5 start-6 text-[0.6875rem] font-medium text-navy-200">
-                {ROLE_LABEL[role]} · کمپ مطالعاتی
+
               </p>
             </div>
           </div>

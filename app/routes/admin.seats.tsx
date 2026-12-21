@@ -48,7 +48,6 @@ export default function AdminSeats({ loaderData }: Route.ComponentProps) {
     <div>
       <PageHeader
         title="چیدمان صندلی‌ها"
-        description="چیدمان مطابق موقعیت میزها در فایل سالن‌ها؛ فاصله‌های خالی، راهروها و درهای ورودی حفظ شده‌اند."
         actions={
           <>
             <Badge tone="green" dot className="no-print">
@@ -64,7 +63,6 @@ export default function AdminSeats({ loaderData }: Route.ComponentProps) {
       <Card className="overflow-hidden" data-tour-id="seats-board">
         <CardHeader
           title="سالن‌های مطالعه"
-          description="نقشه از راست به چپ و مطابق خانه‌های فایل اکسل خوانده می‌شود."
           icon="seat"
         />
         <div className="p-3 sm:p-5">
@@ -113,10 +111,6 @@ export default function AdminSeats({ loaderData }: Route.ComponentProps) {
         </Card>
       ) : null}
 
-      <p className="mt-4 flex items-center gap-1 text-[0.625rem] text-ink-500">
-        <Icon name="warning" className="h-3.5 w-3.5" />
-        برای تغییر چینش، فایل اکسل جدید سالن مطالعه را در اختیار توسعه‌دهنده قرار دهید.
-      </p>
     </div>
   );
 }

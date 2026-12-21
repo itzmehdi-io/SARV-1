@@ -300,7 +300,6 @@ function PassDenied({
             <p className="break-words text-[0.6875rem] font-extrabold leading-4 text-ink-800">
               {campName}
             </p>
-            <p className="text-[0.5625rem] text-ink-500">ثبت سریع حضور با کارت عضویت</p>
           </div>
         </div>
       </header>
@@ -650,7 +649,6 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
             <p className="break-words text-[0.6875rem] font-extrabold leading-4 text-ink-800">
               {campName}
             </p>
-            <p className="text-[0.5625rem] text-ink-500">ثبت سریع حضور با کارت عضویت</p>
           </div>
           <UserMenu
             role={data.viewer.role}

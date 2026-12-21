@@ -179,8 +179,7 @@ export default function AdminMessages({ loaderData, actionData }: Route.Componen
   return (
     <div>
       <PageHeader
-        title="پیامهای ادمین"
-        description="پیامهای کوتاهی که در بالای صفحه اصلی یا پنل اعضا نمایش داده میشوند."
+        title="ارسال پیام"
       />
 
       {actionData?.ok ? (
@@ -189,7 +188,8 @@ export default function AdminMessages({ loaderData, actionData }: Route.Componen
         <Toast key={toastKey(actionData)} tone="error">{actionData.error}</Toast>
       ) : null}
 
-      <Card className="mb-4 overflow-hidden">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="flex h-full flex-col overflow-hidden">
         <CardHeader title="پیام جدید" icon="message" />
         <Form method="post" className="grid gap-3.5 p-4 sm:p-5">
           <Field label="متن پیام" htmlFor="message-body" required>
@@ -235,7 +235,6 @@ export default function AdminMessages({ loaderData, actionData }: Route.Componen
           {audience === "users" ? (
             <Field
               label="اعضای موردنظر"
-              hint="اعضا را از پنجرهٔ انتخابگر مشخص کنید."
             >
               {selectedIds.map((id) => (
                 <input key={id} type="hidden" name="userIds" value={id} />
@@ -250,6 +249,18 @@ export default function AdminMessages({ loaderData, actionData }: Route.Componen
                   ? "انتخاب اعضا"
                   : `${toPersianDigits(selectedIds.length)} عضو انتخاب شد`}
               </Button>
+              {selectedIds.length > 0 ? (
+                <RecipientNames
+                  ids={selectedIds}
+                  names={Object.fromEntries(
+                    students.map((student) => [
+                      student.id,
+                      `${student.firstName} ${student.lastName}`.trim(),
+                    ]),
+                  )}
+                  onOpen={() => setPickerOpen(true)}
+                />
+              ) : null}
             </Field>
           ) : null}
           <div className="flex justify-end">
@@ -260,7 +271,7 @@ export default function AdminMessages({ loaderData, actionData }: Route.Componen
         </Form>
       </Card>
 
-      <Card className="overflow-hidden" data-tour-id="messages-list">
+      <Card className="flex h-full flex-col overflow-hidden" data-tour-id="messages-list">
         <CardHeader
           title="پیامهای منتشرشده"
           description={`${toPersianDigits(messages.length)} پیام`}
@@ -268,6 +279,7 @@ export default function AdminMessages({ loaderData, actionData }: Route.Componen
         />
         {messages.length === 0 ? (
           <EmptyState
+            fill
             title="پیامی ثبت نشده است"
             icon="message"
             action={
@@ -340,6 +352,7 @@ export default function AdminMessages({ loaderData, actionData }: Route.Componen
           </ul>
         )}
       </Card>
+      </div>
 
       <Modal
         open={pickerOpen}

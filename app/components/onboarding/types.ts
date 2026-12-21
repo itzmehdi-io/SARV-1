@@ -21,6 +21,8 @@ export type TourStep = {
   ownerOnly?: boolean;
   /** Silently skip the step when its target never appears. */
   optional?: boolean;
+  /** Opens the account dropdown before spotlighting it. */
+  openMenu?: boolean;
 };
 
 export type PreviewKind =

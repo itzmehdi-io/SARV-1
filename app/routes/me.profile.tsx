@@ -130,9 +130,6 @@ export default function StudentProfile({ loaderData }: Route.ComponentProps) {
         </div>
       </Card>
 
-      <p className="mt-4 text-[0.625rem] leading-5 text-ink-500">
-        برای ویرایش اطلاعات شخصی با مدیر کمپ تماس بگیرید.
-      </p>
 
       <Modal
         open={passwordOpen}

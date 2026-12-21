@@ -71,6 +71,14 @@ export function UserMenu({
     setOpen(false);
   }, [pathname]);
 
+  // The guided tour asks for the menu to be opened on its account step.
+  useEffect(() => {
+    const openForTour = () => setOpen(true);
+    window.addEventListener("onlook-tour-open-user-menu", openForTour);
+    return () =>
+      window.removeEventListener("onlook-tour-open-user-menu", openForTour);
+  }, []);
+
   // Opening moves focus into the menu (WAI-ARIA menu button pattern).
   useEffect(() => {
     if (!open) return;
@@ -146,6 +154,7 @@ export function UserMenu({
           <div
             ref={menuRef}
             id={menuId}
+            data-tour-id="header-user-menu"
             role="menu"
             aria-labelledby={triggerId}
             aria-label="حساب کاربری"

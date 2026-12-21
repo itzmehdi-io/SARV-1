@@ -116,7 +116,6 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
     <div>
       <PageHeader
         title="داشبورد مدیریت"
-        description="نمای کلی حضور امروز و وضعیت اعضای کمپ"
         actions={
           <>
             <LinkButton to="/admin/attendance" variant="outline" size="sm" icon="clock">
@@ -152,7 +151,7 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
                 ))}
               </dl>
             </div>
-            <div className="hidden grid-cols-2 gap-3 sm:grid lg:grid-cols-5">
+            <div className="hidden grid-cols-2 gap-3 sm:grid lg:grid-cols-4">
               {Array.from({ length: 5 }).map((_, index) => (
                 <StatSkeleton key={index} />
               ))}
@@ -163,19 +162,17 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
             <MobileStatTable
               layout="grid"
               items={[
-                { label: "اعضای فعال", value: toPersianDigits(stats.activeStudents) },
-                { label: "حاضر در کمپ (الان)", value: toPersianDigits(stats.present) },
-                { label: "اعضای دارای ورود امروز", value: toPersianDigits(attendanceRows.length) },
-                { label: "حضور ناقص", value: toPersianDigits(stats.incomplete) },
-                { label: "غایب", value: toPersianDigits(stats.absent) },
+                { label: "اعضای فعال", value: `${toPersianDigits(stats.activeStudents)} نفر` },
+                { label: "تعداد نفرات حاضر(الان)", value: `${toPersianDigits(stats.present)} نفر` },
+                { label: "تعداد نفراتی که حاضر بوده اند", value: `${toPersianDigits(attendanceRows.length)} نفر` },
+                { label: "غایب", value: `${toPersianDigits(stats.absent)} نفر` },
               ]}
             />
-            <div className="hidden grid-cols-2 gap-3 sm:grid lg:grid-cols-5">
-              <Stat label="اعضای فعال" value={toPersianDigits(stats.activeStudents)} hint={`از ${toPersianDigits(stats.totalStudents)} نفر`} icon="users" tone="brand" />
-              <Stat label="حاضر در کمپ (الان)" value={toPersianDigits(stats.present)} hint="ورود تاییدشده بدون خروج" icon="check-circle" tone="green" />
-              <Stat label="اعضای دارای ورود امروز" value={toPersianDigits(attendanceRows.length)} hint={`${toPersianDigits(stats.todayEntries)} رکورد ورود`} icon="users" tone="sky" />
-              <Stat label="حضور ناقص" value={toPersianDigits(stats.incomplete)} hint="بدون تکمیل نوبت دوم" icon="clock" tone="amber" />
-              <Stat label="غایب" value={toPersianDigits(stats.absent)} hint="بدون ورود تاییدشده" icon="warning" tone="red" />
+            <div className="hidden grid-cols-2 gap-3 sm:grid lg:grid-cols-4">
+              <Stat label="اعضای فعال" value={`${toPersianDigits(stats.activeStudents)} نفر`} hint={`از ${toPersianDigits(stats.totalStudents)} نفر`} icon="users" tone="brand" />
+              <Stat label="حاضر(الان)" value={`${toPersianDigits(stats.present)} نفر`} icon="check-circle" tone="green" />
+              <Stat label="کل حاضرین امروز" value={`${toPersianDigits(attendanceRows.length)} نفر`} icon="users" tone="sky" />
+              <Stat label="غایب" value={`${toPersianDigits(stats.absent)} نفر`} icon="warning" tone="red" />
             </div>
           </>
         )}
@@ -196,7 +193,6 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
           >
             <CardHeader
               title="درخواست‌های ثبت نام"
-              description="آخرین درخواست‌های ثبت‌نام و تمدید عضویت"
               icon="ticket"
               className="max-sm:flex-nowrap max-sm:gap-2 max-sm:px-3 max-sm:py-2.5 max-sm:[&_h2+p]:hidden max-sm:[&>div:first-child>span]:hidden max-sm:[&_h2]:text-xs max-sm:[&_h2]:truncate"
               action={
@@ -228,7 +224,6 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
               <EmptyState
                 dense
                 title="درخواستی در انتظار نیست"
-                description="تمام درخواست‌های ثبت‌نام بررسی شده‌اند."
                 icon="check-circle"
               />
             ) : (
@@ -274,7 +269,6 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
             <section>
               <CardHeader
                 title="درخواست‌های ثبت حضور"
-                description="ثبت‌های خودکار امروز در انتظار تایید"
                 icon="clock"
                 className="max-sm:flex-nowrap max-sm:gap-2 max-sm:px-3 max-sm:py-2.5 max-sm:[&_h2+p]:hidden max-sm:[&>div:first-child>span]:hidden max-sm:[&_h2]:text-xs max-sm:[&_h2]:truncate"
                 action={
@@ -306,7 +300,6 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
                 <EmptyState
                   dense
                   title="درخواستی در انتظار نیست"
-                  description="همه ثبت‌های حضور امروز بررسی شده‌اند."
                   icon="check-circle"
                 />
               ) : (
@@ -375,7 +368,6 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
           {attendanceRows.length === 0 ? (
             <EmptyState
               title="امروز ورودی ثبت نشده است"
-              description="با ثبت ورود، نام اعضا و ساعت ورود و خروج آن‌ها در این بخش نمایش داده می‌شود."
               icon="clock"
               action={
                 <LinkButton to="/admin/attendance" size="sm" icon="clock">
@@ -432,46 +424,6 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
         </Card>
       </div>
 
-      <div className="mb-4 grid items-start gap-3 lg:grid-cols-2">
-        <Suspense
-          fallback={
-            <div className="h-40 animate-pulse rounded-2xl border border-ink-200 bg-card" />
-          }
-        >
-          <KpiChart
-            label="اعضای دارای ورود در ۷ روز اخیر"
-            locale="fa-IR"
-            data={trend.map((t) => ({
-              id: t.date,
-              label: formatJalali(t.date, "monthDay"),
-              value: t.count,
-            }))}
-            formatPoint={(point, value) => `${value} نفر در ${point.label}`}
-            className="w-full"
-          />
-        </Suspense>
-        <Suspense
-          fallback={
-            <div className="h-40 animate-pulse rounded-2xl border border-ink-200 bg-card" />
-          }
-        >
-          <ChartCard
-            title="پراکندگی حضور هفته"
-            caption="نفر / روز"
-            locale="fa-IR"
-            data={trend.map((t) => ({
-              id: t.date,
-              label: formatJalali(t.date, "monthDay"),
-              value: t.count,
-            }))}
-            className="w-full"
-          />
-        </Suspense>
-      </div>
-
-      <p className="mt-4 text-[0.625rem] text-ink-500">
-        منطقه زمانی کمپ: {timeZone} • تاریخ امروز: {formatJalali(date)}
-      </p>
 
       <QuickAttendanceModal
         open={Boolean(punchTarget)}

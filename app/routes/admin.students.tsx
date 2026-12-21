@@ -539,7 +539,7 @@ function ImportStudentsModal({
       open={open}
       onClose={onClose}
       title="ورود اعضا از فایل اکسل"
-      description="ابتدا فایل نمونه را دانلود کنید، اطلاعات را وارد کنید و سپس همان فایل را اینجا بارگذاری کنید."
+      description="ابتدا فایل نمونه را دانلود کنید و پس از وارد کردن اطلاعات، فایل را در همین قسمت بارگذاری کنید."
       footer={
         <>
           <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
@@ -602,7 +602,7 @@ function ImportStudentsModal({
           className="inline-flex items-center gap-1 text-[0.6875rem] font-bold text-brand-700 hover:underline"
         >
           <Icon name="download" className="h-3.5 w-3.5" />
-          دانلود فایل نمونه خالی
+         دانلود فایل نمونه
         </a>
 
         {data?.ok ? (

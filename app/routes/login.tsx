@@ -243,12 +243,16 @@ export default function LoginPage({ loaderData }: Route.ComponentProps) {
       </div>
 
       <div className="mb-5">
-        <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-700 text-white">
-          <Icon name="lock" className="h-5 w-5" />
-        </span>
-        <h1 className="text-2xl font-extrabold tracking-tight text-ink-900">ورود به حساب کاربری</h1>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-700 text-white">
+            <Icon name="lock" className="h-5 w-5" />
+          </span>
+          <h1 className="text-2xl font-extrabold tracking-tight text-ink-900">
+            ورود به حساب کاربری
+          </h1>
+        </div>
         <p className="mt-1.5 text-[0.8125rem] leading-6 text-ink-500">
-          برای مشاهده حضور، پرداخت‌ها و کارت عضویت وارد شوید.
+
         </p>
       </div>
 
@@ -324,13 +328,14 @@ export default function LoginPage({ loaderData }: Route.ComponentProps) {
         </Button>
       </form>
 
-      <div className="mt-6 flex items-center justify-between border-t border-ink-100 pt-4 text-[0.6875rem]">
+      <div className="mt-6 flex items-center justify-center gap-2 border-t border-ink-100 pt-4 text-[0.6875rem]">
+        <span className="font-medium text-ink-500">حساب کاربری ندارید؟ همین حالا ثبت نام کنید</span>
         <Link
           to="/register"
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#dce3ef] bg-white! px-3 text-xs font-semibold text-[#0b2d5b] transition-colors hover:border-[#b9c7df] hover:bg-[#eef2f8]!"
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-ink-300 bg-card px-3 text-xs font-semibold text-ink-700 transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800 dark:border-border dark:bg-secondary dark:text-foreground dark:hover:bg-accent"
         >
           <Icon name="user" className="h-3.5 w-3.5" />
-          ثبت نام عضو جدید
+          ثبت نام
         </Link>
       </div>
     </AuthLayout>

@@ -1,7 +1,6 @@
 export const SESSION_COOKIE = "camp_sid";
 
-export const SITE_NAME =
-  "سامانه هوشمند حضور و غیاب کمپ مطالعاتی دبیرستان شهید دستغیب 1";
+export const SITE_NAME = "سامانه هوشمند حضور و غیاب";
 
 export const DEFAULT_CAMP_NAME = SITE_NAME;
 

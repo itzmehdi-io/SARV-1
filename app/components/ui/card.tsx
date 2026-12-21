@@ -181,7 +181,7 @@ export function Stat({
 }) {
   const palette = STAT_TONES[tone];
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-ink-200 bg-card p-3.5 ps-4 shadow-card sm:p-4 sm:ps-5">
+    <div className="relative overflow-hidden rounded-2xl border border-ink-200 bg-card p-3.5 ps-4 shadow-card sm:p-3 sm:ps-4">
       <span
         aria-hidden="true"
         className={cn("absolute inset-y-4 start-0 w-1 rounded-e-full", palette.bar)}
@@ -193,7 +193,7 @@ export function Stat({
         {icon ? (
           <span
             className={cn(
-              "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg sm:h-9 sm:w-9",
+              "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
               palette.icon,
             )}
           >
@@ -203,7 +203,7 @@ export function Stat({
       </div>
       <p
         title={valueTitle}
-        className="mt-1 text-lg font-bold leading-7 tracking-tight text-ink-900 tabular [overflow-wrap:anywhere] sm:text-xl sm:leading-8"
+        className="mt-0.5 text-lg font-bold leading-7 tracking-tight text-ink-900 tabular [overflow-wrap:anywhere] sm:text-xl sm:leading-7"
       >
         {value}
       </p>

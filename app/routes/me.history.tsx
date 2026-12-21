@@ -40,7 +40,6 @@ export default function StudentHistory({ loaderData }: Route.ComponentProps) {
       <Card className="overflow-hidden" data-tour-id="history-card">
         <CardHeader
           title="فهرست سوابق"
-          description="به ترتیب جدیدترین روز"
           icon="calendar"
         />
         {history.rows.length === 0 ? (

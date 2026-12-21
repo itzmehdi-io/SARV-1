@@ -48,7 +48,7 @@ export async function loader(args: Route.LoaderArgs) {
 export function meta() {
   return [
     {
-      title: "انتخاب صندلی و رسید | سامانه هوشمند حضور و غیاب",
+      title: "سامانه هوشمند حضور و غیاب | انتخاب صندلی و بارگذاری رسید پرداخت"
     },
   ];
 }

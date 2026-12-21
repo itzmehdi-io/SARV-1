@@ -39,6 +39,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     showAttendance: settings.showPublicAttendance,
     showSeats: settings.showPublicSeats,
     messages,
+    campName: settings.campName,
     user: user
       ? {
           role: user.role,
@@ -59,10 +60,6 @@ export function headers() {
 export function meta() {
   return [{ title: SITE_NAME }];
 }
-
-/** Second line under the system name in the home header. */
-const HOME_CAMP_NAME =
-  "کمپ مطالعاتی دبیرستان استعداد های درخشان شهید دستغیب 1";
 
 function HomeSectionHeader({
   title,
@@ -98,7 +95,7 @@ function HomeSectionHeader({
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { rows, date, timeZone, user, seatMap, messages, showAttendance, showSeats } = loaderData;
+  const { rows, date, timeZone, user, seatMap, messages, showAttendance, showSeats, campName } = loaderData;
   const live = useLiveAttendance({ date, timeZone, rows });
 
   const seats = new Map<number, SeatCell>();
@@ -151,7 +148,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         />
         <div className="relative mx-auto flex min-w-0 flex-nowrap items-center gap-2 px-3 py-2.5 sm:max-w-[96rem] sm:gap-3 sm:px-5">
           <BrandLogo compact smallText light className="sm:hidden" imgClassName="h-11" />
-          <BrandLogo light subtitle={HOME_CAMP_NAME} className="hidden sm:flex" imgClassName="h-14" />
+          <BrandLogo light subtitle={campName} className="hidden sm:flex" imgClassName="h-14" />
           <div className="ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
             {user ? (
               <UserMenu
@@ -226,7 +223,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 <AnimatedNumber value={live.rows.length} />
               </p>
               <p className="mt-4 text-sm font-medium text-navy-100">
-                نفر امروز در کمپ حاضر بودند
+                نفر امروز در کمپ مطالعاتی حاضر بودند
               </p>
             </div>
 
@@ -254,7 +251,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
             <div className="relative mx-auto mt-8 grid max-w-xl grid-cols-3 gap-2 sm:gap-3">
               {[
-                { label: "نفر حاضر در سالن‌ها", value: presentNow },
+                { label: "نفر در سالن ها حاضر هستند", value: presentNow },
                 { label: "صندلی فعال", value: seatMap.occupied.length },
                 { label: "سالن فعال", value: activeHalls },
               ].map((item) => (
@@ -377,12 +374,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           </div>
         </Card>
 
-        <footer className="mt-8 flex flex-col items-center gap-2 border-t border-ink-200 pt-5 text-center">
-          <div className="flex items-center gap-1.5 text-[0.6875rem] font-medium text-ink-500">
-            <BrandMark className="h-3.5 w-3.5 text-cypress-600" />
-            <span>{SITE_NAME}</span>
-          </div>
-        </footer>
       </main>
     </div>
   );

@@ -223,8 +223,7 @@ export default function AdminAdmins({
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="overflow-hidden" data-tour-id="admins-self">
           <CardHeader
-            title="حساب من"
-            description="نام کاربری و نام نمایشی خود را تغییر دهید"
+            title="تغییر اطلاعات حساب کاربری"
             icon="user"
           />
           <Form method="post" className="space-y-3.5 p-4 sm:p-5">
@@ -235,7 +234,6 @@ export default function AdminAdmins({
               htmlFor="self-username"
               required
               error={fieldErrors?.username}
-              hint="با حروف انگلیسی؛ برای ورود به سامانه استفاده می‌شود."
             >
               <Input
                 id="self-username"
@@ -270,8 +268,7 @@ export default function AdminAdmins({
 
         <Card className="overflow-hidden">
           <CardHeader
-            title="تغییر رمز عبور من"
-            description="حداقل ۸ کاراکتر؛ پس از تغییر، سایر نشست‌ها بسته می‌شوند"
+            title="تغییر رمز عبور"
             icon="lock"
           />
           <Form method="post" className="space-y-3.5 p-4 sm:p-5" noValidate>
@@ -338,7 +335,6 @@ export default function AdminAdmins({
         <Card className="mt-4 overflow-hidden" data-tour-id="admins-list">
           <CardHeader
             title="فهرست مدیران"
-            description="مدیر اصلی می‌تواند مدیران دیگر را ویرایش یا حذف کند"
             icon="shield"
           />
           <div className="overflow-x-auto">

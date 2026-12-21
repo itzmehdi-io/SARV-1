@@ -549,7 +549,6 @@ export function MembershipPage({
     <Card className="overflow-hidden">
       <CardHeader
         title="سوابق درخواست‌ها"
-        description="همه درخواست‌های ثبت نام و تمدید شما"
         icon="list"
       />
       {requests.length === 0 ? (
@@ -612,7 +611,7 @@ export function MembershipPage({
             title="اعتبار عضویت شما به پایان رسیده است."
             className="mb-4"
           >
-            برای ادامه استفاده از پنل، صندلی و تصویر رسید پرداخت را ثبت کنید.
+            برای تمدید عضویت خود، صندلی مورد نظر را انتخاب کرده و سپس رسید پرداخت را بارگذاری نمایید.
           </Alert>
         ) : (
           <Alert
@@ -627,7 +626,6 @@ export function MembershipPage({
       ) : null}
       <PageHeader
         title={membership && membership.seatNo > 0 ? "تمدید عضویت" : "ثبت نام در کمپ"}
-        description="صندلی خود را انتخاب کنید و تصویر رسید پرداخت را ارسال کنید. مسئول کمپ درخواست شما را بررسی می‌کند."
         actions={
           membershipInfo ? (
             <Badge
@@ -652,7 +650,7 @@ export function MembershipPage({
 
       {standalone ? (
         <Steps
-          steps={["ساخت حساب", "انتخاب صندلی و رسید", "تایید مدیر"]}
+          steps={["ساخت حساب", "انتخاب صندلی و بارگذاری رسید پرداخت", "تایید مدیر"]}
           current={pending ? 2 : 1}
           className="mb-4 rounded-xl border border-ink-200 bg-card px-3 py-2.5"
         />
@@ -970,9 +968,6 @@ export function MembershipPage({
               </div>
             ) : null}
 
-            <p className="text-[0.625rem] leading-5 text-ink-500">
-              پس از تایید مدیر، صندلی شما فعال و کارت عضویت صادر می‌شود.
-            </p>
           </form>
         </Card>
 
@@ -1005,9 +1000,6 @@ export function MembershipPage({
             >
               ارسال درخواست برای بررسی
             </Button>
-            <p className="text-[0.625rem] leading-5 text-ink-500">
-              با ارسال، مدیر کمپ درخواست شما را بررسی میکند.
-            </p>
           </div>
         </Card>
       </div>

@@ -22,7 +22,7 @@ export const meta: Route.MetaFunction = () => [
   { title: SITE_NAME },
   {
     name: "description",
-    content: "سامانه هوشمند حضور و غیاب کمپ مطالعاتی دبیرستان شهید دستغیب 1",
+    content: SITE_NAME,
   },
 ];
 
@@ -39,7 +39,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="color-scheme" content="light" />
         <meta
           name="description"
-          content="سامانه هوشمند حضور و غیاب کمپ مطالعاتی دبیرستان شهید دستغیب ۱"
+          content={SITE_NAME}
         />
         <script src="/theme-init.js" />
         <Meta />

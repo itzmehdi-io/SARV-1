@@ -34,7 +34,6 @@ export default function StudentPayments({ loaderData }: Route.ComponentProps) {
     <div>
       <PageHeader
         title="پرداخت‌های من"
-        description="سوابق پرداخت‌های ثبت‌شده توسط مدیریت کمپ"
         actions={
           <LinkButton to="/me/membership?newPayment=1" icon="plus" size="md">
             ثبت پرداخت جدید
@@ -51,7 +50,7 @@ export default function StudentPayments({ loaderData }: Route.ComponentProps) {
       </div>
 
       <Card className="overflow-hidden" data-tour-id="payments-card">
-        <CardHeader title="فهرست پرداخت‌ها" description="جدیدترین در ابتدا" icon="card" />
+        <CardHeader title="فهرست پرداخت‌ها" icon="card" />
         {payments.length === 0 ? (
           <EmptyState
             title="پرداختی ثبت نشده است"

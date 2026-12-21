@@ -105,6 +105,7 @@ export function TourHost({
     let frame = 0;
     let scrollFrame = 0;
     let lockTimer = 0;
+    let menuTimer = 0;
     let unlocked = true;
     const previousOverflow = document.body.style.overflow;
     const startedAt = performance.now();
@@ -171,6 +172,13 @@ export function TourHost({
       }
     };
 
+    if (step.openMenu) {
+      menuTimer = window.setTimeout(
+        () => window.dispatchEvent(new Event("onlook-tour-open-user-menu")),
+        0,
+      );
+    }
+
     setStatus("waiting");
     setRect(null);
     frame = requestAnimationFrame(reveal);
@@ -180,6 +188,7 @@ export function TourHost({
       cancelAnimationFrame(frame);
       cancelAnimationFrame(scrollFrame);
       window.clearTimeout(lockTimer);
+      window.clearTimeout(menuTimer);
       window.removeEventListener("scroll", onScroll, true);
       document.body.style.overflow = previousOverflow;
     };
@@ -544,11 +553,6 @@ export function TourHost({
             </div>
           </div>
 
-          {!isMobile ? (
-            <p className="mt-2 text-center text-[0.6875rem] text-ink-500">
-              کلیدهای ← و → برای جابه‌جایی · Esc برای بستن
-            </p>
-          ) : null}
         </div>
       ) : null}
     </div>

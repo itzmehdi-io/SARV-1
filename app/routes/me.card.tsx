@@ -70,7 +70,7 @@ export default function MembershipCardPage({ loaderData }: Route.ComponentProps)
       <div className="no-print">
         <PageHeader
           title="کارت عضویت"
-          description="این کارت را چاپ کنید یا روی گوشی نگه دارید. با اسکن بارکد یا کیوآر کد، صفحه ثبت سریع ورود و خروج باز می‌شود."
+          description="با اسکن بارکد یا کیوآر کد، صفحه ثبت سریع ورود و خروج باز می‌شود."
         />
       </div>
 

@@ -102,7 +102,6 @@ export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
 
       <PageHeader
         title={`سلام ${user.firstName} جان`}
-        description="خلاصه وضعیت حضور، عضویت و پرداخت‌های شما در یک نگاه."
         actions={
           <LinkButton to="/me/attendance" icon="clock">
             ثبت حضور امروز
@@ -113,7 +112,7 @@ export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
       <Card className="mb-4 overflow-hidden" data-tour-id="member-today">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-4 py-3.5 sm:px-5">
           <div>
-            <h2 className="text-sm font-bold text-ink-900">حضور امروز</h2>
+            <h2 className="text-sm font-bold text-ink-900">وضعیت حضور امروز</h2>
           </div>
           <Badge
             tone={

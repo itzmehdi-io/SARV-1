@@ -561,7 +561,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
       <div>
         <MobileStatTable
           items={[
-            { label: "حضور امروز", value: stateText(todayState) },
+            { label: "وضعیت حضور امروز", value: stateText(todayState) },
             {
               label: "تاریخ آخرین پرداخت",
               value: lastPayment ? formatJalali(lastPayment.paidOn) : "—",
@@ -581,7 +581,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
           ]}
         />
         <div className="hidden grid-cols-2 gap-2.5 sm:grid lg:grid-cols-5">
-          <Stat label="حضور امروز" value={<span className="text-base">{stateText(todayState)}</span>} icon="clock" tone="brand" />
+          <Stat label="وضعیت حضور امروز" value={<span className="text-base">{stateText(todayState)}</span>} icon="clock" tone="brand" />
           <Stat
             label="تاریخ آخرین پرداخت"
             value={lastPayment ? formatJalali(lastPayment.paidOn) : "—"}
@@ -897,7 +897,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
       >
         {confirm === "card-token" ? (
           <Alert tone="warning">
-            توکن فعلی کارت و لینک ثبت سریع آن فوراً باطل می‌شوند. کارت‌های چاپ‌شده و لینک‌های قبلی دیگر کار نمی‌کنند و باید کارت جدید چاپ شود. این عملیات در گزارش رویدادها ثبت می‌شود.
+            توکن فعلی کارت و لینک ثبت سریع آن فوراً باطل می‌شوند و بارکد ها و لینک‌های قبلی دیگر کار نمی‌کنند.
           </Alert>
         ) : confirm === "reset" ? (
           <Alert tone="warning">

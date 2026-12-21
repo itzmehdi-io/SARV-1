@@ -5,7 +5,6 @@ import { formatJalali } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
 import { cn } from "./ui";
 import { Icon, type IconName } from "./icons";
-import { BrandMark } from "./brand-mark";
 import { UserMenu } from "./user-menu";
 import { useOnboarding } from "./onboarding/provider";
 import { Portal, useScrollLock } from "./ui/overlay";
@@ -419,17 +418,6 @@ export function PortalShell({
           {children}
         </main>
 
-        <footer
-          className={cn(
-            "no-print mt-auto flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-ink-200 px-4 pt-4 text-center text-[0.6875rem] text-ink-500",
-            isAdmin
-              ? "pb-20 lg:pb-4"
-              : "pb-[max(1rem,env(safe-area-inset-bottom))]",
-          )}
-        >
-          <BrandMark className="h-3.5 w-3.5 text-cypress-600" />
-          <span>{campName}</span>
-        </footer>
       </div>
 
       <DrawerNav

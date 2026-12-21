@@ -1,7 +1,6 @@
 import { Icon, type IconName } from "../icons";
 import type { OnboardingCard, PreviewKind } from "./types";
 import { cn } from "../ui";
-import { Barcode } from "../barcode";
 import { MembershipCard } from "../membership-card";
 
 function Decor() {
@@ -72,10 +71,10 @@ function TimelinePreview() {
   return (
     <div className="onboard-float relative w-full max-w-[260px] rounded-2xl border border-white/15 bg-white/10 p-3.5 shadow-2xl backdrop-blur-md">
       <div className="mb-3 flex items-center justify-between">
-        <span className="text-[0.6875rem] font-bold text-white">حضور امروز</span>
+        <span className="text-[0.6875rem] font-bold text-white">وضعیت حضور امروز</span>
         <span className="flex items-center gap-1 rounded-full bg-success-400/20 px-2 py-0.5 text-[0.5625rem] font-bold text-success-200">
           <span className="live-dot h-1.5 w-1.5 rounded-full bg-success-300" />
-          در حال حضور
+        شنبه 22 آذر
         </span>
       </div>
       <div className="space-y-2.5">
@@ -114,14 +113,10 @@ function PunchPreview() {
             ثبت خروج
           </div>
         </div>
-        <div className="mt-2.5 flex items-center gap-1.5 text-[0.5625rem] text-white/55">
-          <Icon name="info" className="h-3 w-3" />
-          ثبت زمان دستی پس از پایان ساعت کاری
-        </div>
       </div>
       <div className="onboard-float-slow absolute -bottom-6 -left-3 flex items-center gap-1.5 rounded-xl border border-white/15 bg-navy-900/90 px-2.5 py-1.5 text-[0.5625rem] font-bold text-navy-200 shadow-xl">
         <Icon name="clock" className="h-3 w-3" />
-        زمان دستی فعال شد
+       درخواست حضور شما تایید شد
       </div>
     </div>
   );
@@ -146,43 +141,28 @@ function CardPreview({
       </div>
     );
   }
-  const displayName = userName?.trim() || "عضو نمونه";
+  const fullName = userName?.trim() || "عضو نمونه";
+  const [firstName = "عضو", ...rest] = fullName.split(/\s+/);
+  const sample: OnboardingCard = {
+    firstName,
+    lastName: rest.join(" "),
+    nationalId: "0012345678",
+    seatNo: 11,
+    grade: "دهم",
+    school: "دبیرستان شهید دستغیب",
+    membershipStart: null,
+    membershipEnd: null,
+    token: "000123456789000123456789",
+    passUrl: "/pass/000123456789000123456789",
+    blurName: !userName?.trim(),
+  };
   return (
-    <div className="relative">
-      <div className="onboard-float relative w-[270px] rotate-[-3deg] overflow-hidden rounded-2xl bg-gradient-to-br from-brand-600 via-brand-700 to-navy-900 p-4 shadow-2xl ring-1 ring-white/25">
-        <span className="onboard-shine pointer-events-none absolute inset-0" />
-        <div className="flex items-start justify-between">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15 text-white">
-            <Icon name="shield" className="h-4 w-4" />
-          </span>
-          <span className="text-[0.5rem] font-bold text-white/60">
-            کارت عضویت
-          </span>
-        </div>
-        <p
-          className={cn(
-            "mt-3 block max-w-full truncate text-sm font-extrabold text-white",
-            userName?.trim() ? "" : "inline-block blur-[3px] select-none",
-          )}
-        >
-          {displayName}
-        </p>
-        <p className="mt-0.5 text-[0.5625rem] text-white/60">پایه دهم · صندلی ۱۱</p>
-        <div className="mt-3 rounded-2xl bg-white! p-2.5 text-center shadow-sm">
-          <Barcode value="000123456789000123456789" height={48} width={1.4} />
-          <p
-            dir="ltr"
-            className="mt-1 truncate text-[0.5rem] font-semibold tracking-tight text-ink-500"
-          >
-            camp.ir/pass/000123456789000123456789
-          </p>
-        </div>
-        <p className="mt-2 text-[0.5rem] text-white/50">ثبت سریع حضور</p>
-      </div>
-      <div className="onboard-float-slow absolute -bottom-7 right-2 flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-2.5 py-1.5 text-[0.5625rem] font-bold text-white shadow-xl backdrop-blur">
-        <Icon name="check-circle" className="h-3 w-3 text-success-300" />
-        عضویت فعال تا ۳۰ روز
-      </div>
+    <div className="onboard-float w-full max-w-[340px]">
+      <MembershipCard
+        student={sample}
+        passUrl={sample.passUrl}
+        blurName={sample.blurName}
+      />
     </div>
   );
 }

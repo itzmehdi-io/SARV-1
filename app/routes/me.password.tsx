@@ -81,7 +81,7 @@ export default function ChangePassword({ loaderData }: Route.ComponentProps) {
         </Alert>
       ) : null}
 
-      <Card className="max-w-lg overflow-hidden">
+      <Card className="max-w-lg overflow-hidden" data-tour-id="password-card">
         <CardHeader title="تعیین رمز جدید" description="حداقل ۸ کاراکتر" icon="lock" />
         <div className="p-4 sm:p-5">
           <ChangePasswordForm />
