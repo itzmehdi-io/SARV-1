@@ -85,7 +85,7 @@ describe("punchStudent working hours", () => {
     expect(result.ok).toBe(false);
   });
 
-  it("accepts the window end for manual self punches but nothing after it", async () => {
+  it("accepts a manual exit at closing but not after it", async () => {
     vi.setSystemTime(new Date("2026-12-18T20:30:00.000Z"));
     const id = await makeStudent();
     expect((await punchStudent(id, "entry1", "07:00")).ok).toBe(true);
@@ -97,13 +97,38 @@ describe("punchStudent working hours", () => {
     expect((await punchStudent(late, "exit1", "20:01")).ok).toBe(false);
   });
 
-  it("allows a now-punch exactly at the window end", async () => {
+  it("allows a now-exit exactly at the window end", async () => {
     // 20:00 UTC — the end boundary of the window, now-mode (no manual time).
     vi.setSystemTime(new Date("2026-12-18T20:00:00.000Z"));
     const id = await makeStudent();
     expect((await punchStudent(id, "entry1", "07:00")).ok).toBe(true);
     expect((await punchStudent(id, "exit1")).ok).toBe(true);
   });
+
+  it("accepts a now-entry one second before closing", async () => {
+    vi.setSystemTime(new Date("2026-12-18T19:59:59.000Z"));
+    const id = await makeStudent();
+    expect((await punchStudent(id, "entry1")).ok).toBe(true);
+  });
+
+  it.each([
+    ["20:00:00", undefined],
+    ["20:00:30", undefined],
+    ["20:00:30", "20:00"],
+  ])(
+    "rejects a new entry at or after closing (%s, manual: %s)",
+    async (clock, manualTime) => {
+      vi.setSystemTime(new Date(`2026-12-18T${clock}.000Z`));
+      const id = await makeStudent();
+      expect((await punchStudent(id, "entry1", manualTime)).ok).toBe(false);
+      const row = await env.DB.prepare(
+        "SELECT id FROM attendance_sessions WHERE student_id = ?",
+      )
+        .bind(id)
+        .first();
+      expect(row).toBeNull();
+    },
+  );
 
   it("rejects every self punch on a closed day, manual included", async () => {
     await setWorkHours(false);
