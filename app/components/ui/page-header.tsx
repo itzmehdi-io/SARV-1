@@ -6,11 +6,13 @@ export function PageHeader({
   description,
   actions,
   eyebrow,
+  actionsGrid = false,
 }: {
   title: string;
   description?: string;
   actions?: ReactNode;
   eyebrow?: string;
+  actionsGrid?: boolean;
 }) {
   return (
     <div
@@ -40,7 +42,13 @@ export function PageHeader({
         ) : null}
       </div>
       {actions ? (
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+        <div
+          className={cn(
+            actionsGrid
+              ? "grid w-full grid-cols-2 items-stretch gap-2 max-sm:[&>*]:min-w-0 max-sm:[&>*]:w-full sm:flex sm:w-auto sm:flex-wrap sm:items-center"
+              : "flex w-full flex-wrap items-center gap-2 max-sm:[&>a]:flex-1 max-sm:[&>button]:flex-1 sm:w-auto",
+          )}
+        >
           {actions}
         </div>
       ) : null}

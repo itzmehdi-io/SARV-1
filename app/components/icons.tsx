@@ -33,6 +33,7 @@ export type IconName =
   | "clipboard"
   | "inbox"
   | "lock"
+  | "lock-open"
   | "phone"
   | "school"
   | "spark"
@@ -47,7 +48,8 @@ export type IconName =
   | "message"
   | "user-plus"
   | "login"
-  | "eraser";
+  | "eraser"
+  | "more";
 
 const paths: Record<IconName, React.ReactNode> = {
   check: <path d="M5 12.5l4.5 4.5L19 6.5" />,
@@ -195,6 +197,12 @@ const paths: Record<IconName, React.ReactNode> = {
       <path d="M8 10V7.5a4 4 0 0 1 8 0V10" />
     </>
   ),
+  "lock-open": (
+    <>
+      <rect x="5" y="10" width="14" height="10" rx="2" />
+      <path d="M8 10V7.5a4 4 0 0 1 7.5-1.7" />
+    </>
+  ),
   phone: (
     <path d="M7 3.5h3l1.5 4-2 1.5a12 12 0 0 0 5.5 5.5l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 5 5.7 2 2 0 0 1 7 3.5z" />
   ),
@@ -278,6 +286,13 @@ const paths: Record<IconName, React.ReactNode> = {
     <>
       <path d="M19 14l-6-6a2 2 0 0 0-2.8 0l-6 6a2 2 0 0 0 0 2.8L8 20h8l3-3a2 2 0 0 0 0-3z" />
       <path d="M8 20h12" />
+    </>
+  ),
+  more: (
+    <>
+      <circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none" />
     </>
   ),
 };

@@ -21,7 +21,7 @@ import {
 } from "~/.server/guards";
 import type { ActionResult } from "~/shared/types";
 import { AuthLayout } from "~/components/auth-layout";
-import { Alert, Button, Field, Input, Toast } from "~/components/ui";
+import { Alert, Button, Field, Input, Toast, toastKey } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { useJsonFetcher } from "~/lib/use-json";
 import { useState } from "react";
@@ -211,7 +211,7 @@ export default function LoginPage({ loaderData }: Route.ComponentProps) {
       <div className="mb-3 flex justify-start">
         <Link
           to="/"
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-ink-200 bg-card px-3 text-xs font-semibold text-ink-600 transition-colors hover:border-ink-300 hover:bg-ink-50 hover:text-ink-900"
+          className="inline-flex h-9 min-h-11 items-center gap-1.5 rounded-lg border border-ink-200 bg-card px-3 text-xs font-semibold text-ink-600 transition-colors hover:border-ink-300 hover:bg-ink-50 hover:text-ink-900 sm:min-h-0"
         >
           <Icon name="arrow-right" className="h-3.5 w-3.5" />
           بازگشت به صفحه اصلی
@@ -236,7 +236,7 @@ export default function LoginPage({ loaderData }: Route.ComponentProps) {
       ) : null}
 
       {result && !result.ok ? (
-        <Toast key={result.error} tone="error" position="bottom-left" autoHideMs={7000}>
+        <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
           {result.error}
         </Toast>
       ) : null}
@@ -278,13 +278,13 @@ export default function LoginPage({ loaderData }: Route.ComponentProps) {
               type={showPassword ? "text" : "password"}
               autoComplete="current-password"
               dir="ltr"
-              className="h-12 pl-10 text-left"
+              className="h-12 pl-12 text-left"
               required
             />
             <button
               type="button"
               onClick={() => setShowPassword((value) => !value)}
-              className="absolute left-2.5 top-2.5 rounded-lg p-1.5 text-ink-500 transition hover:bg-ink-100 hover:text-ink-600"
+              className="absolute left-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-ink-500 transition hover:bg-ink-100 hover:text-ink-600"
               aria-label={showPassword ? "پنهان کردن رمز" : "نمایش رمز"}
             >
               <Icon

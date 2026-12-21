@@ -1,5 +1,9 @@
 import { env } from "~/.server/env";
-import { persianWeekdayIndex } from "~/shared/date";
+import {
+  persianWeekdayIndex,
+  localDateString,
+  zonedDateTimeToUtcIso,
+} from "~/shared/date";
 import { WORK_DAYS } from "~/shared/constants";
 import type {
   AttendanceState,
@@ -12,6 +16,7 @@ import {
   stateToPublicRow,
 } from "~/shared/attendance";
 import { publishLive } from "../../realtime/publish";
+import { getSettings } from "../settings";
 
 type BasicStudent = {
   id: string;
@@ -77,6 +82,7 @@ export async function loadStudentState(
   studentId: string,
   date: string,
 ): Promise<AttendanceState> {
+  await autoCloseExpiredSessions();
   const rows = await env.DB.prepare(
     "SELECT slot, entry_at, exit_at, entry_status, exit_status FROM attendance_sessions WHERE student_id = ? AND local_date = ? ORDER BY slot",
   )
@@ -150,4 +156,82 @@ export async function publishStudentRow(
       state,
     ),
   });
+}
+
+let autoCloseSweepInFlight: Promise<number> | null = null;
+
+/**
+ * Stamp the end of the working window as the exit time for approved sessions
+ * that are still open after their day's working hours end (today past the end
+ * boundary, or an earlier local day). Runs from attendance reads so the first
+ * view after the boundary settles the records; concurrent reads share one
+ * sweep.
+ */
+export async function autoCloseExpiredSessions(): Promise<number> {
+  if (autoCloseSweepInFlight) return autoCloseSweepInFlight;
+
+  const run = (async () => {
+    const settings = await getSettings();
+    const now = new Date();
+    const today = localDateString(now, settings.timezone);
+    const nowIso = now.toISOString();
+    const open = await env.DB.prepare(
+      `SELECT id, student_id, local_date, slot, entry_at, created_at
+       FROM attendance_sessions
+       WHERE exit_at IS NULL AND entry_at IS NOT NULL
+         AND entry_status = 'approved' AND local_date <= ?`,
+    )
+      .bind(today)
+      .all<{
+        id: string;
+        student_id: string;
+        local_date: string;
+        slot: number;
+        entry_at: string;
+        created_at: string;
+      }>();
+
+    let closed = 0;
+    const touched = new Set<string>();
+    for (const row of open.results) {
+      const workDay = workDayFor(settings, row.local_date);
+      // A closed day has no working-hours end to stamp.
+      if (!workDay.enabled) continue;
+      const exitIso = zonedDateTimeToUtcIso(
+        row.local_date,
+        workDay.end,
+        settings.timezone,
+      );
+      const exitMs = Date.parse(exitIso);
+      if (!Number.isFinite(exitMs) || exitMs > now.getTime()) continue;
+      if (exitMs <= Date.parse(row.entry_at)) continue;
+      // A backdated record created after the boundary was not open when work
+      // hours ended; leave it for the admin to complete.
+      if (Date.parse(row.created_at) > exitMs) continue;
+      const result = await env.DB.prepare(
+        `UPDATE attendance_sessions
+         SET exit_at = ?, exit_source = 'self', exit_status = 'approved',
+             updated_at = ?
+         WHERE id = ? AND exit_at IS NULL`,
+      )
+        .bind(exitIso, nowIso, row.id)
+        .run();
+      if ((result.meta?.changes ?? 0) > 0) {
+        closed += 1;
+        touched.add(`${row.student_id}\u0000${row.local_date}`);
+      }
+    }
+    for (const entry of touched) {
+      const [studentId, date] = entry.split("\u0000");
+      await publishStudentRow(studentId, date);
+    }
+    return closed;
+  })();
+
+  autoCloseSweepInFlight = run;
+  try {
+    return await run;
+  } finally {
+    if (autoCloseSweepInFlight === run) autoCloseSweepInFlight = null;
+  }
 }

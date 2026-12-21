@@ -11,12 +11,13 @@ import type {
   DashboardStats,
 } from "~/shared/types";
 import { searchLikePattern } from "~/shared/persian";
-import { type RawAttendanceJoin } from "./common";
+import { autoCloseExpiredSessions, type RawAttendanceJoin } from "./common";
 
 export async function getAdminAttendance(
   date: string,
   query = "",
 ): Promise<AdminAttendanceRow[]> {
+  await autoCloseExpiredSessions();
   const q = query.trim();
   const like = searchLikePattern(q);
   const result = await env.DB.prepare(
@@ -78,6 +79,7 @@ export async function getStudentHistory(
   studentId: string,
   options: { from?: string; to?: string; page?: number; pageSize?: number } = {},
 ): Promise<{ rows: AttendanceHistoryRow[]; total: number; page: number; pageSize: number }> {
+  await autoCloseExpiredSessions();
   const page = Math.max(1, Math.floor(options.page ?? 1));
   const pageSize = Math.min(100, Math.max(5, Math.floor(options.pageSize ?? 20)));
   const conditions = ["student_id = ?"];
@@ -150,6 +152,7 @@ export async function getStudentHistory(
 }
 
 export async function getDashboardStats(date: string): Promise<DashboardStats> {
+  await autoCloseExpiredSessions();
   const students = await env.DB.prepare(
     `SELECT
        COUNT(*) AS total,

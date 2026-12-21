@@ -6,7 +6,6 @@ import { getTodayForStudent, getStudentHistory } from "~/.server/services/attend
 import { getStudentPayments } from "~/.server/services/payments";
 import { getStudent } from "~/.server/services/students";
 import { ensureCardToken } from "~/.server/services/registrations";
-import { getSettings } from "~/.server/services/settings";
 import { formatJalali, formatDurationFa } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
 import {
@@ -23,12 +22,11 @@ import { nextActionLabel } from "~/shared/attendance";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireStudent(request);
-  const [today, history, payments, settings, student, cardToken] =
+  const [today, history, payments, student, cardToken] =
     await Promise.all([
       getTodayForStudent(user.studentId),
       getStudentHistory(user.studentId, { pageSize: 5 }),
       getStudentPayments(user.studentId),
-      getSettings(),
       getStudent(user.studentId),
       user.seatNo > 0 ? ensureCardToken(user.studentId) : Promise.resolve(null),
     ]);
@@ -67,7 +65,7 @@ export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
   const [params, setParams] = useSearchParams();
   // Arriving from /apply right after approval: show the success message once,
   // then drop the query flag so a reload does not repeat it.
-  const [approvedToast, setApprovedToast] = useState(
+  const [approvedToast] = useState(
     () => params.get("approved") === "1",
   );
   useEffect(() => {
@@ -142,7 +140,7 @@ export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
         </div>
       </Card>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" data-tour-id="member-stats">
+      <div className="mb-4 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5" data-tour-id="member-stats">
         <Stat label="صندلی" value={user.seatNo > 0 ? toPersianDigits(user.seatNo) : "—"} icon="seat" tone="brand" />
         <Stat
           label="تعداد پرداخت"
@@ -165,21 +163,23 @@ export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
           icon="calendar"
           tone="amber"
         />
-        <Stat
-          label="اعتبار عضویت"
-          value={
-            student?.membershipEnd
-              ? formatJalali(student.membershipEnd, "numeric")
-              : "—"
-          }
-          hint={membershipStatusText(
-            student?.membershipStart ?? null,
-            student?.membershipEnd ?? null,
-            today.date,
-          )}
-          icon="ticket"
-          tone={membershipInfo.state === "expired" ? "red" : "green"}
-        />
+        <div className="min-[360px]:col-span-2 md:col-span-1">
+          <Stat
+            label="اعتبار عضویت"
+            value={
+              student?.membershipEnd
+                ? formatJalali(student.membershipEnd, "numeric")
+                : "—"
+            }
+            hint={membershipStatusText(
+              student?.membershipStart ?? null,
+              student?.membershipEnd ?? null,
+              today.date,
+            )}
+            icon="ticket"
+            tone={membershipInfo.state === "expired" ? "red" : "green"}
+          />
+        </div>
       </div>
 
       <div className="mb-4 grid gap-4 lg:grid-cols-3">

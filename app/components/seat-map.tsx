@@ -178,7 +178,7 @@ export function SeatMapGrid({
             >
               {toPersianDigits(slot.seatNo)}
             </span>
-            {!compact ? (
+            {!compact && !(printMode && cell.tone === "empty") ? (
               <span className="min-w-0 flex-1">
                 <span
                   className={cn(
@@ -206,6 +206,7 @@ export function SeatMapGrid({
             <button
               key={slot.seatNo}
               type="button"
+              data-tone={cell.tone}
               ref={isHighlighted ? (node) => { highlightRef.current = node; } : undefined}
               data-seat={slot.seatNo}
               style={{ gridRow: slot.row, gridColumn: slot.col }}
@@ -224,6 +225,7 @@ export function SeatMapGrid({
           href ? (
             <a
               key={slot.seatNo}
+              data-tone={cell.tone}
               ref={isHighlighted ? (node) => { highlightRef.current = node; } : undefined}
               data-seat={slot.seatNo}
               href={href}
@@ -236,6 +238,7 @@ export function SeatMapGrid({
           ) : (
           <div
             key={slot.seatNo}
+            data-tone={cell.tone}
             ref={isHighlighted ? (node) => { highlightRef.current = node; } : undefined}
             data-seat={slot.seatNo}
             style={{ gridRow: slot.row, gridColumn: slot.col }}
@@ -281,7 +284,7 @@ export function SeatHallTabs({
             aria-selected={selected}
             onClick={() => onChange(hall.id)}
             className={cn(
-              "inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition",
+              "inline-flex h-11 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition sm:h-9",
               disabled
                 ? selected
                   ? "border-danger-500 bg-danger-500 text-white"
@@ -440,7 +443,7 @@ export function SeatLegend({
     selected: "bg-brand-700",
   };
   return (
-    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+    <div className="no-print flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
       {items.map((item) => (
         <span
           key={item.label}

@@ -3,11 +3,17 @@ import { localDateString } from "~/shared/date";
 import type { PublicAttendanceRow } from "~/shared/types";
 import { buildState, stateToPublicRow } from "~/shared/attendance";
 import { getSettings } from "../settings";
-import { publishStudentRow, sortKeyOf, toSlotRows } from "./common";
+import {
+  autoCloseExpiredSessions,
+  publishStudentRow,
+  sortKeyOf,
+  toSlotRows,
+} from "./common";
 
 export async function loadPublicRows(
   date: string,
 ): Promise<PublicAttendanceRow[]> {
+  await autoCloseExpiredSessions();
   const result = await env.DB.prepare(
     `SELECT s.id, s.first_name, s.last_name, s.seat_no, s.name_sort_key,
             a.slot, a.entry_at, a.exit_at, a.entry_status, a.exit_status

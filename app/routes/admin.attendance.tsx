@@ -1,7 +1,7 @@
 import type { Route } from "./+types/admin.attendance";
-import { useState, useEffect, useRef } from "react";
+import { useCallback, useState, useEffect, useId, useRef } from "react";
 import { Link, useFetcher, useNavigate, useNavigation, useSearchParams } from "react-router";
-import { requireAdmin, getParam, mutationGuard, fail, zodFieldErrors } from "~/.server/guards";
+import { requireAdmin, getParam, mutationGuard, adminMutationLimit, fail, zodFieldErrors } from "~/.server/guards";
 import {
   adminCreateAttendance,
   adminDeleteAttendance,
@@ -39,8 +39,15 @@ import {
   Stat,
   TableSkeleton,
   Toast,
+  toastKey,
   buttonClass,
+  cn,
 } from "~/components/ui";
+import {
+  Portal,
+  useDismissable,
+  useFloatingPosition,
+} from "~/components/ui/overlay";
 import { Icon } from "~/components/icons";
 import { JalaliDatePicker } from "~/components/jalali-date-picker";
 import { TimeInput24 } from "~/components/time-input-24";
@@ -105,6 +112,8 @@ export async function action({ request }: Route.ActionArgs) {
   const admin = await requireAdmin(request);
   const guard = mutationGuard(request);
   if (guard) return guard;
+  const limited = await adminMutationLimit(admin);
+  if (limited) return limited;
 
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
@@ -282,15 +291,41 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
       />
 
       {actionData?.ok ? (
-        <Toast tone="success">{actionData.message ?? "عملیات انجام شد."}</Toast>
+        <Toast key={toastKey(actionData)} tone="success">{actionData.message ?? "عملیات انجام شد."}</Toast>
       ) : actionData && !actionData.ok ? (
-        <Toast key={actionData.error} tone="error" position="bottom-left" autoHideMs={7000}>
+        <Toast key={toastKey(actionData)} tone="error" position="bottom-left" autoHideMs={7000}>
           {actionData.error}
         </Toast>
       ) : null}
 
-      <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 p-3.5" data-tour-id="attendance-approval">
-        <div className="flex items-start gap-3">
+      {/* Pending approvals sit directly under the page title so a review
+          request is the first thing an admin sees. */}
+      {pending.length > 0 ? (
+        <Card className="mb-4 overflow-hidden border-warning-200">
+          <CardHeader
+            title="در انتظار تایید"
+            description={`${toPersianDigits(pending.length)} ثبت خودکار برای ${formatJalali(date, "weekday")}`}
+            icon="warning"
+            className="max-sm:[&_h2+p]:hidden"
+          />
+          <ul className="divide-y divide-ink-100">
+            {pending.map((item) => (
+              <PendingPunchRow
+                key={`${item.id}:${item.action}`}
+                item={item}
+                timeZone={timeZone}
+                date={date}
+              />
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
+      <Card
+        className="mb-4 flex flex-wrap items-center justify-between gap-3 p-3.5 max-sm:gap-2 max-sm:[&>div:first-child>span]:hidden"
+        data-tour-id="attendance-approval"
+      >
+        <div className="flex min-w-0 items-start gap-3 max-sm:items-center max-sm:gap-2">
           <span
             className={
               requireApproval
@@ -300,11 +335,11 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
           >
             <Icon name="shield" className="h-4.5 w-4.5" />
           </span>
-          <div>
-            <p className="text-xs font-bold text-ink-900">
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-ink-900 max-sm:truncate max-sm:text-[0.6875rem]">
               الزام تایید ورود و خروج توسط مدیر
             </p>
-            <p className="mt-0.5 text-[0.6875rem] leading-5 text-ink-500">
+            <p className="mt-0.5 hidden text-[0.6875rem] leading-5 text-ink-500 sm:block">
               {requireApproval
                 ? "فعال است: هر ثبت ورود یا خروج تا بررسی مدیر نهایی نمی‌شود و در آمار حاضرین شمرده نمی‌شود."
                 : "غیرفعال است: ورود و خروج اعضا بلافاصله ثبت و در آمار لحاظ می‌شود."}
@@ -319,6 +354,7 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
             variant={requireApproval ? "outline" : "success"}
             icon={requireApproval ? "x" : "check"}
             loading={approvalFetcher.state !== "idle"}
+            className="max-sm:gap-1! max-sm:px-2! max-sm:text-[0.625rem]!"
           >
             {requireApproval ? "غیرفعال کردن تایید" : "فعال کردن تایید"}
           </Button>
@@ -326,27 +362,49 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
       </Card>
 
       <Card className="mb-4 overflow-hidden">
-        <form method="get" className="flex flex-wrap items-end gap-2 p-3.5 sm:p-4">
-          <Field label="تاریخ" className="w-52">
+        {/* Mobile: search on top, then «نمایش / امروز / پاک‌سازی» sharing the
+            row width evenly — the date field stays in the DOM (its hidden
+            input still submits) but is hidden below `sm`; the weekday line
+            under the form opens the calendar instead. */}
+        <form method="get" className="flex flex-wrap items-end gap-2 p-3.5 sm:p-4 max-sm:gap-1.5">
+          <Field label="تاریخ" className="w-52 max-sm:hidden">
             <JalaliDatePicker value={dateValue} onChange={setDateValue} name="date" today={today} />
           </Field>
-          <Field label="جستجوی عضو" htmlFor="attendance-search" className="min-w-44 flex-1">
+          <Field
+            label="جستجوی عضو"
+            htmlFor="attendance-search"
+            className="min-w-44 max-sm:order-1 max-sm:basis-full sm:flex-1"
+          >
             <div className="relative">
               <Input id="attendance-search" name="q" defaultValue={q} placeholder="نام، کد ملی یا صندلی" className="pl-10" />
               <Icon name="search" className="pointer-events-none absolute left-3 top-3 h-4.5 w-4.5 text-ink-500" />
             </div>
           </Field>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" icon="search">
-              نمایش
-            </Button>
-            <Link to={queryFor({ date: today })} className={buttonClass({ variant: "secondary" })}>
-              امروز
-            </Link>
-            <Link to={queryFor({ date: dateValue })} className={buttonClass({ variant: "ghost" })}>
-              پاک‌سازی
-            </Link>
-          </div>
+          <Button
+            type="submit"
+            icon="search"
+            className="max-sm:order-2 max-sm:flex-1 max-sm:gap-1! max-sm:px-1.5! max-sm:text-[0.6875rem]!"
+          >
+            نمایش
+          </Button>
+          <Link
+            to={queryFor({ date: today })}
+            className={buttonClass({
+              variant: "secondary",
+              className: "max-sm:order-4 max-sm:flex-1 max-sm:gap-1! max-sm:px-1.5! max-sm:text-[0.6875rem]!",
+            })}
+          >
+            امروز
+          </Link>
+          <Link
+            to={queryFor({ date: dateValue })}
+            className={buttonClass({
+              variant: "ghost",
+              className: "max-sm:order-5 max-sm:flex-1 max-sm:gap-1! max-sm:px-1.5! max-sm:text-[0.6875rem]!",
+            })}
+          >
+            پاک‌سازی
+          </Link>
         </form>
         <div className="flex items-center justify-between gap-2 border-t border-ink-100 px-4 py-2.5">
           <Link
@@ -356,7 +414,16 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
             <Icon name="chevron-right" className="h-3.5 w-3.5" />
             روز قبل
           </Link>
-          <span className="text-sm font-bold text-ink-800">{formatJalali(date, "weekday")}</span>
+          {/* The weekday line doubles as a calendar trigger on every width. */}
+          <JalaliDatePicker
+            value={dateValue}
+            onChange={(next) => {
+              setDateValue(next);
+              navigate(queryFor({ date: next }));
+            }}
+            today={today}
+            triggerClassName="w-auto! border-0! bg-transparent! px-1.5! py-1! shadow-none! text-ink-800! font-bold max-sm:min-h-11!"
+          />
           <Link
             to={queryFor({ date: addDaysToDateString(date, 1) })}
             className={buttonClass({ variant: "ghost", size: "xs" })}
@@ -367,7 +434,7 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
         </div>
       </Card>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mb-4 hidden grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:grid sm:grid-cols-4">
         <Stat label="روز انتخابی" value={formatJalali(date, "weekday")} icon="calendar" tone="brand" />
         <Stat label="تعداد رکورد" value={toPersianDigits(rows.length)} icon="list" tone="sky" />
         <Stat
@@ -379,25 +446,6 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
         />
         <Stat label="اعضای فعال" value={toPersianDigits(students.length)} icon="users" tone="amber" />
       </div>
-
-      {pending.length > 0 ? (
-        <Card className="mb-4 overflow-hidden border-warning-200">
-          <CardHeader
-            title="در انتظار تایید"
-            description={`${toPersianDigits(pending.length)} ثبت خودکار برای ${formatJalali(date, "weekday")}`}
-            icon="warning"
-          />
-          <ul className="divide-y divide-ink-100">
-            {pending.map((item) => (
-              <PendingPunchRow
-                key={`${item.id}:${item.action}`}
-                item={item}
-                timeZone={timeZone}
-              />
-            ))}
-          </ul>
-        </Card>
-      ) : null}
 
       <Card className="overflow-hidden" data-tour-id="attendance-records">
         <CardHeader title="رکوردهای حضور" description={formatJalali(date, "weekday")} icon="clock" />
@@ -420,7 +468,8 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
             <TableSkeleton rows={5} columns={6} />
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-sm">
               <thead>
                 <tr className="bg-ink-50/80 text-[0.6875rem] text-ink-500">
@@ -478,7 +527,55 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+
+            <ul className="divide-y divide-ink-100 md:hidden">
+              {rows.map((row) => {
+                const pending =
+                  row.entryStatus === "pending" || row.exitStatus === "pending";
+                return (
+                  <li
+                    key={row.id}
+                    onClick={openRow(row.studentId)}
+                    className="flex cursor-pointer items-center gap-2 px-3 transition-colors hover:bg-brand-50/40"
+                  >
+                    <Link
+                      to={`/admin/students/${row.studentId}`}
+                      className="min-w-0 flex-1 truncate py-2.5 text-xs font-bold text-ink-900"
+                    >
+                      {row.firstName} {row.lastName}
+                    </Link>
+                    <span className="shrink-0 rounded-md bg-brand-50 px-1.5 py-0.5 text-[0.625rem] font-bold text-brand-700 tabular">
+                      {toPersianDigits(row.seatNo)}
+                    </span>
+                    <span className="shrink-0 whitespace-nowrap text-xs text-ink-600 tabular">
+                      {toPersianDigits(localTimeString(row.entryAt, timeZone))}
+                      <span className="mx-1.5 text-ink-400">تا</span>
+                      {row.exitAt
+                        ? toPersianDigits(localTimeString(row.exitAt, timeZone))
+                        : "—"}
+                    </span>
+                    <span className="hidden shrink-0 whitespace-nowrap text-[0.625rem] text-ink-500 tabular min-[520px]:inline">
+                      {formatMinutes(row.minutes)}
+                    </span>
+                    {pending ? (
+                      <span
+                        title="در انتظار تایید"
+                        aria-label="در انتظار تایید"
+                        className="h-2 w-2 shrink-0 rounded-full bg-warning-500"
+                      />
+                    ) : null}
+                    <RowMenu
+                      row={row}
+                      timeZone={timeZone}
+                      date={date}
+                      onExit={() => setExitRowId(row.id)}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         )}
       </Card>
 
@@ -505,63 +602,149 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
 function PendingPunchRow({
   item,
   timeZone,
+  date,
 }: {
   item: PendingPunch;
   timeZone: string;
+  date: string;
 }) {
   const fetcher = useFetcher<ActionResult>();
   const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
   const busy = fetcher.state !== "idle";
+  const [result, setResult] = useState<ActionResult | null>(null);
+  const [submitting, setSubmitting] = useState<"approve" | "reject" | null>(null);
+  const awaiting = useRef(false);
+  const baseline = useRef<ActionResult | undefined>(undefined);
+
+  // The dialog closes only after a successful review; validation errors stay
+  // visible inside it.
+  useEffect(() => {
+    if (!awaiting.current) return;
+    const data = fetcher.data;
+    if (fetcher.state !== "idle" || !data || data === baseline.current) return;
+    awaiting.current = false;
+    setResult(data);
+    setSubmitting(null);
+    if (data.ok) {
+      setOpen(false);
+      setResult(null);
+    }
+  }, [fetcher.state, fetcher.data]);
+
+  const openReview = () => {
+    setResult(null);
+    awaiting.current = false;
+    setSubmitting(null);
+    setOpen(true);
+  };
+
+  const submit = (intent: "approve" | "reject") => {
+    awaiting.current = true;
+    baseline.current = fetcher.data;
+    setResult(null);
+    setSubmitting(intent);
+    fetcher.submit(
+      { intent, id: item.id, punchAction: item.action },
+      { method: "post" },
+    );
+  };
+
   return (
     <li
       onClick={(event) => {
+        // Dialog clicks bubble through the React tree (portal) — never
+        // navigate while the review popup is open.
+        if (open) return;
         if (!isRowNavigationClick(event)) return;
         navigate(`/admin/students/${item.studentId}`);
       }}
-      className="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-3 transition-colors hover:bg-brand-50/40"
+      className="flex items-center justify-between gap-2 px-4 py-3 transition-colors hover:bg-brand-50/40"
     >
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-warning-100 text-[0.625rem] font-bold text-warning-800">
-          {toPersianDigits(item.seatNo)}
-        </span>
-        <div className="min-w-0">
-          <Link
-            to={`/admin/students/${item.studentId}`}
-            className="text-xs font-bold text-ink-800 hover:text-brand-700 hover:underline"
-          >
-            {item.firstName} {item.lastName}
-          </Link>
-          <p className="text-[0.625rem] text-ink-500">
-            {PUNCH_STEP_LABELS[item.action]} • ساعت {toPersianDigits(localTimeString(item.at, timeZone))}
-          </p>
-        </div>
-      </div>
-      <div className="flex items-center gap-1.5">
-        <fetcher.Form method="post">
-          <input type="hidden" name="intent" value="approve" />
-          <input type="hidden" name="id" value={item.id} />
-          <input type="hidden" name="punchAction" value={item.action} />
-          <Button type="submit" size="sm" variant="success" icon="check" loading={busy}>
-            تایید
-          </Button>
-        </fetcher.Form>
-        <fetcher.Form method="post">
-          <input type="hidden" name="intent" value="reject" />
-          <input type="hidden" name="id" value={item.id} />
-          <input type="hidden" name="punchAction" value={item.action} />
-          <Button type="submit" size="sm" variant="ghost" icon="x" disabled={busy}>
-            رد
-          </Button>
-        </fetcher.Form>
-      </div>
-      {fetcher.data && !fetcher.data.ok ? (
-        <p className="w-full text-[0.625rem] font-semibold text-danger-600">
-          {fetcher.data.error}
-        </p>
-      ) : null}
+      {/* The row itself only carries the member name plus the review trigger. */}
+      <Link
+        to={`/admin/students/${item.studentId}`}
+        className="min-w-0 flex-1 truncate text-xs font-bold text-ink-800 hover:text-brand-700 hover:underline"
+      >
+        {item.firstName} {item.lastName}
+      </Link>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        icon="eye"
+        onClick={openReview}
+      >
+        بررسی
+      </Button>
+
+      <Modal
+        open={open}
+        onClose={() => {
+          if (busy) return;
+          setOpen(false);
+        }}
+        busy={busy}
+        title="بررسی درخواست حضور"
+        description={formatJalali(date, "weekday")}
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              icon="x"
+              disabled={busy && submitting !== "reject"}
+              loading={busy && submitting === "reject"}
+              onClick={() => submit("reject")}
+            >
+              رد
+            </Button>
+            <Button
+              type="button"
+              variant="success"
+              icon="check"
+              disabled={busy && submitting !== "approve"}
+              loading={busy && submitting === "approve"}
+              onClick={() => submit("approve")}
+            >
+              تایید
+            </Button>
+          </>
+        }
+      >
+        <dl className="divide-y divide-ink-100 rounded-xl border border-ink-200 bg-card">
+          {[
+            { label: "نام و نام خانوادگی", value: `${item.firstName} ${item.lastName}` },
+            { label: "صندلی", value: toPersianDigits(item.seatNo) },
+            { label: "نوع درخواست", value: PUNCH_STEP_LABELS[item.action] },
+            {
+              label: "ساعت",
+              value: toPersianDigits(localTimeString(item.at, timeZone)),
+            },
+          ].map((row) => (
+            <div
+              key={row.label}
+              className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+            >
+              <dt className="text-[0.6875rem] text-ink-500">{row.label}</dt>
+              <dd className="text-xs font-bold text-ink-900 tabular">
+                {row.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {result && !result.ok ? (
+          <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
+            {result.error}
+          </Toast>
+        ) : null}
+      </Modal>
     </li>
   );
 }
+
+const ACTION_MENU_ITEM =
+  "flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-xs font-semibold outline-none transition-colors";
 
 function RowMenu({
   row,
@@ -589,6 +772,37 @@ function RowMenu({
   const [result, setResult] = useState<ActionResult | null>(null);
   const awaiting = useRef(false);
   const baseline = useRef<ActionResult | undefined>(undefined);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+
+  useDismissable({
+    open: menuOpen,
+    onClose: closeMenu,
+    triggerRef: menuTriggerRef,
+    floatingRef: menuRef,
+  });
+  const menuPosition = useFloatingPosition({
+    open: menuOpen,
+    triggerRef: menuTriggerRef,
+    floatingRef: menuRef,
+    offset: 6,
+    align: "end",
+    minWidth: 192,
+    estimatedHeight: 160,
+  });
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const raf = window.requestAnimationFrame(() => {
+      menuRef.current
+        ?.querySelector<HTMLElement>('[role="menuitem"]')
+        ?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [menuOpen]);
 
   // فقط پس از پاسخ موفق سرور بسته می‌شود تا خطاهای اعتبارسنجی دیده شوند.
   useEffect(() => {
@@ -626,7 +840,8 @@ function RowMenu({
   };
 
   return (
-    <div className="flex items-center justify-center gap-1.5">
+    <>
+      <div className="hidden items-center justify-center gap-1.5 md:flex">
       {!row.exitAt ? (
         <button
           type="button"
@@ -656,6 +871,106 @@ function RowMenu({
       >
         <Icon name="trash" className="h-5 w-5" />
       </button>
+      </div>
+
+      {/* Phones fold row actions into a compact three-dot menu. */}
+      <div className="md:hidden" data-row-ignore>
+        <button
+          ref={menuTriggerRef}
+          type="button"
+          onClick={() => setMenuOpen((value) => !value)}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          aria-controls={menuOpen ? menuId : undefined}
+          aria-label={`عملیات ${row.firstName} ${row.lastName}`}
+          className={cn(
+            "inline-flex h-11 w-11 items-center justify-center rounded-xl text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-900",
+            menuOpen && "bg-ink-100 text-ink-900",
+          )}
+        >
+          <Icon name="more" className="h-5 w-5" />
+        </button>
+      </div>
+
+      {menuOpen ? (
+        <Portal>
+          <div
+            ref={menuRef}
+            id={menuId}
+            role="menu"
+            aria-label={`عملیات ${row.firstName} ${row.lastName}`}
+            dir="rtl"
+            style={menuPosition ?? { position: "fixed", top: -9999, left: -9999 }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                const items = Array.from(
+                  menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [],
+                );
+                if (items.length === 0) return;
+                const index = items.indexOf(document.activeElement as HTMLElement);
+                const next =
+                  event.key === "ArrowDown"
+                    ? (index + 1 + items.length) % items.length
+                    : (index - 1 + items.length) % items.length;
+                items[next]?.focus({ preventScroll: true });
+              } else if (event.key === "Tab") {
+                setMenuOpen(false);
+              }
+            }}
+            className="fade-in z-dropdown w-48 overflow-hidden rounded-xl border border-ink-200 bg-popover p-1.5 text-popover-foreground shadow-pop"
+          >
+            {!row.exitAt ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onExit();
+                }}
+                className={cn(
+                  ACTION_MENU_ITEM,
+                  "text-ink-700 hover:bg-success-50 hover:text-success-800 focus-visible:bg-success-50",
+                )}
+              >
+                <Icon name="logout" className="h-4 w-4 text-ink-500" />
+                ثبت خروج
+              </button>
+            ) : null}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false);
+                openEdit();
+              }}
+              className={cn(
+                ACTION_MENU_ITEM,
+                "text-ink-700 hover:bg-brand-50 hover:text-brand-800 focus-visible:bg-brand-50",
+              )}
+            >
+              <Icon name="edit" className="h-4 w-4 text-ink-500" />
+              ویرایش
+            </button>
+            <div aria-hidden="true" className="my-1 h-px bg-ink-100" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false);
+                openDelete();
+              }}
+              className={cn(
+                ACTION_MENU_ITEM,
+                "text-danger-600 hover:bg-danger-50 focus-visible:bg-danger-50",
+              )}
+            >
+              <Icon name="trash" className="h-4 w-4" />
+              حذف
+            </button>
+          </div>
+        </Portal>
+      ) : null}
 
       <Modal
         open={editOpen}
@@ -724,7 +1039,7 @@ function RowMenu({
           </Field>
         </div>
         {result && !result.ok ? (
-          <Toast key={result.error} tone="error" position="bottom-left" autoHideMs={7000}>
+          <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
             {result.error}
           </Toast>
         ) : null}
@@ -757,12 +1072,12 @@ function RowMenu({
           این رکورد برای تاریخ {formatJalali(date)} حذف می‌شود. این عملیات قابل بازگشت نیست.
         </Alert>
         {result && !result.ok ? (
-          <Toast key={result.error} tone="error" position="bottom-left" autoHideMs={7000}>
+          <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
             {result.error}
           </Toast>
         ) : null}
       </Modal>
-    </div>
+    </>
   );
 }
 
@@ -900,7 +1215,7 @@ function CreateAttendanceModal({
           </Field>
         </div>
         {result && !result.ok ? (
-          <Toast key={result.error} tone="error" position="bottom-left" autoHideMs={7000}>
+          <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
             {result.error}
           </Toast>
         ) : null}
@@ -1033,7 +1348,7 @@ function ExitAttendanceModal({
         </p>
 
         {result && !result.ok ? (
-          <Toast key={result.error} tone="error" position="bottom-left" autoHideMs={7000}>
+          <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
             {result.error}
           </Toast>
         ) : null}

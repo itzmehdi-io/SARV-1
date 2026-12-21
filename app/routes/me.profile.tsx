@@ -1,5 +1,5 @@
 import type { Route } from "./+types/me.profile";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { requireStudent } from "~/.server/guards";
 import { getStudent } from "~/.server/services/students";
 import { formatJalali } from "~/shared/date";
@@ -23,7 +23,13 @@ export function meta() {
 
 export default function StudentProfile({ loaderData }: Route.ComponentProps) {
   const [passwordOpen, setPasswordOpen] = useState(false);
-  const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
+  // Occurrence ids so changing the password twice in a row shows the message
+  // both times instead of reusing the hidden previous toast.
+  const [passwordSuccess, setPasswordSuccess] = useState<{
+    id: number;
+    text: string;
+  } | null>(null);
+  const toastSeq = useRef(0);
   const student = loaderData.student;
   if (!student) {
     return (
@@ -127,13 +133,16 @@ export default function StudentProfile({ loaderData }: Route.ComponentProps) {
           action="/me/password"
           onSuccess={(message) => {
             setPasswordOpen(false);
-            setPasswordSuccess(message ?? "رمز عبور تغییر کرد.");
+            setPasswordSuccess({
+              id: ++toastSeq.current,
+              text: message ?? "رمز عبور تغییر کرد.",
+            });
           }}
         />
       </Modal>
       {passwordSuccess ? (
-        <Toast key={passwordSuccess} tone="success">
-          {passwordSuccess}
+        <Toast key={`password-success-${passwordSuccess.id}`} tone="success">
+          {passwordSuccess.text}
         </Toast>
       ) : null}
     </div>

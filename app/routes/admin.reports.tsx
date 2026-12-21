@@ -1,5 +1,5 @@
 import type { Route } from "./+types/admin.reports";
-import { useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Form, Link, useSearchParams } from "react-router";
 import { requireAdmin, getParam } from "~/.server/guards";
 import {
@@ -30,6 +30,11 @@ import {
   cn,
 } from "~/components/ui";
 import { Icon } from "~/components/icons";
+import {
+  Portal,
+  useDismissable,
+  useFloatingPosition,
+} from "~/components/ui/overlay";
 import { JalaliDatePicker } from "~/components/jalali-date-picker";
 import { ExportButton } from "~/components/export-button";
 import { formatMinutes, formatToman, formatHours } from "~/lib/format";
@@ -132,6 +137,41 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
   const rangeEnd = params.get("to") || to;
   const [fromValue, setFromValue] = useState(rangeStart);
   const [toValue, setToValue] = useState(rangeEnd);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  useDismissable({
+    open: menuOpen,
+    onClose: closeMenu,
+    triggerRef: menuTriggerRef,
+    floatingRef: menuRef,
+  });
+  const menuPosition = useFloatingPosition({
+    open: menuOpen,
+    triggerRef: menuTriggerRef,
+    floatingRef: menuRef,
+    offset: 6,
+    align: "start",
+    matchWidth: true,
+    estimatedHeight: 196,
+  });
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [tab]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const raf = window.requestAnimationFrame(() => {
+      menuRef.current
+        ?.querySelector<HTMLElement>('[role="menuitem"]')
+        ?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [menuOpen]);
 
   const tabLink = (nextTab: Tab) => {
     const next = new URLSearchParams(params);
@@ -154,6 +194,110 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
         actions={<ExportButton href={exportHref} />}
       />
 
+      <div className="mb-4" data-tour-id="reports-tabs">
+        {/* Phones use the same compact toggle as the requests section; tablets
+            and desktop keep the full tab strip. */}
+        <div className="relative sm:hidden">
+          <button
+            ref={menuTriggerRef}
+            type="button"
+            onClick={() => setMenuOpen((value) => !value)}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            aria-controls={menuOpen ? menuId : undefined}
+            className={cn(
+              "flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border bg-card px-3.5 py-2 text-start text-[0.8125rem] font-bold text-ink-900 shadow-card transition-colors",
+              menuOpen
+                ? "border-brand-400 ring-2 ring-brand-500/15"
+                : "border-ink-200 hover:border-ink-300",
+            )}
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <Icon name="list" className="h-4 w-4 shrink-0 text-ink-500" />
+              <span className="truncate">{TAB_LABELS[tab]}</span>
+            </span>
+            <Icon
+              name="chevron-down"
+              className={cn(
+                "h-4 w-4 shrink-0 text-ink-500 transition-transform",
+                menuOpen && "rotate-180",
+              )}
+            />
+          </button>
+
+          {menuOpen ? (
+            <Portal>
+              <div
+                ref={menuRef}
+                id={menuId}
+                role="menu"
+                aria-label="بخش‌های گزارش"
+                dir="rtl"
+                style={menuPosition ?? { position: "fixed", top: -9999, left: -9999 }}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                    event.preventDefault();
+                    const items = Array.from(
+                      menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [],
+                    );
+                    if (items.length === 0) return;
+                    const index = items.indexOf(document.activeElement as HTMLElement);
+                    const next =
+                      event.key === "ArrowDown"
+                        ? (index + 1 + items.length) % items.length
+                        : (index - 1 + items.length) % items.length;
+                    items[next]?.focus({ preventScroll: true });
+                  } else if (event.key === "Tab") {
+                    setMenuOpen(false);
+                  }
+                }}
+                className="fade-in z-dropdown max-h-[min(70dvh,20rem)] overflow-y-auto overscroll-contain rounded-xl border border-ink-200 bg-popover p-1.5 text-popover-foreground shadow-pop"
+              >
+                {(Object.keys(TAB_LABELS) as Tab[]).map((item) => {
+                  const active = tab === item;
+                  return (
+                    <Link
+                      key={item}
+                      to={tabLink(item)}
+                      role="menuitem"
+                      aria-current={active ? "page" : undefined}
+                      onClick={closeMenu}
+                      className={cn(
+                        "flex min-h-11 items-center justify-between gap-2 rounded-lg px-3 py-2 text-[0.8125rem] font-semibold outline-none transition-colors",
+                        active
+                          ? "bg-brand-700 text-white"
+                          : "text-ink-600 hover:bg-ink-50 hover:text-ink-900 focus-visible:bg-ink-50",
+                      )}
+                    >
+                      {TAB_LABELS[item]}
+                      {active ? <Icon name="check" className="h-4 w-4" /> : null}
+                    </Link>
+                  );
+                })}
+              </div>
+            </Portal>
+          ) : null}
+        </div>
+
+        <div className="hidden flex-wrap gap-1 rounded-xl border border-ink-200 bg-card p-1 sm:flex">
+          {(Object.keys(TAB_LABELS) as Tab[]).map((item) => (
+            <Link
+              key={item}
+              to={tabLink(item)}
+              aria-current={tab === item ? "page" : undefined}
+              className={cn(
+                "flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-center text-xs font-bold transition",
+                tab === item
+                  ? "bg-brand-700 text-white shadow-sm"
+                  : "text-ink-500 hover:bg-ink-100 hover:text-ink-800",
+              )}
+            >
+              {TAB_LABELS[item]}
+            </Link>
+          ))}
+        </div>
+      </div>
+
       {tab !== "daily" ? (
         <Card className="mb-4 p-3">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -167,49 +311,39 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
               <span>{formatJalali(rangeEnd, "numeric")}</span>
             </div>
           </div>
-          <Form method="get" className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
+          <Form
+            method="get"
+            className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[1fr_1fr_auto] sm:gap-3"
+          >
             <input type="hidden" name="tab" value={tab} />
-            <Field label="از تاریخ" htmlFor="report-from" required>
+            <Field label="از تاریخ" htmlFor="report-from" required className="min-w-0">
               <JalaliDatePicker
                 value={fromValue}
                 today={loaderData.today}
                 onChange={setFromValue}
+                triggerClassName="max-sm:gap-1 max-sm:px-2 max-sm:text-[0.6875rem]"
               />
               <input type="hidden" name="from" value={fromValue} />
             </Field>
-            <Field label="تا تاریخ" htmlFor="report-to" required>
+            <Field label="تا تاریخ" htmlFor="report-to" required className="min-w-0">
               <JalaliDatePicker
                 value={toValue}
                 today={loaderData.today}
                 onChange={setToValue}
+                triggerClassName="max-sm:gap-1 max-sm:px-2 max-sm:text-[0.6875rem]"
               />
               <input type="hidden" name="to" value={toValue} />
             </Field>
-            <Button type="submit" icon="check">اعمال بازه</Button>
+            <Button type="submit" icon="check" className="col-span-2 sm:col-span-1">
+              اعمال بازه
+            </Button>
           </Form>
         </Card>
       ) : null}
 
-      <div className="mb-4 flex flex-wrap gap-1 rounded-xl border border-ink-200 bg-card p-1" data-tour-id="reports-tabs">
-        {(Object.keys(TAB_LABELS) as Tab[]).map((item) => (
-          <Link
-            key={item}
-            to={tabLink(item)}
-            className={cn(
-              "flex-1 rounded-lg px-3 py-2 text-center text-[0.6875rem] font-bold transition sm:text-xs",
-              tab === item
-                ? "bg-brand-700 text-white shadow-sm"
-                : "text-ink-500 hover:bg-ink-100 hover:text-ink-800",
-            )}
-          >
-            {TAB_LABELS[item]}
-          </Link>
-        ))}
-      </div>
-
       {tab === "daily" ? (
         <>
-          <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="mb-4 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 lg:grid-cols-4">
             <Stat label="حاضر" value={toPersianDigits(dailyTotals.present)} icon="users" tone="brand" />
             <Stat label="تکمیل‌شده" value={toPersianDigits(dailyTotals.complete)} icon="check-circle" tone="green" />
             <Stat label="مجموع حضور" value={formatMinutes(dailyTotals.minutes)} icon="clock" tone="sky" />
@@ -275,7 +409,7 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
 
       {tab === "summary" ? (
         <>
-          <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="mb-4 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 lg:grid-cols-4">
             <Stat label="اعضای دارای حضور" value={toPersianDigits(summaryTotals.activeMembers)} icon="users" tone="brand" />
             <Stat label="مجموع روزهای حضور" value={toPersianDigits(summaryTotals.days)} icon="calendar" tone="sky" />
             <Stat label="مجموع رکوردها" value={toPersianDigits(summaryTotals.sessions)} icon="list" tone="green" />
@@ -391,10 +525,12 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
 
       {tab === "payments" ? (
         <>
-          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="mb-4 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:grid-cols-3">
             <Stat label="مجموع پرداخت‌ها" value={formatToman(paymentTotals.sum)} icon="card" tone="green" />
             <Stat label="تعداد پرداخت" value={toPersianDigits(paymentTotals.count)} icon="list" tone="sky" />
-            <Stat label="اعضای پرداخت‌کننده" value={toPersianDigits(paymentTotals.members)} icon="users" tone="brand" />
+            <div className="min-[360px]:col-span-2 sm:col-span-1">
+              <Stat label="اعضای پرداخت‌کننده" value={toPersianDigits(paymentTotals.members)} icon="users" tone="brand" />
+            </div>
           </div>
           <Card className="overflow-hidden">
             <CardHeader

@@ -18,7 +18,7 @@ import {
 import { PUNCH_STEP_LABELS } from "~/shared/attendance";
 import { formatJalali, localTimeString, todayLocalDate } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
-import { Badge, Button, Card, CardHeader, EmptyState, LinkButton, ListSkeleton, PageHeader, Stat, StatSkeleton } from "~/components/ui";
+import { Badge, Button, Card, CardHeader, EmptyState, LinkButton, ListSkeleton, MobileStatTable, PageHeader, Skeleton, Stat, StatSkeleton, cn } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { PublicAttendanceTable } from "~/components/attendance";
 import { QuickAttendanceModal } from "~/components/quick-attendance";
@@ -110,7 +110,6 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
   return (
     <div>
       <PageHeader
-        eyebrow={formatJalali(date, "weekday")}
         title="داشبورد مدیریت"
         description="نمای کلی حضور امروز و وضعیت اعضای کمپ"
         actions={
@@ -128,16 +127,51 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
         }
       />
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5" data-tour-id="admin-stats">
+      <div className="mb-4" data-tour-id="admin-stats">
         {reloading ? (
-          Array.from({ length: 5 }).map((_, index) => <StatSkeleton key={index} />)
+          <>
+            {/* Mobile skeleton mirrors the 2 + 3 KPI grid below. */}
+            <div className="overflow-hidden rounded-2xl border border-ink-200 bg-card shadow-card sm:hidden">
+              <dl className="grid grid-cols-6 gap-px bg-ink-100">
+                {Array.from({ length: 5 }).map((_, index) => (
+                  <div
+                    key={index}
+                    className={cn(
+                      "bg-card px-2.5 py-1.5",
+                      index < 2 ? "col-span-3" : "col-span-2",
+                    )}
+                  >
+                    <Skeleton className="h-3 w-2/3" />
+                    <Skeleton className="mt-1.5 h-3.5 w-1/3" />
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <div className="hidden grid-cols-2 gap-3 sm:grid lg:grid-cols-5">
+              {Array.from({ length: 5 }).map((_, index) => (
+                <StatSkeleton key={index} />
+              ))}
+            </div>
+          </>
         ) : (
           <>
-            <Stat label="اعضای فعال" value={toPersianDigits(stats.activeStudents)} hint={`از ${toPersianDigits(stats.totalStudents)} نفر`} icon="users" tone="brand" />
-            <Stat label="حاضر در کمپ (الان)" value={toPersianDigits(stats.present)} hint="ورود تاییدشده بدون خروج" icon="check-circle" tone="green" />
-            <Stat label="اعضای دارای ورود امروز" value={toPersianDigits(attendanceRows.length)} hint={`${toPersianDigits(stats.todayEntries)} رکورد ورود`} icon="users" tone="sky" />
-            <Stat label="حضور ناقص" value={toPersianDigits(stats.incomplete)} hint="بدون تکمیل نوبت دوم" icon="clock" tone="amber" />
-            <Stat label="غایب" value={toPersianDigits(stats.absent)} hint="بدون ورود تاییدشده" icon="warning" tone="red" />
+            <MobileStatTable
+              layout="grid"
+              items={[
+                { label: "اعضای فعال", value: toPersianDigits(stats.activeStudents) },
+                { label: "حاضر در کمپ (الان)", value: toPersianDigits(stats.present) },
+                { label: "اعضای دارای ورود امروز", value: toPersianDigits(attendanceRows.length) },
+                { label: "حضور ناقص", value: toPersianDigits(stats.incomplete) },
+                { label: "غایب", value: toPersianDigits(stats.absent) },
+              ]}
+            />
+            <div className="hidden grid-cols-2 gap-3 sm:grid lg:grid-cols-5">
+              <Stat label="اعضای فعال" value={toPersianDigits(stats.activeStudents)} hint={`از ${toPersianDigits(stats.totalStudents)} نفر`} icon="users" tone="brand" />
+              <Stat label="حاضر در کمپ (الان)" value={toPersianDigits(stats.present)} hint="ورود تاییدشده بدون خروج" icon="check-circle" tone="green" />
+              <Stat label="اعضای دارای ورود امروز" value={toPersianDigits(attendanceRows.length)} hint={`${toPersianDigits(stats.todayEntries)} رکورد ورود`} icon="users" tone="sky" />
+              <Stat label="حضور ناقص" value={toPersianDigits(stats.incomplete)} hint="بدون تکمیل نوبت دوم" icon="clock" tone="amber" />
+              <Stat label="غایب" value={toPersianDigits(stats.absent)} hint="بدون ورود تاییدشده" icon="warning" tone="red" />
+            </div>
           </>
         )}
       </div>
@@ -159,21 +193,23 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
               title="درخواست‌های ثبت نام"
               description="آخرین درخواست‌های ثبت‌نام و تمدید عضویت"
               icon="ticket"
+              className="max-sm:flex-nowrap max-sm:gap-2 max-sm:px-3 max-sm:py-2.5 max-sm:[&_h2+p]:hidden max-sm:[&>div:first-child>span]:hidden max-sm:[&_h2]:text-xs max-sm:[&_h2]:truncate"
               action={
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 max-sm:gap-1.5">
                   <Badge
                     tone={pendingCount > 0 ? "amber" : "green"}
-                    className={
+                    className={cn(
+                      "max-sm:px-1.5 max-sm:text-[0.625rem]",
                       pendingCount > 0
                         ? "!bg-warning-400 !text-warning-950 !ring-warning-500/40"
-                        : undefined
-                    }
+                        : undefined,
+                    )}
                   >
                     {toPersianDigits(pendingCount)} در انتظار
                   </Badge>
                   <Link
                     to="/admin/requests"
-                    className="flex items-center gap-1 text-[0.6875rem] font-bold text-brand-700 hover:underline"
+                    className="flex items-center gap-1 text-[0.6875rem] font-bold text-brand-700 hover:underline max-sm:text-[0.625rem]"
                   >
                     همه درخواست‌ها
                     <Icon name="chevron-left" className="h-3.5 w-3.5" />
@@ -185,6 +221,7 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
               <ListSkeleton rows={3} />
             ) : pendingRequests.length === 0 ? (
               <EmptyState
+                dense
                 title="درخواستی در انتظار نیست"
                 description="تمام درخواست‌های ثبت‌نام بررسی شده‌اند."
                 icon="check-circle"
@@ -195,7 +232,7 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
                   {pendingRequests.map((row) => (
                     <li
                       key={row.id}
-                      className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+                      className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 max-sm:px-3 max-sm:py-2.5"
                     >
                       <div className="min-w-0">
                         <p className="truncate text-xs font-bold text-ink-800">
@@ -218,7 +255,7 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
                 {pendingCount > pendingRequests.length ? (
                   <Link
                     to="/admin/requests"
-                    className="flex items-center justify-center gap-1 border-t border-ink-100 px-4 py-3 text-[0.6875rem] font-bold text-brand-700 transition-colors hover:bg-brand-50/40 hover:underline"
+                    className="flex items-center justify-center gap-1 border-t border-ink-100 px-4 py-3 text-[0.6875rem] font-bold text-brand-700 transition-colors hover:bg-brand-50/40 hover:underline max-sm:px-3 max-sm:py-2.5"
                   >
                     و {toPersianDigits(pendingCount - pendingRequests.length)} درخواست دیگر
                     <Icon name="chevron-left" className="h-3.5 w-3.5" />
@@ -234,14 +271,23 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
                 title="درخواست‌های ثبت حضور"
                 description="ثبت‌های خودکار امروز در انتظار تایید"
                 icon="clock"
+                className="max-sm:flex-nowrap max-sm:gap-2 max-sm:px-3 max-sm:py-2.5 max-sm:[&_h2+p]:hidden max-sm:[&>div:first-child>span]:hidden max-sm:[&_h2]:text-xs max-sm:[&_h2]:truncate"
                 action={
-                  <div className="flex items-center gap-2">
-                    <Badge tone="amber">
+                  <div className="flex items-center gap-2 max-sm:gap-1.5">
+                    <Badge
+                      tone="amber"
+                      className={cn(
+                        "max-sm:px-1.5 max-sm:text-[0.625rem]",
+                        pendingPunchCount > 0
+                          ? "!bg-warning-400 !text-warning-950 !ring-warning-500/40"
+                          : undefined,
+                      )}
+                    >
                       {toPersianDigits(pendingPunchCount)} در انتظار
                     </Badge>
                     <Link
                       to="/admin/attendance"
-                      className="flex items-center gap-1 text-[0.6875rem] font-bold text-brand-700 hover:underline"
+                      className="flex items-center gap-1 text-[0.6875rem] font-bold text-brand-700 hover:underline max-sm:text-[0.625rem]"
                     >
                       مدیریت حضور
                       <Icon name="chevron-left" className="h-3.5 w-3.5" />
@@ -253,6 +299,7 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
                 <ListSkeleton rows={3} />
               ) : pendingPunches.length === 0 ? (
                 <EmptyState
+                  dense
                   title="درخواستی در انتظار نیست"
                   description="همه ثبت‌های حضور امروز بررسی شده‌اند."
                   icon="check-circle"
@@ -263,7 +310,7 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
                     {pendingPunches.map((item) => (
                       <li
                         key={`${item.id}:${item.action}`}
-                        className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+                        className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 max-sm:px-3 max-sm:py-2.5"
                       >
                         <div className="min-w-0">
                           <p className="truncate text-xs font-bold text-ink-800">
@@ -287,7 +334,7 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
                   {pendingPunchCount > pendingPunches.length ? (
                     <Link
                       to="/admin/attendance"
-                      className="flex items-center justify-center gap-1 border-t border-ink-100 px-4 py-3 text-[0.6875rem] font-bold text-brand-700 transition-colors hover:bg-brand-50/40 hover:underline"
+                      className="flex items-center justify-center gap-1 border-t border-ink-100 px-4 py-3 text-[0.6875rem] font-bold text-brand-700 transition-colors hover:bg-brand-50/40 hover:underline max-sm:px-3 max-sm:py-2.5"
                     >
                       و {toPersianDigits(pendingPunchCount - pendingPunches.length)} درخواست دیگر
                       <Icon name="chevron-left" className="h-3.5 w-3.5" />

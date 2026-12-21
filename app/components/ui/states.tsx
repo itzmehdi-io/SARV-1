@@ -59,15 +59,13 @@ export function SkeletonText({
 /** Placeholder for a KPI tile that keeps the final card geometry. */
 export function StatSkeleton() {
   return (
-    <div className="relative rounded-2xl border border-ink-200 bg-card p-4 ps-5 shadow-card" aria-hidden="true">
+    <div className="relative rounded-2xl border border-ink-200 bg-card p-3.5 ps-4 shadow-card sm:p-4 sm:ps-5" aria-hidden="true">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 space-y-2">
-          <Skeleton className="h-3 w-2/3" />
-          <Skeleton className="h-6 w-1/2" />
-          <Skeleton className="h-3 w-3/4" />
-        </div>
-        <Skeleton className="h-9 w-9 shrink-0 rounded-xl" />
+        <Skeleton className="h-3 w-2/3" />
+        <Skeleton className="h-8 w-8 shrink-0 rounded-lg sm:h-9 sm:w-9" />
       </div>
+      <Skeleton className="mt-2 h-6 w-1/2" />
+      <Skeleton className="mt-2 h-3 w-3/4" />
     </div>
   );
 }
@@ -114,12 +112,35 @@ export function EmptyState({
   description,
   icon = "inbox",
   action,
+  dense = false,
 }: {
   title: string;
   description?: string;
   icon?: IconName;
   action?: ReactNode;
+  /** Minimal-height variant for boxes that must not grow when empty. */
+  dense?: boolean;
 }) {
+  if (dense) {
+    // One compact row: icon, title and (from sm up) the description. Phones
+    // keep only icon + title so the box takes the least space possible.
+    return (
+      <div className="flex flex-wrap items-center justify-center gap-2 px-4 py-3 text-center">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ink-50 text-ink-500 ring-1 ring-inset ring-ink-200">
+          <Icon name={icon} className="h-4 w-4" />
+        </span>
+        <p className="text-[0.6875rem] font-bold text-ink-700 sm:text-xs">
+          {title}
+        </p>
+        {description ? (
+          <p className="hidden text-[0.625rem] leading-5 text-ink-500 sm:inline">
+            {description}
+          </p>
+        ) : null}
+        {action ? <div className="ms-auto">{action}</div> : null}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
       <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-100">

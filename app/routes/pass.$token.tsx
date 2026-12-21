@@ -1,5 +1,5 @@
 import type { Route } from "./+types/pass.$token";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { getStudentByCardToken } from "~/.server/services/registrations";
 import { getSettings } from "~/.server/services/settings";
@@ -391,7 +391,10 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
   const [modalAction, setModalAction] = useState<PunchAction | null>(null);
   const [manual, setManual] = useState(false);
   const [manualTime, setManualTime] = useState(currentTimeInZone(today.timeZone));
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ id: number; text: string } | null>(null);
+  const errorSeq = useRef(0);
+  const showError = (text: string) =>
+    setError({ id: ++errorSeq.current, text });
   const [message, setMessage] = useState<{
     tone: "success" | "error";
     text: string;
@@ -416,8 +419,9 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
       setError(null);
       setManual(false);
     } else {
-      setMessage({ tone: "error", text: payload.error ?? "ثبت نشد." });
-      setError(payload.error ?? "ثبت نشد.");
+      // The punch dialog stays open with its own error toast; a second,
+      // identical message toast in the card below would just duplicate it.
+      showError(payload.error ?? "ثبت نشد.");
     }
   }, [fetcher.data]);
 
@@ -502,7 +506,7 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
     if (manual) {
       const problem = validatePunch(modalAction, manualTime);
       if (problem) {
-        setError(problem);
+        showError(problem);
         return;
       }
     }
@@ -564,8 +568,8 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
           )}
 
           {error ? (
-            <Toast key={error} tone="error" position="bottom-left" autoHideMs={7000}>
-              {error}
+            <Toast key={`pass-error-${error.id}`} tone="error" position="bottom-left" autoHideMs={7000}>
+              {error.text}
             </Toast>
           ) : null}
           <div className="grid grid-cols-2 gap-2">
@@ -762,7 +766,8 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
               </p>
             ) : state.completed ? (
               <p className="text-center text-[0.6875rem] font-semibold text-success-700">
-                تعداد دفعات مجاز ورود/خروج {"این عضو"} در این روز به اتمام رسیده است
+                تعداد دفعات مجاز {byAdmin ? "این عضو" : "شما"} برای ثبت ورود یا
+                خروج در این روز به پایان رسیده است
               </p>
             ) : (
               <p className="text-center text-[0.625rem] text-ink-500">

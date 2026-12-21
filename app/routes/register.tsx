@@ -23,7 +23,7 @@ import {
 } from "~/.server/guards";
 import type { ActionResult } from "~/shared/types";
 import { AuthLayout } from "~/components/auth-layout";
-import { Button, ConfirmDialog, Field, Input, Select, Steps, Toast } from "~/components/ui";
+import { Button, ConfirmDialog, Field, Input, Select, Steps, Toast, toastKey } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { SchoolInput } from "~/components/school-input";
 import { useJsonFetcher } from "~/lib/use-json";
@@ -213,7 +213,7 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
       />
 
       {result && !result.ok ? (
-        <Toast key={result.error} tone="error" position="bottom-left" autoHideMs={7000}>
+        <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
           {result.error}
         </Toast>
       ) : null}

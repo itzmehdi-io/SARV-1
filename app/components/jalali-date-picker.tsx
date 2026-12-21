@@ -27,6 +27,7 @@ export function JalaliDatePicker({
   placeholder = "انتخاب تاریخ",
   clearable = false,
   className,
+  triggerClassName,
   today,
 }: {
   value: string;
@@ -35,6 +36,7 @@ export function JalaliDatePicker({
   placeholder?: string;
   clearable?: boolean;
   className?: string;
+  triggerClassName?: string;
   today?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -140,17 +142,29 @@ export function JalaliDatePicker({
           open
             ? "border-brand-500 ring-4 ring-brand-500/15"
             : "border-ink-300 hover:border-ink-400",
+          triggerClassName,
         )}
         aria-haspopup="dialog"
         aria-expanded={open}
       >
-        <span className={cn("flex items-center gap-2", !value && "text-ink-500")}>
-          <Icon name="calendar" className="h-4 w-4 text-ink-500" />
+        <span
+          className={cn(
+            "flex min-w-0 items-center gap-2 whitespace-nowrap",
+            !value && "text-ink-500",
+          )}
+        >
+          <Icon
+            name="calendar"
+            className="h-4 w-4 shrink-0 text-ink-500 max-sm:h-3.5 max-sm:w-3.5"
+          />
           {value ? formatJalali(value, "numeric") : placeholder}
         </span>
         <Icon
           name="chevron-down"
-          className={cn("h-4 w-4 text-ink-500 transition-transform", open && "rotate-180")}
+          className={cn(
+            "h-4 w-4 shrink-0 text-ink-500 transition-transform max-sm:h-3.5 max-sm:w-3.5",
+            open && "rotate-180",
+          )}
         />
       </button>
 

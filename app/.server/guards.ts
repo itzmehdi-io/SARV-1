@@ -6,6 +6,7 @@ import type {
   StudentSessionUser,
 } from "~/shared/types";
 import { getSessionUser } from "./session";
+import { consumeBurstLimit } from "./realtime/rate-limit";
 
 export type FieldErrors = Record<string, string>;
 
@@ -122,6 +123,18 @@ export function mutationGuard(request: Request): ActionResult | null {
     return fail("درخواست نامعتبر است. صفحه را دوباره بارگذاری کنید.");
   }
   return null;
+}
+
+/**
+ * Anti-spam guard for authenticated panel actions: more than 3 mutations in a
+ * 3 second window locks that admin out for 5 seconds.
+ */
+export async function adminMutationLimit(
+  admin: AdminSessionUser,
+): Promise<ActionResult | null> {
+  const limit = await consumeBurstLimit(`admin-action:${admin.adminId}`);
+  if (limit.allowed) return null;
+  return fail("تعداد درخواست‌ها بیش از حد مجاز است؛ چند لحظه صبر کنید.");
 }
 
 export async function readJson(request: Request): Promise<unknown> {

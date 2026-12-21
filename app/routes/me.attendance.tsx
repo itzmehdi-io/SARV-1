@@ -1,5 +1,5 @@
 import type { Route } from "./+types/me.attendance";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFetcher, useSearchParams } from "react-router";
 import { requireStudent, mutationGuard, fail, readJson } from "~/.server/guards";
 import { getTodayForStudent, punchStudent } from "~/.server/services/attendance";
@@ -102,7 +102,12 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
   const [modalAction, setModalAction] = useState<PunchAction | null>(null);
   const [manual, setManual] = useState(false);
   const [time, setTime] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  // Occurrence ids make repeated identical validation errors remount their
+  // toast instead of inheriting the hidden state of the previous one.
+  const [error, setError] = useState<{ id: number; text: string } | null>(null);
+  const errorSeq = useRef(0);
+  const showError = (text: string) =>
+    setError({ id: ++errorSeq.current, text });
   const sending = fetcher.state !== "idle";
 
   const { timeZone, workDay } = today;
@@ -125,7 +130,7 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
       setModalAction(null);
       setError(null);
     } else {
-      setError(data.error);
+      showError(data.error);
     }
   }, [fetcher.data]);
 
@@ -212,7 +217,7 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
     const chosen = manual ? time : currentTimeInZone(timeZone);
     const clientError = validatePunch(modalAction, chosen);
     if (clientError) {
-      setError(clientError);
+      showError(clientError);
       return;
     }
     setError(null);
@@ -274,6 +279,13 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
         <Alert tone="warning" className="mb-4">
           ثبت {state.pendingAction.startsWith("entry") ? "ورود" : "خروج"} شما در
           انتظار تایید مدیر است و پس از تایید در فهرست حاضران نمایش داده می‌شود.
+        </Alert>
+      ) : null}
+
+      {state.completed && !state.pendingAction ? (
+        <Alert tone="info" className="mb-4">
+          تعداد دفعات مجاز شما برای ثبت ورود یا خروج در این روز به پایان
+          رسیده است.
         </Alert>
       ) : null}
 
@@ -349,7 +361,7 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mt-4 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:grid-cols-4">
         <Stat
           label="ورود"
           value={state.entry1 ? formatClockFa(state.entry1, timeZone) : "—"}
@@ -420,8 +432,8 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
           )}
 
           {error ? (
-            <Toast key={error} tone="error" position="bottom-left" autoHideMs={7000}>
-              {error}
+            <Toast key={`punch-error-${error.id}`} tone="error" position="bottom-left" autoHideMs={7000}>
+              {error.text}
             </Toast>
           ) : null}
 

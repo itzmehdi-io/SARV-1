@@ -36,7 +36,7 @@ export const PUNCH_STEP_LABELS: Record<PunchAction, string> = {
   exit2: "خروج دوم",
 };
 
-/** Whether a punch is allowed inside the configured window (HH:MM, end exclusive). */
+/** Whether a punch is allowed inside the configured window (HH:MM, both boundaries inclusive). */
 export function isWithinWorkHours(
   day: WorkHoursDay | null | undefined,
   time: string,
@@ -51,8 +51,10 @@ export function isWithinWorkHours(
   if (!Number.isFinite(minute) || !Number.isFinite(start) || !Number.isFinite(end)) {
     return false;
   }
-  // 24:00 as the end boundary is minute 1440, so 23:59 is still inside.
-  return minute >= start && minute < end;
+  // Both boundaries belong to the window: entering at the start (07:00) and
+  // leaving at the work-day end (20:00) are exactly the expected punches.
+  // 24:00 as the end boundary is minute 1440, so a midnight exit fits too.
+  return minute >= start && minute <= end;
 }
 
 export function buildState(rows: SlotRow[]): AttendanceState {

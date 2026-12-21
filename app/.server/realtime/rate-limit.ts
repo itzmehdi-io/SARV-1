@@ -20,12 +20,19 @@ type Bucket = {
   resetAt: number;
 };
 
+type BurstBucket = {
+  times: number[];
+  blockedUntil: number;
+};
+
 const buckets = new Map<string, Bucket>();
+const burstBuckets = new Map<string, BurstBucket>();
 
 /** Sweep once the map gets large enough that stale keys could pile up. */
 const SWEEP_AT = 2_000;
 
 const MAX_BUCKETS = 10_000;
+const MAX_BURST_BUCKETS = 10_000;
 
 /** Never scan the whole map on every insert while it is filling up. */
 const SWEEP_INTERVAL_MS = 1_000;
@@ -42,7 +49,64 @@ function sweepExpired(now: number): void {
   for (const [key, bucket] of buckets) {
     if (bucket.resetAt <= now) buckets.delete(key);
   }
+  for (const [key, bucket] of burstBuckets) {
+    if (bucket.blockedUntil <= now && bucket.times.every((at) => now - at >= 60_000)) {
+      burstBuckets.delete(key);
+    }
+  }
   lastSweepAt = now;
+}
+
+/**
+ * Sliding-window burst guard: allows `limit` requests inside `windowMs`; the
+ * next one (more than `limit` in the window) blocks that key for `blockMs`.
+ * Calls spaced far enough apart that no window ever holds more than `limit`
+ * stay allowed.
+ */
+export async function consumeBurstLimit(
+  key: string,
+  limit = 3,
+  windowMs = 3_000,
+  blockMs = 5_000,
+): Promise<RateLimitResult> {
+  try {
+    const now = Date.now();
+    const bucket = burstBuckets.get(key);
+    if (!bucket) {
+      if (burstBuckets.size >= SWEEP_AT && now - lastSweepAt >= SWEEP_INTERVAL_MS) {
+        sweepExpired(now);
+      }
+      if (burstBuckets.size >= MAX_BURST_BUCKETS) {
+        return { allowed: false, remaining: 0, retryAfterMs: blockMs };
+      }
+    }
+    const current: BurstBucket = bucket ?? { times: [], blockedUntil: 0 };
+    if (!bucket) burstBuckets.set(key, current);
+
+    if (current.blockedUntil > now) {
+      return {
+        allowed: false,
+        remaining: 0,
+        retryAfterMs: current.blockedUntil - now,
+      };
+    }
+    current.blockedUntil = 0;
+    current.times = current.times.filter((at) => now - at < windowMs);
+    if (current.times.length >= limit) {
+      current.times = [];
+      current.blockedUntil = now + blockMs;
+      return { allowed: false, remaining: 0, retryAfterMs: blockMs };
+    }
+    current.times.push(now);
+    return {
+      allowed: true,
+      remaining: Math.max(0, limit - current.times.length),
+      retryAfterMs: 0,
+    };
+  } catch (error) {
+    console.error("burst rate limit failed", error);
+    return { allowed: false, remaining: 0, retryAfterMs: blockMs };
+  }
 }
 
 export async function consumeRateLimit(
@@ -114,5 +178,6 @@ export async function resetRateLimit(key: string): Promise<void> {
 /** Test hook: drops every bucket so cases start from a clean window. */
 export function resetAllRateLimits(): void {
   buckets.clear();
+  burstBuckets.clear();
   lastSweepAt = 0;
 }

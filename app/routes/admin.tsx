@@ -54,7 +54,7 @@ const NAV: NavItem[] = [
   { to: "/admin", label: "داشبورد", icon: "home", end: true },
   { to: "/admin/students", label: "اعضا", icon: "users" },
   { to: "/admin/requests", label: "درخواست‌ها", icon: "ticket", badgeTone: "amber" },
-  { to: "/admin/attendance", label: "حضور", icon: "clock" },
+  { to: "/admin/attendance", label: "حضور", icon: "clock", badgeTone: "amber" as const },
   { to: "/admin/seats", label: "صندلی‌ها", icon: "seat" },
   { to: "/admin/payments", label: "پرداخت‌ها", icon: "card" },
   { to: "/admin/reports", label: "گزارش‌ها", icon: "clipboard" },
@@ -65,10 +65,9 @@ const NAV: NavItem[] = [
 
 export default function AdminLayout({ loaderData }: Route.ComponentProps) {
   const { user, campName, date, pendingRequests, pendingPunches, sampleCard } = loaderData;
-  const navItems = user.isPrimary
-    ? [...NAV, { to: "/log", label: "رویدادها", icon: "shield" as const }]
-    : NAV;
-  const nav = navItems.map((item) => {
+  // The audit trail (`/log`) is intentionally not listed in any navigation:
+  // only the primary admin can open it by entering the URL directly.
+  const nav = NAV.map((item) => {
     if (item.to === "/admin/requests") return { ...item, badge: pendingRequests };
     if (item.to === "/admin/attendance") return { ...item, badge: pendingPunches };
     return item;

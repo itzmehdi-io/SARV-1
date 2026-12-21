@@ -17,13 +17,11 @@
     <string name="scan_hint">کارت عضویت را مقابل دوربین بگیرید</string>
     <string name="action_logout">خروج</string>
     <string name="action_close">بستن</string>
-    <string name="action_retry">تلاش دوباره</string>
 
     <!-- Result panel -->
     <string name="label_seat">صندلی %1$d</string>
     <string name="label_membership">اعتبار تا %1$s</string>
     <string name="entry">ورود</string>
-    <string name="exit">خروج</string>
     <string name="completed">تکمیل شده</string>
     <string name="pending">در انتظار تایید</string>
     <string name="working">در حال ثبت…</string>

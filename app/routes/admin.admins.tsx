@@ -2,6 +2,7 @@ import type { Route } from "./+types/admin.admins";
 import { useEffect, useRef, useState } from "react";
 import { Form, useFetcher } from "react-router";
 import {
+  adminMutationLimit,
   fail,
   mutationGuard,
   requireAdmin,
@@ -35,6 +36,7 @@ import {
   ConfirmDialog,
   PageHeader,
   Toast,
+  toastKey,
 } from "~/components/ui";
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -47,6 +49,8 @@ export async function action({ request }: Route.ActionArgs) {
   const admin = await requireAdmin(request);
   const guard = mutationGuard(request);
   if (guard) return guard;
+  const limited = await adminMutationLimit(admin);
+  if (limited) return limited;
 
   const form = await request.formData().catch(() => null);
   if (!form) return fail("درخواست نامعتبر است.");
@@ -176,7 +180,8 @@ export default function AdminAdmins({
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<AdminListItem | null>(null);
   const [deleting, setDeleting] = useState<AdminListItem | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ id: number; text: string } | null>(null);
+  const noticeSeq = useRef(0);
 
   const fieldErrors =
     actionData && !actionData.ok ? actionData.fieldErrors : undefined;
@@ -204,15 +209,15 @@ export default function AdminAdmins({
       />
 
       {actionData?.ok ? (
-        <Toast tone="success">{actionData.message}</Toast>
+        <Toast key={toastKey(actionData)} tone="success">{actionData.message}</Toast>
       ) : null}
       {actionData && !actionData.ok ? (
-        <Toast key={actionData.error} tone="error" position="bottom-left" autoHideMs={7000}>
+        <Toast key={toastKey(actionData)} tone="error" position="bottom-left" autoHideMs={7000}>
           {actionData.error}
         </Toast>
       ) : null}
       {notice ? (
-        <Toast tone="success">{notice}</Toast>
+        <Toast key={`notice-${notice.id}`} tone="success">{notice.text}</Toast>
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -439,7 +444,7 @@ export default function AdminAdmins({
           open
           mode="create"
           onClose={() => setCreateOpen(false)}
-          onSuccess={(message) => setNotice(message)}
+          onSuccess={(message) => setNotice({ id: ++noticeSeq.current, text: message })}
         />
       ) : null}
 
@@ -450,7 +455,7 @@ export default function AdminAdmins({
           mode="edit"
           admin={editing}
           onClose={() => setEditing(null)}
-          onSuccess={(message) => setNotice(message)}
+          onSuccess={(message) => setNotice({ id: ++noticeSeq.current, text: message })}
         />
       ) : null}
 
@@ -459,7 +464,7 @@ export default function AdminAdmins({
           key={deleting.id}
           admin={deleting}
           onClose={() => setDeleting(null)}
-          onSuccess={(message) => setNotice(message)}
+          onSuccess={(message) => setNotice({ id: ++noticeSeq.current, text: message })}
         />
       ) : null}
     </div>
@@ -609,7 +614,7 @@ function CredentialsModal({
         </Field>
 
         {result && !result.ok ? (
-          <Toast key={result.error} tone="error" position="bottom-left" autoHideMs={7000}>
+          <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
             {result.error}
           </Toast>
         ) : null}
@@ -663,7 +668,7 @@ function DeleteAdminModal({
           می‌شوند. این عملیات قابل بازگشت نیست.
         </Alert>
         {result && !result.ok ? (
-          <Toast key={result.error} tone="error" position="bottom-left" autoHideMs={7000}>
+          <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
             {result.error}
           </Toast>
         ) : null}

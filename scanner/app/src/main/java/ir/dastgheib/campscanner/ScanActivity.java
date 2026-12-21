@@ -22,7 +22,6 @@ import com.journeyapps.barcodescanner.DefaultDecoderFactory;
 import org.json.JSONObject;
 
 import java.util.Arrays;
-import java.util.Collections;
 
 /**
  * The scanner screen: camera fills the frame and never goes away.
@@ -104,9 +103,8 @@ public class ScanActivity extends AppCompatActivity {
         dismissButton.setOnClickListener(v -> dismissPanel());
         logoutButton.setOnClickListener(v -> logout());
 
-        if (hasCameraPermission()) {
-            // preview resumes in onResume
-        } else {
+        // The preview resumes in onResume once the permission is granted.
+        if (!hasCameraPermission()) {
             ActivityCompat.requestPermissions(this,
                     new String[]{Manifest.permission.CAMERA}, CAMERA_REQUEST);
         }
@@ -235,7 +233,7 @@ public class ScanActivity extends AppCompatActivity {
             }
             if (body == null || !body.optBoolean("ok", false)) {
                 messageView.setText(error != null ? error : getString(R.string.err_network));
-                messageView.setTextColor(getResources().getColor(R.color.danger));
+                messageView.setTextColor(ContextCompat.getColor(this, R.color.danger));
                 messageView.setVisibility(View.VISIBLE);
                 punchButton.setEnabled(true);
                 punchButton.setText(actionLabel);
@@ -243,7 +241,7 @@ public class ScanActivity extends AppCompatActivity {
             }
 
             messageView.setText(body.optString("message", ""));
-            messageView.setTextColor(getResources().getColor(R.color.success));
+            messageView.setTextColor(ContextCompat.getColor(this, R.color.success));
             messageView.setVisibility(View.VISIBLE);
             punchButton.setText(R.string.completed);
             // Confirmation is up for a moment, then the camera is live again.

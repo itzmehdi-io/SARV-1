@@ -2,7 +2,7 @@
  * Attendance service. The implementation is split by concern under
  * `./attendance/`; this file keeps the original import path stable.
  */
-export { workDayFor, loadStudentState } from "./attendance/common";
+export { workDayFor, loadStudentState, autoCloseExpiredSessions } from "./attendance/common";
 export {
   loadPublicRows,
   getPublicPayload,

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  consumeBurstLimit,
   consumeRateLimit,
   refundRateLimit,
   resetAllRateLimits,
@@ -15,6 +16,46 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   resetAllRateLimits();
+});
+
+describe("consumeBurstLimit", () => {
+  it("allows 3 triggers in 3 seconds, then blocks the 4th for 5 seconds", async () => {
+    const key = "admin-action:admin-1";
+    for (let i = 0; i < 3; i += 1) {
+      const result = await consumeBurstLimit(key);
+      expect(result.allowed).toBe(true);
+      expect(result.remaining).toBe(2 - i);
+    }
+
+    const blocked = await consumeBurstLimit(key);
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.retryAfterMs).toBe(5_000);
+
+    vi.advanceTimersByTime(4_999);
+    const stillBlocked = await consumeBurstLimit(key);
+    expect(stillBlocked.allowed).toBe(false);
+    expect(stillBlocked.retryAfterMs).toBe(1);
+
+    vi.advanceTimersByTime(1);
+    expect((await consumeBurstLimit(key)).allowed).toBe(true);
+  });
+
+  it("keeps showing feedback for clicks spaced 1 second or more apart", async () => {
+    const key = "admin-action:steady";
+    for (let i = 0; i < 8; i += 1) {
+      expect((await consumeBurstLimit(key)).allowed).toBe(true);
+      vi.advanceTimersByTime(1_000);
+    }
+  });
+
+  it("tracks burst limits per key and clears them on reset", async () => {
+    for (let i = 0; i < 4; i += 1) await consumeBurstLimit("burst:a");
+    expect((await consumeBurstLimit("burst:a")).allowed).toBe(false);
+    expect((await consumeBurstLimit("burst:b")).allowed).toBe(true);
+
+    resetAllRateLimits();
+    expect((await consumeBurstLimit("burst:a")).allowed).toBe(true);
+  });
 });
 
 describe("consumeRateLimit", () => {

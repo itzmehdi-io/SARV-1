@@ -171,7 +171,7 @@ export async function punchStudent(
           date,
         };
       }
-      if (nowMinutes >= clockToMinutes(workDay.end)) {
+      if (nowMinutes > clockToMinutes(workDay.end)) {
         return {
           ok: false,
           error: "ساعت کاری امروز به اتمام رسیده است.",

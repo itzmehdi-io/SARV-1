@@ -41,6 +41,7 @@ import {
   PageHeader,
   Steps,
   Toast,
+  toastKey,
   cn,
 } from "~/components/ui";
 import { AuthLayout } from "~/components/auth-layout";
@@ -228,7 +229,11 @@ export function MembershipPage({
   const [preview, setPreview] = useState<string | null>(null);
   const [compressing, setCompressing] = useState(false);
   const [clientError, setClientError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
+  // Occurrence ids so a repeated identical success message remounts its toast.
+  const [success, setSuccess] = useState<{ id: number; text: string } | null>(
+    null,
+  );
+  const toastSeq = useRef(0);
   const [searchParams, setSearchParams] = useSearchParams();
   const [paymentNotice] = useState<string | null>(
     newPayment
@@ -287,7 +292,10 @@ export function MembershipPage({
       setSubmitted(null);
     }
     if (latest?.status === "approved") {
-      setSuccess("درخواست شما با موفقیت تایید شد");
+      setSuccess({
+        id: ++toastSeq.current,
+        text: "درخواست شما با موفقیت تایید شد",
+      });
     } else if (latest?.status !== "pending") {
       setSuccess(null);
     }
@@ -325,7 +333,10 @@ export function MembershipPage({
     if (data.ok) {
       fileJob.current += 1;
       setCompressing(false);
-      setSuccess(data.message ?? "درخواست ثبت شد.");
+      setSuccess({
+        id: ++toastSeq.current,
+        text: data.message ?? "درخواست ثبت شد.",
+      });
       if (seatNo) setSubmitted({ seatNo, hall: hallName });
       setNote("");
       setFile(null);
@@ -495,6 +506,17 @@ export function MembershipPage({
     (cancelFetcher.data && !cancelFetcher.data.ok
       ? cancelFetcher.data.error
       : null);
+  // Key the toast by the source object: repeating the exact same server error
+  // (new fetcher result, same text) must remount the toast. Client errors are
+  // cleared at the start of every attempt, so their toast unmounts in between
+  // and the plain string is a stable key.
+  const errorToastKey = clientError
+    ? clientError
+    : data && !data.ok
+      ? toastKey(data)
+      : cancelFetcher.data && !cancelFetcher.data.ok
+        ? toastKey(cancelFetcher.data)
+        : null;
 
   const selectedSeatDisabled = seatNo ? isDisabledHallSeat(seatNo) : false;
   const selectedSeatInvalid = seatNo != null && !isAllowedSeat(seatNo);
@@ -632,15 +654,15 @@ export function MembershipPage({
       ) : null}
 
       {success ? (
-        <Toast key={success} tone="success" position="bottom-left">
-          {success}
+        <Toast key={`membership-success-${success.id}`} tone="success" position="bottom-left">
+          {success.text}
         </Toast>
       ) : null}
 
       {error &&
       error !== DISABLED_HALL_MESSAGE &&
       error !== SEAT_NOT_ALLOWED_MESSAGE ? (
-        <Toast key={error} tone="error" position="bottom-left" autoHideMs={7000}>
+        <Toast key={errorToastKey ?? error} tone="error" position="bottom-left" autoHideMs={7000}>
           {error}
         </Toast>
       ) : null}

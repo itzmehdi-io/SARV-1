@@ -3,7 +3,7 @@ import { useFetcher } from "react-router";
 import { formatJalali, localTimeString } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
 import type { ActionResult } from "~/shared/types";
-import { Alert, Button, Field, Modal, Toast, cn } from "./ui";
+import { Button, Field, Modal, Toast, toastKey, cn } from "./ui";
 import { Icon } from "./icons";
 import { TimeInput24 } from "./time-input-24";
 
@@ -39,7 +39,18 @@ export function QuickAttendanceModal({
 }) {
   const fetcher = useFetcher<ActionResult>();
   const busy = fetcher.state !== "idle";
-  const isExit = Boolean(openSession);
+  // Snapshot the session when the dialog opens. After a successful submit the
+  // route loaders revalidate while the dialog is still closing; without the
+  // snapshot a freshly created entry would turn this same dialog into the exit
+  // form before it disappears.
+  const sessionRef = useRef<{ id: string; entryTime: string } | null>(null);
+  const wasOpen = useRef(false);
+  if (open && !wasOpen.current) {
+    sessionRef.current = openSession ?? null;
+  }
+  wasOpen.current = open;
+  const activeSession = open ? sessionRef.current : null;
+  const isExit = Boolean(activeSession);
   const [result, setResult] = useState<ActionResult | null>(null);
   const awaiting = useRef(false);
   const baseline = useRef<ActionResult | undefined>(undefined);
@@ -52,13 +63,14 @@ export function QuickAttendanceModal({
   useEffect(() => {
     if (!open) return;
     const now = localTimeString(new Date(), timeZone);
+    const session = sessionRef.current;
     setMode("now");
     setCurrentTime(now);
-    setEntryTime(openSession ? openSession.entryTime : now);
-    setExitTime(openSession ? now : "");
+    setEntryTime(session ? session.entryTime : now);
+    setExitTime(session ? now : "");
     setResult(null);
     awaiting.current = false;
-  }, [open, student?.id, openSession?.id, openSession?.entryTime, timeZone]);
+  }, [open, student?.id, timeZone]);
 
   useEffect(() => {
     if (!awaiting.current) return;
@@ -67,8 +79,8 @@ export function QuickAttendanceModal({
     awaiting.current = false;
     setResult(data);
     if (data.ok) {
-      onDone?.();
       onClose();
+      onDone?.();
     }
   }, [fetcher.state, fetcher.data, onDone, onClose]);
 
@@ -77,20 +89,20 @@ export function QuickAttendanceModal({
 
   function submit() {
     if (busy) return;
-    if (openSession && mode === "manual" && !exitTime.trim()) {
+    if (activeSession && mode === "manual" && !exitTime.trim()) {
       setResult({ ok: false, error: "ساعت خروج را وارد کنید." });
       return;
     }
     awaiting.current = true;
     baseline.current = fetcher.data;
     setResult(null);
-    if (openSession) {
+    if (activeSession) {
       if (mode === "now") {
         fetcher.submit(
           {
             intent: "update",
-            id: openSession.id,
-            entryTime: openSession.entryTime,
+            id: activeSession.id,
+            entryTime: activeSession.entryTime,
             // Empty exitTime plus exitNow lets the server stamp its own clock.
             exitTime: "",
             exitNow: "1",
@@ -101,8 +113,8 @@ export function QuickAttendanceModal({
         fetcher.submit(
           {
             intent: "update",
-            id: openSession.id,
-            entryTime: openSession.entryTime,
+            id: activeSession.id,
+            entryTime: activeSession.entryTime,
             exitTime: exitTime.trim(),
           },
           { method: "post", action: "/admin/attendance" },
@@ -121,8 +133,6 @@ export function QuickAttendanceModal({
       { method: "post", action: "/admin/attendance" },
     );
   }
-
-  const error = result && !result.ok ? result.error : null;
 
   return (
     <Modal
@@ -150,12 +160,12 @@ export function QuickAttendanceModal({
       }
     >
       <div className="space-y-4">
-        {isExit && openSession ? (
+        {isExit && activeSession ? (
           <div className="flex items-center justify-between gap-3 rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-2.5">
             <div>
               <p className="text-[0.625rem] text-ink-500">ساعت ورود ثبت‌شده</p>
               <p className="mt-0.5 text-sm font-extrabold text-ink-800 tabular">
-                {toPersianDigits(openSession.entryTime)}
+                {toPersianDigits(activeSession.entryTime)}
               </p>
             </div>
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-card text-success-600 ring-1 ring-ink-200">
@@ -267,9 +277,9 @@ export function QuickAttendanceModal({
             : "در حالت «زمان حال»، زمان لحظه ذخیره ثبت می‌شود. برای ثبت زمان دیگر، «زمان دستی» را انتخاب کن."}
         </p>
 
-        {error ? (
-          <Toast key={error} tone="error" position="bottom-left" autoHideMs={7000}>
-            {error}
+        {result && !result.ok ? (
+          <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
+            {result.error}
           </Toast>
         ) : null}
       </div>
