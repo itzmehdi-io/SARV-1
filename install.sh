@@ -48,7 +48,7 @@ while [ $# -gt 0 ]; do
     --port)     PORT="${2:?--port needs a value}"; shift 2 ;;
     --no-cert)  NO_CERT=1; shift ;;
     --skip-deps) SKIP_DEPS=1; shift ;;
-    -h|--help)  sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help)  awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "$0"; exit 0 ;;
     *) die "unknown option: $1 (try --help)" ;;
   esac
 done

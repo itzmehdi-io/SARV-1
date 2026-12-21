@@ -376,8 +376,14 @@ cmd_doctor() {
     "$NODE_BIN is a symlink or missing — camp setup fixes this"
   check "nginx running" \
     "$(systemctl is-active --quiet nginx && echo 1 || echo 0)" "systemctl start nginx"
-  check "vhost enabled" \
-    "$([ -L "$NGINX_LINK" ] && echo 1 || echo 0)" "camp setup --domain <name>"
+  # The vhost may have been written by `camp setup` or by hand; what matters is
+  # that some enabled server block actually answers for this server's origin.
+  local unit_file="/etc/systemd/system/$UNIT" origin domain=""
+  origin="$(grep -oP '(?<=^Environment=PUBLIC_ORIGIN=).*' "$unit_file" 2>/dev/null || true)"
+  domain="$(domain_of "${origin:-}")"
+  check "nginx serves ${domain:-<origin>}" \
+    "$(if [ -n "$domain" ] && grep -qs "server_name.*$domain" /etc/nginx/sites-enabled/* 2>/dev/null; then echo 1; else echo 0; fi)" \
+    "camp setup --domain $domain"
   check "database writable by $SERVICE_USER" \
     "$([ -O "$REPO_DIR/data" ] || [ "$(stat -c %U "$REPO_DIR/data" 2>/dev/null)" = "$SERVICE_USER" ] && echo 1 || echo 0)" \
     "chown -R $SERVICE_USER:$SERVICE_USER $REPO_DIR/data"
@@ -397,12 +403,14 @@ cmd_doctor() {
     check "certificate valid for $days more day(s)" \
       "$([ "$days" -gt "$left" ] && echo 1 || echo 0)" "camp cert"
   fi
-
   [ "$bad" -eq 0 ] && log "no problems found" || return 1
 }
 
 cmd_help() {
-  sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+  # Print the leading comment block only — everything from line 2 up to the
+  # first line that is not a comment. A fixed line range would eventually run
+  # past the header into executable code.
+  awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "$0"
 }
 
 # ---------------------------------------------------------------- dispatch ---

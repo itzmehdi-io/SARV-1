@@ -2,7 +2,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Db, SqliteDb } from "./sqlite";
-import { encryptSecret } from "../password-vault";
+// `.ts` is required: scripts/migrate.ts runs under plain `node`, which does
+// not resolve extensionless specifiers the way the Vite build does.
+import { encryptSecret } from "../password-vault.ts";
 
 /**
  * Applies the project's plain-SQL migrations to any `Db` implementation.
