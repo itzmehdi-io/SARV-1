@@ -1,5 +1,8 @@
 # Canonical copy of /etc/systemd/system/camp-attendance.service.
-# After changing it: systemctl daemon-reload && systemctl restart camp-attendance
+# Runs as the unprivileged `camp-attendance` system user:
+#   useradd --system --home /srv/camp-attendance --shell /usr/sbin/nologin camp-attendance
+#   chown -R camp-attendance:camp-attendance /srv/camp-attendance/data
+# After changing this file: systemctl daemon-reload && systemctl restart camp-attendance
 [Unit]
 Description=camp-attendance - campus attendance system
 Documentation=https://github.com/mhm-hossein/camp-attendance
@@ -8,12 +11,16 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+User=camp-attendance
+Group=camp-attendance
 WorkingDirectory=/srv/camp-attendance
 Environment=NODE_ENV=production
 Environment=HOST=127.0.0.1
 Environment=PORT=3000
 Environment=DATABASE_PATH=/srv/camp-attendance/data/camp-attendance.db
-ExecStart=/usr/local/bin/node server.mjs
+# PUBLIC_ORIGIN pins the origin used by the CSRF guard and printed links:
+# Environment=PUBLIC_ORIGIN=https://rendan.pannexo.ir
+ExecStart=/usr/bin/env node server.mjs
 Restart=always
 RestartSec=3
 LimitNOFILE=65535
@@ -24,6 +31,17 @@ SyslogIdentifier=camp-attendance
 # Listens on 127.0.0.1:3000 only; nginx is the single public entry point.
 NoNewPrivileges=yes
 PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0077
+ReadWritePaths=/srv/camp-attendance/data
 
 [Install]
 WantedBy=multi-user.target

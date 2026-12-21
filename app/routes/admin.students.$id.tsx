@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, redirect, useFetcher, useLocation, useNavigate, useRevalidator } from "react-router";
 import { requireAdmin, mutationGuard, adminMutationLimit, fail, zodFieldErrors } from "~/.server/guards";
 import { clientIp } from "~/.server/session";
+import { publicOrigin } from "~/.server/origin";
 import {
   deleteStudent,
   getStudent,
@@ -77,7 +78,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!student) throw new Response("عضو پیدا نشد", { status: 404 });
   const cardToken =
     student.seatNo > 0 ? await ensureCardToken(student.id) : null;
-  const origin = new URL(request.url).origin;
+  const origin = publicOrigin(request);
   return {
     // Only the primary admin may see a member's initial password.
     student: admin.isPrimary
@@ -309,7 +310,12 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
 
   const actionMessage =
     actionData && actionData.ok ? actionData.message : undefined;
-  const actionError = actionData && !actionData.ok ? actionData.error : undefined;
+  const actionError =
+    actionData &&
+    !actionData.ok &&
+    !("intent" in actionData && actionData.intent === "update")
+      ? actionData.error
+      : undefined;
   const [actionSeq, setActionSeq] = useState(0);
   useEffect(() => {
     if (actionData) setActionSeq((value) => value + 1);
@@ -321,6 +327,17 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
     if (!target) return;
     target.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [location.hash, location.key]);
+
+  useEffect(() => {
+    // A different member is a different page: drop any dialog state that
+    // belongs to the previous one.
+    setConfirm(null);
+    setPaymentOpen(false);
+    setMembershipOpen(false);
+    setPunchOpen(false);
+    setAccountResult(null);
+    setAccountNotice(null);
+  }, [student.id]);
 
   useEffect(() => {
     if (!awaitingAccount.current) return;
@@ -783,6 +800,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
         <CardHeader title="ویرایش اطلاعات" icon="edit" />
         <div className="p-3 sm:p-4">
           <StudentForm
+            key={`${student.id}:${JSON.stringify(values)}`}
             mode="edit"
             values={values}
             settings={settings}
@@ -791,6 +809,12 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
                 ? actionData.fieldErrors
                 : undefined
             }
+            error={
+              actionData && !actionData.ok && "intent" in actionData && actionData.intent === "update"
+                ? actionData.error
+                : undefined
+            }
+            errorKey={actionData ? toastKey(actionData) : undefined}
           />
         </div>
       </Card>

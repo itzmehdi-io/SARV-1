@@ -5,36 +5,6 @@ import { getSettings } from "./services/settings";
 import { randomToken, sha256Hex } from "./password";
 import { clientIpFromHeaders } from "./client-ip";
 
-type SessionRow = {
-  id: string;
-  role: string;
-  subject_id: string;
-  created_at: string;
-  expires_at: string;
-};
-
-type StudentSessionRow = {
-  id: string;
-  national_id: string;
-  first_name: string;
-  last_name: string;
-  seat_no: number;
-  is_active: number;
-  username: string;
-  is_default_password: number;
-  membership_start: string | null;
-  membership_end: string | null;
-  card_token: string | null;
-};
-
-type AdminSessionRow = {
-  id: string;
-  username: string;
-  display_name: string;
-  role: string;
-  is_active: number;
-};
-
 export function readCookie(request: Request, name: string): string | null {
   const header = request.headers.get("Cookie");
   if (!header) return null;
@@ -156,42 +126,70 @@ export async function getSessionUser(
   const token = readCookie(request, SESSION_COOKIE);
   if (!token) return null;
   const sessionId = await sha256Hex(token);
+  const nowIso = new Date().toISOString();
 
-  const session = await env.DB.prepare(
-    "SELECT id, role, subject_id, created_at, expires_at FROM sessions WHERE id = ?",
+  // One join resolves the session and its subject (student or admin) instead
+  // of a session query followed by a second role query.
+  const row = await env.DB.prepare(
+    `SELECT se.role, se.expires_at,
+            s.id AS student_id, s.national_id, s.first_name, s.last_name,
+            s.seat_no, s.is_active AS student_active,
+            s.membership_start, s.membership_end, s.card_token,
+            a.username AS student_username, a.is_default_password,
+            ad.id AS admin_id, ad.username AS admin_username,
+            ad.display_name AS admin_display_name, ad.role AS admin_role,
+            ad.is_active AS admin_active
+     FROM sessions se
+     LEFT JOIN students s
+       ON se.role = 'student' AND s.id = se.subject_id
+     LEFT JOIN student_accounts a
+       ON se.role = 'student' AND a.student_id = s.id
+     LEFT JOIN admins ad
+       ON se.role = 'admin' AND ad.id = se.subject_id
+     WHERE se.id = ?`,
   )
     .bind(sessionId)
-    .first<SessionRow>();
-  if (!session) return null;
+    .first<{
+      role: string;
+      expires_at: string;
+      student_id: string | null;
+      national_id: string | null;
+      first_name: string | null;
+      last_name: string | null;
+      seat_no: number | null;
+      student_active: number | null;
+      membership_start: string | null;
+      membership_end: string | null;
+      card_token: string | null;
+      student_username: string | null;
+      is_default_password: number | null;
+      admin_id: string | null;
+      admin_username: string | null;
+      admin_display_name: string | null;
+      admin_role: string | null;
+      admin_active: number | null;
+    }>();
+  if (!row) return null;
 
-  if (new Date(session.expires_at).getTime() <= Date.now()) {
+  if (new Date(row.expires_at).getTime() <= Date.now()) {
     await env.DB.prepare("DELETE FROM sessions WHERE id = ?")
       .bind(sessionId)
       .run();
     return null;
   }
 
-  if (session.role === "student") {
-    const row = await env.DB.prepare(
-      `SELECT s.id, s.national_id, s.first_name, s.last_name, s.seat_no, s.is_active,
-              s.membership_start, s.membership_end, s.card_token,
-              a.username, a.is_default_password
-       FROM students s
-       JOIN student_accounts a ON a.student_id = s.id
-       WHERE s.id = ?`,
-    )
-      .bind(session.subject_id)
-      .first<StudentSessionRow>();
-    if (!row || !row.is_active) return null;
+  if (row.role === "student") {
+    if (!row.student_id || !row.student_active) return null;
+    await touchSession(sessionId, nowIso);
     return {
       role: "student",
       sessionId,
-      studentId: row.id,
-      username: row.username,
-      firstName: row.first_name,
-      lastName: row.last_name,
-      nationalId: row.national_id,
-      seatNo: row.seat_no,
+      studentId: row.student_id,
+      username: row.student_username ?? "",
+      firstName: row.first_name ?? "",
+      lastName: row.last_name ?? "",
+      nationalId: row.national_id ?? "",
+      seatNo: row.seat_no ?? 0,
       isDefaultPassword: Boolean(row.is_default_password),
       membershipStart: row.membership_start,
       membershipEnd: row.membership_end,
@@ -199,23 +197,41 @@ export async function getSessionUser(
     };
   }
 
-  if (session.role === "admin") {
-    const row = await env.DB.prepare(
-      "SELECT id, username, display_name, role, is_active FROM admins WHERE id = ?",
-    )
-      .bind(session.subject_id)
-      .first<AdminSessionRow>();
-    if (!row || !row.is_active) return null;
+  if (row.role === "admin") {
+    if (!row.admin_id || !row.admin_active) return null;
+    await touchSession(sessionId, nowIso);
     return {
       role: "admin",
       sessionId,
-      adminId: row.id,
-      username: row.username,
-      displayName: row.display_name,
-      adminRole: row.role,
-      isPrimary: row.role === "owner",
+      adminId: row.admin_id,
+      username: row.admin_username ?? "",
+      displayName: row.admin_display_name ?? "",
+      adminRole: row.admin_role ?? "admin",
+      isPrimary: row.admin_role === "owner",
     };
   }
 
   return null;
+}
+
+/**
+ * Records activity on the session, throttled to once every five minutes so a
+ * polling board does not turn every request into a write. Failures are
+ * ignored: last-seen is diagnostics, never an authorization input.
+ */
+const LAST_SEEN_WRITE_INTERVAL_MS = 5 * 60 * 1000;
+async function touchSession(sessionId: string, nowIso: string): Promise<void> {
+  try {
+    const threshold = new Date(
+      Date.now() - LAST_SEEN_WRITE_INTERVAL_MS,
+    ).toISOString();
+    await env.DB.prepare(
+      `UPDATE sessions SET last_seen_at = ?
+       WHERE id = ? AND (last_seen_at IS NULL OR last_seen_at < ?)`,
+    )
+      .bind(nowIso, sessionId, threshold)
+      .run();
+  } catch (error) {
+    console.error("session touch failed", error);
+  }
 }

@@ -1,6 +1,7 @@
 import type { Route } from "./+types/admin";
 import { Outlet } from "react-router";
 import { requireAdmin } from "~/.server/guards";
+import { publicOrigin } from "~/.server/origin";
 import { getSettings } from "~/.server/services/settings";
 import { getPendingRequestCount } from "~/.server/services/registrations";
 import { getPendingPunchCount } from "~/.server/services/attendance";
@@ -25,7 +26,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   ]);
   // Sample membership card shown on the admin guide's card slide: the real
   // redesigned card, filled with demo holder data.
-  const origin = new URL(request.url).origin;
+  const origin = publicOrigin(request);
   const sampleToken = "000123456789000123456789";
   const sampleCard: OnboardingCard = {
     firstName: "عضو",

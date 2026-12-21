@@ -1164,18 +1164,14 @@
     color: var(--color-cypress-900);
   }
 
-  :focus-visible {
-    outline: none;
-  }
-
-  /* پیوندها نشانگر فوکوس اختصاصی ندارند؛ برای دسترسی‌پذیری با کیبورد اضافه می‌شود. */
+  /* کیبورد همیشه باید نشانگر فوکوس ببیند؛ حذف سراسری outline باعث می‌شد
+     ورودی‌ها، چک‌باکس‌ها و کنترل‌های سفارشی بدون نشانگر بمانند. */
   a:focus-visible,
   button:focus-visible,
   [role="button"]:focus-visible,
   summary:focus-visible {
     outline: 2px solid var(--color-cypress-600);
     outline-offset: 2px;
-    border-radius: 0.375rem;
   }
 }
 

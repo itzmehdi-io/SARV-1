@@ -2,6 +2,7 @@ import type { Route } from "./+types/me.password";
 import { requireStudent, mutationGuard, fail, readJson, zodFieldErrors } from "~/.server/guards";
 import { env } from "~/.server/env";
 import { hashPassword, verifyPassword } from "~/.server/password";
+import { encryptSecret } from "~/.server/password-vault";
 import { clientIp, revokeSessionsFor } from "~/.server/session";
 import { consumeRateLimit } from "~/.server/realtime/rate-limit";
 import { passwordChangeSchema } from "~/shared/schemas";
@@ -46,12 +47,14 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   const hash = await hashPassword(parsed.data.newPassword);
+  const secret = encryptSecret(parsed.data.newPassword);
   await env.DB.prepare(
     `UPDATE student_accounts
-     SET password_hash = ?, password_plain = NULL, is_default_password = 0, password_changed_at = ?
+     SET password_hash = ?, password_secret = ?, password_plain = NULL,
+         is_default_password = 0, password_changed_at = ?
      WHERE student_id = ?`,
   )
-    .bind(hash, new Date().toISOString(), user.studentId)
+    .bind(hash, secret, new Date().toISOString(), user.studentId)
     .run();
 
   await revokeSessionsFor("student", user.studentId, user.sessionId);

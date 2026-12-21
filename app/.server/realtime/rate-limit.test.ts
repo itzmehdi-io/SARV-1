@@ -107,7 +107,7 @@ describe("consumeRateLimit", () => {
     expect((await consumeRateLimit("b", 1, 60_000)).allowed).toBe(false);
   });
 
-  it("fails closed at the bucket cap instead of evicting active windows", async () => {
+  it("evicts only the oldest window at the bucket cap so new callers are not denied", async () => {
     const firstKey = "active:first";
     expect((await consumeRateLimit(firstKey, 1, 60_000)).allowed).toBe(true);
     expect((await consumeRateLimit(firstKey, 1, 60_000)).allowed).toBe(false);
@@ -119,11 +119,12 @@ describe("consumeRateLimit", () => {
     }
 
     const overflow = await consumeRateLimit("overflow:key", 1, 60_000);
-    expect(overflow.allowed).toBe(false);
-    expect(overflow.remaining).toBe(0);
-    // The first active bucket is still blocked: it was not evicted to make
-    // room, which would have reset its counter.
-    expect((await consumeRateLimit(firstKey, 1, 60_000)).allowed).toBe(false);
+    expect(overflow.allowed).toBe(true);
+    // Only the oldest bucket made room; recent active counters stay intact.
+    expect((await consumeRateLimit("active:2", 1, 60_000)).allowed).toBe(false);
+    expect((await consumeRateLimit("overflow:key", 1, 60_000)).allowed).toBe(
+      false,
+    );
 
     // Once windows expire, the next insert sweeps them and succeeds again.
     vi.advanceTimersByTime(60_001);

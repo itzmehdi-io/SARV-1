@@ -1,7 +1,8 @@
 import jalaali from "jalaali-js";
 
 const { jalaaliMonthLength, toGregorian, toJalaali } = jalaali;
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   formatJalali,
   formatJalaliMonth,
@@ -42,6 +43,7 @@ export function JalaliDatePicker({
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const popoverId = useId();
 
   const todayValue =
     today ?? todayLocalDate(Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -62,12 +64,63 @@ export function JalaliDatePicker({
   }, [open]);
 
   const close = useCallback(() => setOpen(false), []);
+  const closeAndRestoreFocus = useCallback(() => {
+    setOpen(false);
+    triggerRef.current?.focus({ preventScroll: true });
+  }, []);
   useDismissable({
     open,
     onClose: close,
     triggerRef,
     floatingRef: popoverRef,
   });
+
+  // Move focus into the calendar when it opens so keyboard users land on the
+  // selected day (or today) instead of staying on the trigger while the
+  // dialog is open behind it.
+  useEffect(() => {
+    if (!open) return;
+    const frame = window.requestAnimationFrame(() => {
+      const panel = popoverRef.current;
+      if (!panel) return;
+      const target =
+        panel.querySelector<HTMLElement>('[data-day][aria-pressed="true"]') ??
+        panel.querySelector<HTMLElement>('[data-day][aria-current="date"]') ??
+        panel.querySelector<HTMLElement>("[data-day]");
+      (target ?? panel).focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [open]);
+
+  // Keep Tab inside the non-modal calendar popover; Escape is handled by
+  // `useDismissable`, which also returns focus to the trigger.
+  function onPopoverKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "Tab") return;
+    const panel = popoverRef.current;
+    if (!panel) return;
+    const focusables = Array.from(
+      panel.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((element) => element.getClientRects().length > 0);
+    if (focusables.length === 0) {
+      event.preventDefault();
+      return;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = document.activeElement as HTMLElement | null;
+    const inside = Boolean(active && panel.contains(active));
+    if (event.shiftKey) {
+      if (!inside || active === first || active === panel) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else if (!inside || active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
 
   // Fixed-position portal: never clipped by scrolling modals or cards.
   const position = useFloatingPosition({
@@ -124,7 +177,7 @@ export function JalaliDatePicker({
     const g = toGregorian(view.jy, view.jm, day);
     const dateString = `${g.gy}-${String(g.gm).padStart(2, "0")}-${String(g.gd).padStart(2, "0")}`;
     onChange(dateString);
-    setOpen(false);
+    closeAndRestoreFocus();
   }
 
   const navButton =
@@ -146,6 +199,7 @@ export function JalaliDatePicker({
         )}
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-controls={open ? popoverId : undefined}
       >
         <span
           className={cn(
@@ -172,11 +226,14 @@ export function JalaliDatePicker({
         <Portal>
           <div
             ref={popoverRef}
+            id={popoverId}
             dir="rtl"
             role="dialog"
             aria-label="انتخاب تاریخ"
+            tabIndex={-1}
+            onKeyDown={onPopoverKeyDown}
             style={position ?? { position: "fixed", top: -9999, left: -9999 }}
-            className="fade-in z-popover w-[304px] max-w-[calc(100vw-16px)] rounded-xl border border-ink-200 bg-popover p-3 text-popover-foreground shadow-pop"
+            className="fade-in z-popover w-[304px] max-w-[calc(100vw-16px)] rounded-xl border border-ink-200 bg-popover p-3 text-popover-foreground shadow-pop outline-none"
           >
             <div className="mb-2 flex items-center justify-between gap-1">
               <button
@@ -226,8 +283,9 @@ export function JalaliDatePicker({
                   key={`${day}-${index}`}
                   className="py-1 text-[0.6875rem] font-semibold text-ink-500"
                   title={PERSIAN_WEEKDAYS[index]}
+                  aria-label={PERSIAN_WEEKDAYS[index]}
                 >
-                  {day}
+                  <span aria-hidden="true">{day}</span>
                 </span>
               ))}
               {Array.from({ length: days.offset }).map((_, index) => (
@@ -244,12 +302,17 @@ export function JalaliDatePicker({
                   todayJ.jy === view.jy &&
                   todayJ.jm === view.jm &&
                   todayJ.jd === day;
+                const g = toGregorian(view.jy, view.jm, day);
+                const dateString = `${String(g.gy).padStart(4, "0")}-${String(g.gm).padStart(2, "0")}-${String(g.gd).padStart(2, "0")}`;
                 return (
                   <button
                     key={day}
                     type="button"
+                    data-day={day}
                     onClick={() => selectDay(day)}
+                    aria-label={formatJalali(dateString, "weekday")}
                     aria-pressed={isSelected || undefined}
+                    aria-current={isToday ? "date" : undefined}
                     className={cn(
                       "flex h-8 items-center justify-center rounded-lg text-xs font-semibold transition-colors",
                       isSelected
@@ -270,7 +333,7 @@ export function JalaliDatePicker({
                 type="button"
                 onClick={() => {
                   onChange(todayValue);
-                  setOpen(false);
+                  closeAndRestoreFocus();
                 }}
                 className="rounded-lg px-2 py-1 text-[0.6875rem] font-bold text-brand-700 transition-colors hover:bg-brand-50"
               >
@@ -281,7 +344,7 @@ export function JalaliDatePicker({
                   type="button"
                   onClick={() => {
                     onChange("");
-                    setOpen(false);
+                    closeAndRestoreFocus();
                   }}
                   className="rounded-lg px-2 py-1 text-[0.6875rem] font-medium text-ink-500 transition-colors hover:bg-ink-100"
                 >

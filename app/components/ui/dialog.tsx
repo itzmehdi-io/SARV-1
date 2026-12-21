@@ -2,7 +2,6 @@ import {
   useEffect,
   useId,
   useRef,
-  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
 import { Icon, type IconName } from "../icons";
@@ -18,6 +17,10 @@ function modalFocusables(panel: HTMLElement): HTMLElement[] {
     (element) => element.getClientRects().length > 0,
   );
 }
+
+/** Open dialogs in mount order; only the top one reacts to Esc and Tab. */
+const modalStack: symbol[] = [];
+let modalIdSeq = 0;
 
 /**
  * Dialog primitive. Rendered through the overlay portal at the modal layer,
@@ -73,9 +76,12 @@ export function Modal({
     const previousFocus = document.activeElement as HTMLElement | null;
 
     const timer = window.setTimeout(() => {
-      if (initialFocus === "none") return;
       const panel = panelRef.current;
       if (!panel) return;
+      if (initialFocus === "none") {
+        panel.focus({ preventScroll: true });
+        return;
+      }
       const items = modalFocusables(panel);
       const target =
         initialFocus === "last" ? items[items.length - 1] : items[0];
@@ -84,45 +90,58 @@ export function Modal({
 
     return () => {
       window.clearTimeout(timer);
-      previousFocus?.focus?.({ preventScroll: true });
+      if (previousFocus?.isConnected) {
+        previousFocus.focus({ preventScroll: true });
+      }
     };
   }, [open, initialFocus]);
 
   useEffect(() => {
     if (!open) return;
+    const token = Symbol(`modal-${++modalIdSeq}`);
+    modalStack.push(token);
+
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      if (busyRef.current || !dismissibleRef.current) return;
-      onCloseRef.current();
+      if (modalStack[modalStack.length - 1] !== token) return;
+      if (event.key === "Escape") {
+        if (busyRef.current || !dismissibleRef.current) return;
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const panel = panelRef.current;
+      if (!panel) return;
+      const items = modalFocusables(panel);
+      if (items.length === 0) {
+        event.preventDefault();
+        panel.focus({ preventScroll: true });
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      const inside = Boolean(active && panel.contains(active));
+      if (event.shiftKey) {
+        if (!inside || active === first || active === panel) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (!inside || active === last || active === panel) {
+        event.preventDefault();
+        first.focus();
+      }
     };
+
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      const index = modalStack.indexOf(token);
+      if (index >= 0) modalStack.splice(index, 1);
+    };
   }, [open]);
 
   if (!open) return null;
-
-  const trapFocus = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "Tab") return;
-    const panel = panelRef.current;
-    if (!panel) return;
-    const items = modalFocusables(panel);
-    if (items.length === 0) {
-      event.preventDefault();
-      return;
-    }
-    const first = items[0];
-    const last = items[items.length - 1];
-    const active = document.activeElement as HTMLElement | null;
-    if (event.shiftKey) {
-      if (active === first || active === panel) {
-        event.preventDefault();
-        last.focus();
-      }
-    } else if (active === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  };
 
   const canDismiss = dismissible && !busy;
   const sizeClass =
@@ -154,7 +173,6 @@ export function Modal({
           aria-describedby={description ? descriptionId : undefined}
           aria-busy={busy || undefined}
           tabIndex={-1}
-          onKeyDown={trapFocus}
           className={cn(
             "fade-in relative max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl border border-ink-200 bg-card text-card-foreground shadow-modal outline-none sm:rounded-2xl",
             sizeClass,

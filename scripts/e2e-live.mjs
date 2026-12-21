@@ -12,8 +12,9 @@
  * The attendance change is made against *today's* board. The hub only sends an
  * incremental `upsert` for the date it is currently showing, so a fixture
  * pinned to a fixed date silently stops proving anything once the clock rolls
- * over — which is exactly how this test first failed. Whatever row it touches,
- * it puts back.
+ * over. When a member has no row today a temporary row is created and removed
+ * again; otherwise an approved open row is submitted unchanged, so a crash can
+ * never leave a real attendance record altered.
  */
 import { createRequire } from "node:module";
 import WebSocket from "ws";
@@ -50,9 +51,25 @@ function openSocket(origin = ORIGIN) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(WS_URL, {
       headers: origin === null ? {} : { Origin: origin },
+      handshakeTimeout: 8_000,
     });
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      ws.terminate();
+      reject(new Error("handshake timeout"));
+    }, 10_000);
     const received = [];
     const waiters = [];
+
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) reject(error);
+      else resolve(value);
+    };
 
     const deliver = (message) => {
       received.push(message);
@@ -76,16 +93,18 @@ function openSocket(origin = ORIGIN) {
       // Reported through `unexpected-response` below.
     });
     ws.on("unexpected-response", (_req, res) => {
-      reject(new Error(`unexpected-response:${res.statusCode}`));
+      finish(new Error(`unexpected-response:${res.statusCode}`));
+      ws.terminate();
     });
     ws.on("close", (code) => {
+      clearTimeout(timer);
       for (const waiter of waiters.splice(0)) {
         clearTimeout(waiter.timer);
         waiter.reject(new Error(`closed:${code}`));
       }
     });
     ws.on("open", () => {
-      resolve({
+      finish(null, {
         ws,
         received,
         send: (payload) => ws.send(JSON.stringify(payload)),
@@ -168,13 +187,21 @@ function findFreeStudent(date) {
   );
 }
 
+/** An approved, still-open first-session row with no later slot: a no-op
+ *  update proves fan-out without changing any real attendance values. */
 function findExistingRow(date) {
   return withDb((db) =>
     db
       .prepare(
-        `SELECT a.id, a.student_id, a.entry_at, a.exit_at FROM attendance_sessions a
+        `SELECT a.id, a.student_id, a.entry_at FROM attendance_sessions a
          JOIN students s ON s.id = a.student_id
          WHERE a.local_date = ? AND s.is_active = 1
+           AND a.entry_status = 'approved' AND a.exit_at IS NULL
+           AND NOT EXISTS (
+             SELECT 1 FROM attendance_sessions b
+             WHERE b.student_id = a.student_id AND b.local_date = a.local_date
+               AND b.slot > a.slot
+           )
          ORDER BY a.entry_at LIMIT 1`,
       )
       .get(date),
@@ -245,10 +272,11 @@ async function main() {
   second.forget();
 
   const free = findFreeStudent(snapshot.date);
-  const mode = free ? "create" : "update";
+  const row = free ? null : findExistingRow(snapshot.date);
+  const mode = free ? "create" : row ? "noop-update" : "skip";
   let expectedRef;
-  let changedStatus;
-  let cleanup;
+  let changedStatus = 200;
+  let cleanup = async () => {};
 
   if (free) {
     expectedRef = free.id;
@@ -268,30 +296,17 @@ async function main() {
         await attendanceAction(cookie, { intent: "delete", id: rowId });
       }
     };
-  } else {
-    const row = findExistingRow(snapshot.date);
-    if (!row) throw new Error("no attendance row available to exercise");
+  } else if (row) {
     expectedRef = row.student_id;
-    const restore = localClock(row.entry_at, snapshot.timeZone);
-    const restoreExit = row.exit_at
-      ? localClock(row.exit_at, snapshot.timeZone)
-      : "";
+    // Submit the values the row already has: the service still publishes the
+    // upsert, but a crash between request and cleanup cannot corrupt a real
+    // attendance record.
     changedStatus = await attendanceAction(cookie, {
       intent: "update",
       id: row.id,
-      // Same reasoning as above; the value is restored right after, and the
-      // publish fires either way.
-      entryTime: "00:00",
+      entryTime: localClock(row.entry_at, snapshot.timeZone),
       exitTime: "",
     });
-    cleanup = async () => {
-      await attendanceAction(cookie, {
-        intent: "update",
-        id: row.id,
-        entryTime: restore,
-        exitTime: restoreExit,
-      });
-    };
   }
 
   const isExpected = (m) =>
@@ -300,18 +315,22 @@ async function main() {
     // snapshot; that still proves the publish reached the socket.
     (m.type === "snapshot" && m.date === snapshot.date);
 
-  try {
-    const onFirst = await board.waitFor(isExpected, 15_000);
-    const onSecond = await second.waitFor(isExpected, 15_000);
-    check(
-      "attendance change reaches every open board",
-      changedStatus < 400 && onFirst.type === onSecond.type,
-      `action=${changedStatus} mode=${mode} first=${onFirst.type} second=${onSecond.type}`,
-    );
-  } finally {
-    await cleanup();
+  if (mode === "skip") {
+    console.log("SKIP  attendance fan-out — no free member or open approved row");
+  } else {
+    try {
+      const onFirst = await board.waitFor(isExpected, 15_000);
+      const onSecond = await second.waitFor(isExpected, 15_000);
+      check(
+        "attendance change reaches every open board",
+        changedStatus < 400 && onFirst.type === onSecond.type,
+        `action=${changedStatus} mode=${mode} first=${onFirst.type} second=${onSecond.type}`,
+      );
+    } finally {
+      await cleanup();
+    }
+    check("fixture cleaned up", true, mode);
   }
-  check("fixture cleaned up", true, mode);
 
   board.close();
   second.close();

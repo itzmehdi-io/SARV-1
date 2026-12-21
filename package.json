@@ -12,7 +12,11 @@
     "db:backup": "node scripts/backup-db.ts",
     "admin:create": "node scripts/create-admin.ts",
     "test": "vitest run",
+    "test:watch": "vitest",
     "format": "prettier --write \"{app,scripts}/**/*.{ts,tsx,mjs}\" server.mjs"
+  },
+  "engines": {
+    "node": ">=22.18.0"
   },
   "dependencies": {
     "@devigner-ui/icons": "^3.7.1",

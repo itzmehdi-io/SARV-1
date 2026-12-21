@@ -7,6 +7,7 @@ import type {
 } from "~/shared/types";
 import { getSessionUser } from "./session";
 import { consumeBurstLimit } from "./realtime/rate-limit";
+import { isAllowedOrigin } from "./origin";
 
 export type FieldErrors = Record<string, string>;
 
@@ -105,17 +106,26 @@ export function isSameOrigin(request: Request): boolean {
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
     return true;
   }
+  // Fail closed: a data-changing request must prove it is same-origin. A
+  // browser sends `Origin` on every mutation; when it is omitted, modern
+  // browsers still send `Sec-Fetch-Site: same-origin`. Anything else (a
+  // missing Origin with no same-origin metadata, or a cross-origin Origin)
+  // is refused rather than waved through.
+  const requestOrigin = (() => {
+    try {
+      return new URL(request.url).origin;
+    } catch {
+      return null;
+    }
+  })();
   const origin = request.headers.get("Origin");
   if (origin) {
-    try {
-      return new URL(origin).host === new URL(request.url).host;
-    } catch {
-      return false;
-    }
+    if (origin === "null") return false;
+    return isAllowedOrigin(origin, requestOrigin);
   }
   const site = request.headers.get("Sec-Fetch-Site");
-  if (site && site !== "same-origin" && site !== "none") return false;
-  return true;
+  if (site === "same-origin") return true;
+  return false;
 }
 
 export function mutationGuard(request: Request): ActionResult | null {

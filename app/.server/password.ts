@@ -89,8 +89,20 @@ export async function verifyPassword(
   return diff === 0;
 }
 
-export async function sha256Hex(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest(
+/**
+ * Whether a stored hash was produced with weaker parameters than the current
+ * policy (for example the old 100k-iteration Worker hashes). Login uses this
+ * to upgrade the row after a successful verification, so no one has to reset
+ * their password for the stronger count to take effect.
+ */
+export function needsRehash(stored: string): boolean {
+  const parts = stored.split("$");
+  if (parts.length !== 4 || parts[0] !== "pbkdf2") return true;
+  const iterations = Number(parts[1]);
+  return !Number.isFinite(iterations) || iterations < ITERATIONS;
+}
+
+export async function sha256Hex(value: string): Promise<string> {  const digest = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(value),
   );

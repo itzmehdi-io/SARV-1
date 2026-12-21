@@ -314,6 +314,9 @@ function FilterDate({
   placeholder: string;
 }) {
   const [value, setValue] = useState(initial);
+  useEffect(() => {
+    setValue(initial);
+  }, [initial]);
   return (
     <JalaliDatePicker
       value={value}
@@ -343,6 +346,12 @@ function PaymentModal({
   const busy = fetcher.state !== "idle";
   const data = fetcher.data;
   const handled = useRef<ActionResult | null>(null);
+
+  // Each time the modal opens, start from today's date rather than whatever
+  // date was picked during a previous, cancelled attempt.
+  useEffect(() => {
+    if (open) setPaidOn(today);
+  }, [open, today]);
 
   useEffect(() => {
     if (!data || data === handled.current) return;

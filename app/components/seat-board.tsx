@@ -79,6 +79,16 @@ export function SeatBoard({
     // Clicking the same name again leaves the hash unchanged, so no
     // `hashchange` fires. Handle those clicks explicitly.
     const onLinkClick = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
       const target = event.target as HTMLElement | null;
       const link = target?.closest<HTMLAnchorElement>("a[href*='#seat-']");
       if (!link) return;

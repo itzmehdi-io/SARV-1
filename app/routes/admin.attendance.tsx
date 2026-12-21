@@ -241,6 +241,12 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
   const approvalFetcher = useFetcher<ActionResult>();
   const navigate = useNavigate();
 
+  // Keep the picker in step with the loader when the date changes from a link
+  // ("امروز", روز قبل/بعد), the sidebar or browser history.
+  useEffect(() => {
+    setDateValue(date);
+  }, [date]);
+
   // Clicking a record row (outside its controls) opens the member page.
   const openRow = (studentId: string) => (event: React.MouseEvent) => {
     if (!isRowNavigationClick(event)) return;
@@ -376,7 +382,7 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
             className="min-w-44 max-sm:order-1 max-sm:basis-full sm:flex-1"
           >
             <div className="relative">
-              <Input id="attendance-search" name="q" defaultValue={q} placeholder="نام، کد ملی یا صندلی" className="pl-10" />
+              <Input key={q} id="attendance-search" name="q" defaultValue={q} placeholder="نام، کد ملی یا صندلی" className="pl-10" />
               <Icon name="search" className="pointer-events-none absolute left-3 top-3 h-4.5 w-4.5 text-ink-500" />
             </div>
           </Field>

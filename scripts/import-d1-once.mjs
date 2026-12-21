@@ -1,6 +1,8 @@
 // One-off: copies the local D1 (Cloudflare) database into the self-hosted
-// SQLite file and records its migrations so `scripts/migrate.ts` is a no-op.
-// Run once when moving an existing installation off Cloudflare.
+// SQLite file and records its migrations so `scripts/migrate.ts` is a no-op
+// for the old schema. Run once when moving an existing installation off
+// Cloudflare. `0011_encrypt_student_passwords.sql` is deliberately NOT
+// recorded: migrate.ts must add it and encrypt the legacy plaintext copies.
 import { copyFileSync, existsSync, renameSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { createRequire } from "node:module";
@@ -43,7 +45,11 @@ if (resolve(SRC) === resolve(DST)) {
   console.error("source and destination are the same file; refusing");
   process.exit(1);
 }
-// Validate the source before touching the destination.
+// Validate the source and take a consistent snapshot before touching the
+// destination. A plain file copy can miss committed pages still sitting in
+// the source's WAL; VACUUM INTO reads through the WAL and writes one file.
+const tmp = `${DST}.tmp-import`;
+rmSync(tmp, { force: true });
 {
   const probe = new Database(SRC, { readonly: true });
   try {
@@ -58,6 +64,7 @@ if (resolve(SRC) === resolve(DST)) {
     for (const table of ["students", "attendance_sessions", "admins"]) {
       if (!tables.has(table)) throw new Error(`source is missing table ${table}`);
     }
+    probe.prepare("VACUUM INTO ?").run(tmp);
   } finally {
     probe.close();
   }
@@ -65,11 +72,13 @@ if (resolve(SRC) === resolve(DST)) {
 if (existsSync(DST)) {
   const backup = `${DST}.bak-${new Date().toISOString().replace(/[:.]/g, "-")}`;
   copyFileSync(DST, backup);
+  for (const suffix of ["-wal", "-shm"]) {
+    if (existsSync(DST + suffix)) copyFileSync(DST + suffix, backup + suffix);
+  }
   console.log(`existing destination backed up to ${backup}`);
 }
-copyFileSync(SRC, `${DST}.tmp-import`);
 for (const suffix of ["-wal", "-shm"]) rmSync(DST + suffix, { force: true });
-renameSync(`${DST}.tmp-import`, DST);
+renameSync(tmp, DST);
 
 const db = new Database(DST);
 db.exec(

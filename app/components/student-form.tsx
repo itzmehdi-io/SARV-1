@@ -2,13 +2,13 @@ import { Form, Link } from "react-router";
 import type { AppSettings } from "~/shared/types";
 import { SchoolInput } from "~/components/school-input";
 import {
+  Alert,
   Button,
   Card,
   CardHeader,
   Field,
   Input,
   Select,
-  Toast,
   buttonClass,
 } from "~/components/ui";
 
@@ -44,9 +44,13 @@ export function StudentForm({
   return (
     <Form method="post" className="space-y-4">
       {error ? (
-        <Toast key={errorKey ?? error} tone="error" position="bottom-left" autoHideMs={7000}>
+        <Alert
+          key={errorKey ?? error}
+          tone="error"
+          className="rounded-xl"
+        >
           {error}
-        </Toast>
+        </Alert>
       ) : null}
 
       {/* Identity and academic/seat info sit side by side in one row; each

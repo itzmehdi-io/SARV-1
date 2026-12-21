@@ -271,13 +271,14 @@ describe("authorizeUpgrade", () => {
     expect(verdict).toEqual({ ok: true });
   });
 
-  it("allows a client that sends no Origin, such as curl", async () => {
+  it("refuses a handshake without an Origin header (fail closed)", async () => {
     const verdict = await authorizeUpgrade({
       origin: null,
       host: "46.105.244.191:3000",
       ip: "203.0.113.9",
     });
-    expect(verdict).toEqual({ ok: true });
+    expect(verdict.ok).toBe(false);
+    if (!verdict.ok) expect(verdict.status).toBe(403);
   });
 
   it("refuses another origin", async () => {
@@ -303,10 +304,18 @@ describe("authorizeUpgrade", () => {
   it("cuts off an IP that opens sockets faster than the budget allows", async () => {
     const ip = "198.51.100.4";
     for (let i = 0; i < 60; i += 1) {
-      const verdict = await authorizeUpgrade({ origin: null, host: null, ip });
+      const verdict = await authorizeUpgrade({
+        origin: "http://127.0.0.1:3000",
+        host: "127.0.0.1:3000",
+        ip,
+      });
       expect(verdict.ok).toBe(true);
     }
-    const blocked = await authorizeUpgrade({ origin: null, host: null, ip });
+    const blocked = await authorizeUpgrade({
+      origin: "http://127.0.0.1:3000",
+      host: "127.0.0.1:3000",
+      ip,
+    });
     expect(blocked.ok).toBe(false);
     if (!blocked.ok) {
       expect(blocked.status).toBe(429);
@@ -314,8 +323,8 @@ describe("authorizeUpgrade", () => {
     }
     // A different IP is unaffected.
     const other = await authorizeUpgrade({
-      origin: null,
-      host: null,
+      origin: "http://127.0.0.1:3000",
+      host: "127.0.0.1:3000",
       ip: "198.51.100.5",
     });
     expect(other).toEqual({ ok: true });

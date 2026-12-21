@@ -1,5 +1,5 @@
 import type { Route } from "./+types/admin.students";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Form, Link, useFetcher, useNavigate, useNavigation, useRevalidator, useSearchParams } from "react-router";
 import { requireAdmin, getParam, getIntParam, mutationGuard, adminMutationLimit, fail, zodFieldErrors } from "~/.server/guards";
 import { getSettings } from "~/.server/services/settings";
@@ -46,7 +46,11 @@ import {
 import { Icon } from "~/components/icons";
 import { formatToman } from "~/lib/format";
 import { PhoneNumber } from "~/components/phone-number";
-import { FileDropzone } from "~/components/dui/file-upload";
+const FileDropzone = lazy(() =>
+  import("~/components/dui/file-upload").then((m) => ({
+    default: m.FileDropzone,
+  })),
+);
 import { isRowNavigationClick } from "~/lib/row-click";
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -103,6 +107,10 @@ export async function action({ request }: Route.ActionArgs) {
 
     let imported = 0;
     const errors: string[] = [];
+    const validRows: Array<{
+      rowNumber: number;
+      data: Parameters<typeof createStudent>[0];
+    }> = [];
     for (const row of parsedFile.rows) {
       const parsed = studentCreateSchema.safeParse({
         nationalId: row.nationalId,
@@ -119,18 +127,34 @@ export async function action({ request }: Route.ActionArgs) {
         errors.push(`سطر ${toPersianDigits(row.rowNumber)}: ${first}`);
         continue;
       }
-      const result = await createStudent(
-        {
+      validRows.push({
+        rowNumber: row.rowNumber,
+        data: {
           ...parsed.data,
           phone: parsed.data.phone ?? null,
           grade: parsed.data.grade ?? null,
           school: parsed.data.school ?? null,
         },
-        admin,
-        ip,
+      });
+    }
+
+    // Creating a member hashes the default password with PBKDF2 (600k
+    // iterations). Running the whole file one row at a time made a 500-row
+    // import take minutes; a small bounded group lets WebCrypto use its
+    // worker pool while keeping the audit/error order predictable.
+    const IMPORT_CONCURRENCY = 4;
+    for (let start = 0; start < validRows.length; start += IMPORT_CONCURRENCY) {
+      const chunk = validRows.slice(start, start + IMPORT_CONCURRENCY);
+      const results = await Promise.all(
+        chunk.map(async (entry) => ({
+          rowNumber: entry.rowNumber,
+          result: await createStudent(entry.data, admin, ip),
+        })),
       );
-      if (result.ok) imported += 1;
-      else errors.push(`سطر ${toPersianDigits(row.rowNumber)}: ${result.error}`);
+      for (const { rowNumber, result } of results) {
+        if (result.ok) imported += 1;
+        else errors.push(`سطر ${toPersianDigits(rowNumber)}: ${result.error}`);
+      }
     }
 
     await logAudit({
@@ -545,18 +569,24 @@ function ImportStudentsModal({
           required
           hint="فقط فایل xlsx؛ حداکثر ۵ مگابایت و ۲۰۰۰ ردیف. فایل روی سرور ذخیره نمی‌شود."
         >
-          <FileDropzone
-            id="students-file"
-            name="file"
-            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            maxSize={5 * 1024 * 1024}
-            label="فایل اکسل را اینجا رها کنید"
-            chooseLabel="انتخاب فایل"
-            hint="فقط xlsx؛ حداکثر ۵ مگابایت و ۲۰۰۰ ردیف. فایل روی سرور ذخیره نمی‌شود."
-            onFiles={(accepted) => {
-              if (accepted[0]) setSelectedName(accepted[0].name);
-            }}
-          />
+          <Suspense
+            fallback={
+              <div className="h-32 rounded-xl border border-dashed border-ink-300 bg-ink-50" />
+            }
+          >
+            <FileDropzone
+              id="students-file"
+              name="file"
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              maxSize={5 * 1024 * 1024}
+              label="فایل اکسل را اینجا رها کنید"
+              chooseLabel="انتخاب فایل"
+              hint="فقط xlsx؛ حداکثر ۵ مگابایت و ۲۰۰۰ ردیف. فایل روی سرور ذخیره نمی‌شود."
+              onFiles={(accepted) => {
+                if (accepted[0]) setSelectedName(accepted[0].name);
+              }}
+            />
+          </Suspense>
         </Field>
 
         {selectedName ? (

@@ -41,12 +41,6 @@ export async function purgeData(
   let deleted = 0;
 
   if (kind === "payments") {
-    const count = await env.DB.prepare(
-      `SELECT COUNT(*) AS n FROM payments ${target ? "WHERE student_id = ?" : ""}`,
-    )
-      .bind(...(target ? [target] : []))
-      .first<{ n: number }>();
-    void count;
     const result = await env.DB.prepare(
       `DELETE FROM payments ${target ? "WHERE student_id = ?" : ""}`,
     )
@@ -59,12 +53,6 @@ export async function purgeData(
     )
       .bind(...(target ? [target] : []))
       .all<{ student_id: string }>();
-    const count = await env.DB.prepare(
-      `SELECT COUNT(*) AS n FROM attendance_sessions ${target ? "WHERE student_id = ?" : ""}`,
-    )
-      .bind(...(target ? [target] : []))
-      .first<{ n: number }>();
-    void count;
     const result = await env.DB.prepare(
       `DELETE FROM attendance_sessions ${target ? "WHERE student_id = ?" : ""}`,
     )

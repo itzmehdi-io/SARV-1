@@ -120,6 +120,10 @@ export function useLiveAttendance(initial: {
           timeZone: payload.timeZone,
           rows: payload.rows,
         });
+        // While the WebSocket is down, successful polling is still live data;
+        // otherwise the board stays labelled "offline" even though it keeps
+        // refreshing every 15 seconds.
+        setStatus("live");
       } catch {
         // Keep showing the last known snapshot while offline.
       } finally {
@@ -287,10 +291,27 @@ export function useLiveAttendance(initial: {
             );
             break;
           case "reset":
-            setRows([]);
+            if (
+              typeof message.date !== "string" ||
+              typeof message.timeZone !== "string"
+            ) {
+              break;
+            }
+            lastPongAt = Date.now();
+            pingSentAt = 0;
             dateRef.current = message.date;
             setDate(message.date);
             setTimeZone(message.timeZone);
+            setRows([]);
+            setStatus("live");
+            // Ask for the authoritative snapshot for the new day in case a
+            // publish raced with the midnight reset; throttling on the server
+            // bounds the cost.
+            try {
+              ws.send(JSON.stringify({ type: "resync" }));
+            } catch {
+              // The close handler will reconnect.
+            }
             break;
           default:
             break;

@@ -5,6 +5,7 @@ import type {
   StudentListItem,
 } from "~/shared/types";
 import { hashPassword } from "../password";
+import { decryptSecret, encryptSecret } from "../password-vault";
 import { logAudit } from "./audit";
 import { revokeSessionsFor } from "../session";
 import { refreshPublicRowForToday } from "./attendance";
@@ -56,7 +57,7 @@ type StudentRow = {
   deactivated_at: string | null;
   username: string | null;
   is_default_password: number | null;
-  password_plain: string | null;
+  password_secret: string | null;
   last_login_at: string | null;
   card_token: string | null;
   membership_start: string | null;
@@ -92,10 +93,10 @@ function mapDetail(row: StudentRow): StudentDetail {
     deactivatedAt: row.deactivated_at,
     username: row.username,
     isDefaultPassword: Boolean(row.is_default_password),
-    // The recoverable copy is kept in sync whenever the member (or an admin)
-    // changes the password, so administrators can always look it up.
-    passwordPlain:
-      row.password_plain ?? (row.is_default_password ? row.national_id : null),
+    // The recoverable copy is encrypted at rest (AES-256-GCM). Only the primary
+    // admin's member-detail loader keeps this value; every other caller blanks
+    // it before it reaches the browser.
+    passwordPlain: decryptSecret(row.password_secret),
     lastLoginAt: row.last_login_at,
     cardToken: row.card_token,
     membershipStart: row.membership_start,
@@ -143,13 +144,22 @@ export async function listStudents(filters: StudentFilters): Promise<{
     .first<{ total: number }>();
 
   const result = await env.DB.prepare(
-    `SELECT s.id, s.national_id, s.first_name, s.last_name, s.phone, s.grade, s.school,
+    `WITH latest_payment AS (
+       SELECT student_id, amount, paid_on
+       FROM (
+         SELECT student_id, amount, paid_on,
+                ROW_NUMBER() OVER (
+                  PARTITION BY student_id ORDER BY paid_on DESC, created_at DESC
+                ) AS rn
+         FROM payments
+       )
+       WHERE rn = 1
+     )
+     SELECT s.id, s.national_id, s.first_name, s.last_name, s.phone, s.grade, s.school,
             s.seat_no, s.is_active, s.created_at,
-            (SELECT p.amount FROM payments p WHERE p.student_id = s.id
-             ORDER BY p.paid_on DESC, p.created_at DESC LIMIT 1) AS last_amount,
-            (SELECT p.paid_on FROM payments p WHERE p.student_id = s.id
-             ORDER BY p.paid_on DESC, p.created_at DESC LIMIT 1) AS last_paid_on
+            lp.amount AS last_amount, lp.paid_on AS last_paid_on
      FROM students s
+     LEFT JOIN latest_payment lp ON lp.student_id = s.id
      WHERE ${whereSql}
      ORDER BY s.name_sort_key, s.seat_no
      LIMIT ? OFFSET ?`,
@@ -198,7 +208,7 @@ export async function listStudents(filters: StudentFilters): Promise<{
 
 export async function getStudent(id: string): Promise<StudentDetail | null> {
   const row = await env.DB.prepare(
-    `SELECT s.*, a.username, a.is_default_password, a.password_plain, a.last_login_at
+    `SELECT s.*, a.username, a.is_default_password, a.password_secret, a.last_login_at
      FROM students s
      LEFT JOIN student_accounts a ON a.student_id = s.id
      WHERE s.id = ?`,
@@ -212,7 +222,7 @@ export async function getStudentByNationalId(
   nationalId: string,
 ): Promise<StudentDetail | null> {
   const row = await env.DB.prepare(
-    `SELECT s.*, a.username, a.is_default_password, a.password_plain, a.last_login_at
+    `SELECT s.*, a.username, a.is_default_password, a.password_secret, a.last_login_at
      FROM students s
      LEFT JOIN student_accounts a ON a.student_id = s.id
      WHERE s.national_id = ?`,
@@ -227,6 +237,44 @@ export async function listSchools(): Promise<string[]> {
     "SELECT DISTINCT school FROM students WHERE school IS NOT NULL AND school <> '' ORDER BY school",
   ).all<{ school: string }>();
   return result.results.map((row) => row.school);
+}
+
+/**
+ * Every active member for the message recipient picker. Unlike `listStudents`
+ * (capped at 100 rows per page for the paged table) this returns the full set,
+ * so a message can be addressed to any active member, not just the first page.
+ */
+export async function listMessageRecipients(): Promise<
+  Array<{
+    id: string;
+    firstName: string;
+    lastName: string;
+    seatNo: number;
+    grade: string | null;
+    isActive: boolean;
+  }>
+> {
+  const result = await env.DB.prepare(
+    `SELECT id, first_name, last_name, seat_no, grade, is_active
+     FROM students
+     WHERE is_active = 1
+     ORDER BY name_sort_key, seat_no`,
+  ).all<{
+    id: string;
+    first_name: string;
+    last_name: string;
+    seat_no: number;
+    grade: string | null;
+    is_active: number;
+  }>();
+  return result.results.map((row) => ({
+    id: row.id,
+    firstName: row.first_name,
+    lastName: row.last_name,
+    seatNo: row.seat_no,
+    grade: row.grade,
+    isActive: Boolean(row.is_active),
+  }));
 }
 
 export async function listStudentOptions(): Promise<
@@ -295,6 +343,7 @@ export async function createStudent(
   const nameNorm = normalizeName(`${input.firstName} ${input.lastName}`);
   const sortKey = buildSortKey(input.lastName, input.firstName);
   const passwordHash = await hashPassword(input.nationalId);
+  const passwordSecret = encryptSecret(input.nationalId);
 
   try {
     await env.DB.batch([
@@ -319,9 +368,9 @@ export async function createStudent(
       ),
       env.DB.prepare(
         `INSERT INTO student_accounts
-         (student_id, username, password_hash, password_plain, is_default_password)
+         (student_id, username, password_hash, password_secret, is_default_password)
          VALUES (?, ?, ?, ?, 1)`,
-      ).bind(id, input.nationalId, passwordHash, input.nationalId),
+      ).bind(id, input.nationalId, passwordHash, passwordSecret),
     ]);
   } catch (error) {
     const message = String(error);
@@ -385,6 +434,7 @@ export async function selfRegisterStudent(
   const sortKey = buildSortKey(input.lastName, input.firstName);
   const defaultPassword = input.nationalId;
   const passwordHash = await hashPassword(defaultPassword);
+  const passwordSecret = encryptSecret(defaultPassword);
 
   try {
     await env.DB.batch([
@@ -408,9 +458,9 @@ export async function selfRegisterStudent(
       ),
       env.DB.prepare(
         `INSERT INTO student_accounts
-         (student_id, username, password_hash, password_plain, is_default_password)
+         (student_id, username, password_hash, password_secret, is_default_password)
          VALUES (?, ?, ?, ?, 1)`,
-      ).bind(id, input.nationalId, passwordHash, input.nationalId),
+      ).bind(id, input.nationalId, passwordHash, passwordSecret),
     ]);
   } catch (error) {
     if (String(error).includes("students.national_id")) {
@@ -580,13 +630,15 @@ export async function resetStudentPassword(
   if (!student) return { ok: false, error: "عضو پیدا نشد." };
 
   const passwordHash = await hashPassword(student.nationalId);
+  const passwordSecret = encryptSecret(student.nationalId);
   await env.DB.prepare(
     `UPDATE student_accounts
-     SET password_hash = ?, password_plain = ?, is_default_password = 1,
-         password_changed_at = NULL, failed_attempts = 0, locked_until = NULL
+     SET password_hash = ?, password_secret = ?, password_plain = NULL,
+         is_default_password = 1, password_changed_at = NULL,
+         failed_attempts = 0, locked_until = NULL
      WHERE student_id = ?`,
   )
-    .bind(passwordHash, student.nationalId, id)
+    .bind(passwordHash, passwordSecret, id)
     .run();
 
   await revokeSessionsFor("student", id);
@@ -621,8 +673,10 @@ export async function deleteStudent(
   const before = await getStudent(id);
   if (!before) return { ok: false, error: "عضو پیدا نشد." };
 
-  await revokeSessionsFor("student", id);
   await env.DB.batch([
+    env.DB.prepare(
+      "DELETE FROM sessions WHERE role = 'student' AND subject_id = ?",
+    ).bind(id),
     env.DB.prepare(
       `DELETE FROM receipt_files
        WHERE request_id IN (SELECT id FROM registration_requests WHERE student_id = ?)`,

@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { requireAdmin } from "~/.server/guards";
 import {
   getPendingRequestCount,
-  listRegistrationRequests,
+  listRegistrationRequestsPage,
 } from "~/.server/services/registrations";
 import { formatJalali } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
@@ -51,12 +51,22 @@ function parseStatus(value: string | null): RegistrationRequestStatus | "all" {
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireAdmin(request);
-  const status = parseStatus(new URL(request.url).searchParams.get("status"));
-  const [requests, pendingCount] = await Promise.all([
-    listRegistrationRequests({ status }),
+  const url = new URL(request.url);
+  const status = parseStatus(url.searchParams.get("status"));
+  const requestedPage = Math.floor(Number(url.searchParams.get("page") ?? 1));
+  const page = Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  const [result, pendingCount] = await Promise.all([
+    listRegistrationRequestsPage({ status, page, pageSize: 20 }),
     getPendingRequestCount(),
   ]);
-  return { requests, pendingCount, status };
+  return {
+    requests: result.requests,
+    pendingCount,
+    status,
+    page: result.page,
+    pages: result.pages,
+    total: result.total,
+  };
 }
 
 export function meta() {
@@ -64,7 +74,7 @@ export function meta() {
 }
 
 export default function AdminRequests({ loaderData }: Route.ComponentProps) {
-  const { requests, pendingCount, status } = loaderData;
+  const { requests, pendingCount, status, page, pages, total } = loaderData;
   const activeFilter = FILTERS.find((filter) => filter.value === status) ?? FILTERS[0];
   const [menuOpen, setMenuOpen] = useState(false);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
@@ -315,6 +325,36 @@ export default function AdminRequests({ loaderData }: Route.ComponentProps) {
           </ul>
         )}
       </Card>
+
+      {pages > 1 ? (
+        <nav
+          aria-label="صفحه‌بندی درخواست‌ها"
+          className="mt-4 flex items-center justify-between gap-2 text-xs"
+        >
+          <span className="text-ink-500">
+            {toPersianDigits(total)} درخواست — صفحه {toPersianDigits(page)} از{" "}
+            {toPersianDigits(pages)}
+          </span>
+          <div className="flex items-center gap-2">
+            {page > 1 ? (
+              <Link
+                to={`/admin/requests?status=${status}&page=${page - 1}`}
+                className="rounded-lg border border-ink-200 bg-card px-3 py-1.5 font-bold text-ink-700 hover:bg-ink-50"
+              >
+                قبلی
+              </Link>
+            ) : null}
+            {page < pages ? (
+              <Link
+                to={`/admin/requests?status=${status}&page=${page + 1}`}
+                className="rounded-lg border border-ink-200 bg-card px-3 py-1.5 font-bold text-ink-700 hover:bg-ink-50"
+              >
+                بعدی
+              </Link>
+            ) : null}
+          </div>
+        </nav>
+      ) : null}
     </div>
   );
 }

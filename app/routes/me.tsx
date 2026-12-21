@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { redirect } from "react-router";
 import { Outlet, useLocation } from "react-router";
 import { requireStudent } from "~/.server/guards";
+import { publicOrigin } from "~/.server/origin";
 import { getSettings } from "~/.server/services/settings";
 import { countStudentAttendance } from "~/.server/services/attendance";
 import { getStudent } from "~/.server/services/students";
@@ -47,7 +48,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   // (The dashboard/card loaders mint a token when one is still missing.)
   const showCard = pathname === "/me" || pathname === "/me/card";
   const student = showCard ? await getStudent(user.studentId) : null;
-  const origin = new URL(request.url).origin;
+  const origin = publicOrigin(request);
   const card =
     student && student.seatNo > 0 && student.cardToken
       ? {

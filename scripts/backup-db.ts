@@ -9,8 +9,19 @@
  * Usage:
  *   node scripts/backup-db.ts
  *   DATABASE_PATH=/srv/camp/app.db node scripts/backup-db.ts
+ *
+ * Snapshots are written with mode 0600 into a 0700 ./backups directory. By
+ * default only the 10 newest snapshots are kept; set BACKUP_KEEP=0 to keep all
+ * of them (e.g. for an external retention job).
  */
-import { chmodSync, mkdirSync, statSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  statSync,
+  unlinkSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 import { openSqlite } from "../app/.server/db/sqlite.ts";
 
@@ -18,7 +29,17 @@ const configured = process.env.DATABASE_PATH ?? "data/camp-attendance.db";
 const source =
   configured === ":memory:" ? configured : resolve(process.cwd(), configured);
 const dir = resolve(process.cwd(), "backups");
-mkdirSync(dir, { recursive: true });
+mkdirSync(dir, { recursive: true, mode: 0o700 });
+chmodSync(dir, 0o700);
+
+if (configured === ":memory:") {
+  console.error("cannot back up an in-memory database; set DATABASE_PATH to a file");
+  process.exit(1);
+}
+if (!existsSync(source)) {
+  console.error(`database not found: ${source}`);
+  process.exit(1);
+}
 
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 const output = join(dir, `camp-attendance-${stamp}.db`);
@@ -43,6 +64,23 @@ try {
   console.log(
     `  restore: stop the server first, remove ${source}-wal/-shm if present, then cp ${output} ${source}`,
   );
+
+  // Keep a small, bounded history so encrypted snapshots do not accumulate
+  // forever. Only files this script created are considered.
+  const configuredKeep = process.env.BACKUP_KEEP;
+  const keep =
+    configuredKeep === undefined
+      ? 10
+      : Math.max(0, Math.floor(Number(configuredKeep) || 0));
+  if (keep > 0) {
+    const backups = readdirSync(dir)
+      .filter((name) => /^camp-attendance-.*\.db$/.test(name))
+      .map((name) => ({ name, mtime: statSync(join(dir, name)).mtimeMs }))
+      .sort((a, b) => b.mtime - a.mtime);
+    for (const old of backups.slice(keep)) {
+      unlinkSync(join(dir, old.name));
+    }
+  }
 } catch (error) {
   console.error("✗ backup failed:", error);
   process.exitCode = 1;

@@ -1,9 +1,9 @@
 import type { Route } from "./+types/admin.messages";
 import { useEffect, useState } from "react";
-import { Form, useFetcher } from "react-router";
+import { Form, useFetcher, useNavigation } from "react-router";
 import { requireAdmin, mutationGuard, adminMutationLimit, fail } from "~/.server/guards";
 import { clientIp } from "~/.server/session";
-import { listStudents } from "~/.server/services/students";
+import { listMessageRecipients } from "~/.server/services/students";
 import { getSettings } from "~/.server/services/settings";
 import { formatJalali } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
@@ -52,9 +52,9 @@ const AUDIENCES: Array<{ value: MessageAudience; label: string; hint: string }> 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireAdmin(request);
   const { listMessages, listStudentNames } = await import("~/.server/services/messages");
-  const [messages, studentList, settings] = await Promise.all([
+  const [messages, students, settings] = await Promise.all([
     listMessages(),
-    listStudents({ page: 1, pageSize: 200, active: "active" }),
+    listMessageRecipients(),
     getSettings(),
   ]);
   const recipientIds = messages
@@ -63,7 +63,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const studentNames = await listStudentNames(recipientIds);
   return {
     messages,
-    students: studentList.rows,
+    students,
     grades: settings.grades,
     studentNames,
   };
@@ -134,7 +134,9 @@ export function meta() {
 export default function AdminMessages({ loaderData, actionData }: Route.ComponentProps) {
   const { messages, students, grades, studentNames } = loaderData;
   const fetcher = useFetcher<ActionResult>();
+  const navigation = useNavigation();
   const sending = fetcher.state !== "idle";
+  const publishing = navigation.state !== "idle";
   const [label, setLabel] = useState<MessageLabel>("normal");
   const [audience, setAudience] = useState<MessageAudience>("all");
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -251,7 +253,7 @@ export default function AdminMessages({ loaderData, actionData }: Route.Componen
             </Field>
           ) : null}
           <div className="flex justify-end">
-            <Button type="submit" loading={sending} icon="check">
+            <Button type="submit" loading={publishing} icon="check">
               انتشار پیام
             </Button>
           </div>

@@ -38,6 +38,20 @@ import {
 import { Icon } from "~/components/icons";
 import { TimeInput24 } from "~/components/time-input-24";
 
+function draftFromWorkHours(
+  workHours: Record<string, { start: string; end: string }>,
+): Record<string, { start: string; end: string }> {
+  const draft: Record<string, { start: string; end: string }> = {};
+  for (const day of WORK_DAYS) {
+    const value = workHours[day.key];
+    draft[day.key] = {
+      start: value?.start ?? "07:00",
+      end: value?.end ?? "20:00",
+    };
+  }
+  return draft;
+}
+
 export async function loader({ request }: Route.LoaderArgs) {
   const admin = await requireAdmin(request);
   const [settings, students, counts] = await Promise.all([
@@ -146,17 +160,7 @@ export function meta() {
 export default function AdminSettings({ loaderData, actionData }: Route.ComponentProps) {
   const { settings, students, counts, isPrimary } = loaderData;
   const [workDraft, setWorkDraft] = useState<Record<string, { start: string; end: string }>>(
-    () => {
-      const draft: Record<string, { start: string; end: string }> = {};
-      for (const day of WORK_DAYS) {
-        const value = settings.workHours[day.key];
-        draft[day.key] = {
-          start: value?.start ?? "07:00",
-          end: value?.end ?? "20:00",
-        };
-      }
-      return draft;
-    },
+    () => draftFromWorkHours(settings.workHours),
   );
   const fieldErrors = actionData && !actionData.ok ? actionData.fieldErrors : undefined;
   const [disabledHalls, setDisabledHalls] = useState<HallId[]>(
@@ -171,6 +175,19 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
   const [showSeats, setShowSeats] = useState(settings.showPublicSeats);
   const [dirty, setDirty] = useState(false);
   const markDirty = () => setDirty(true);
+
+  // Re-sync the controlled fields when the loader delivers new settings (after
+  // a save or when another admin changed them and the page revalidated). The
+  // serialised key keeps an unrelated revalidation from wiping an in-progress
+  // edit whose server-side value did not change.
+  const settingsKey = JSON.stringify(settings);
+  useEffect(() => {
+    setWorkDraft(draftFromWorkHours(settings.workHours));
+    setDisabledHalls(settings.disabledSeatHalls);
+    setApprovalRequired(settings.requireAttendanceApproval);
+    setShowAttendance(settings.showPublicAttendance);
+    setShowSeats(settings.showPublicSeats);
+  }, [settingsKey]);
 
   useLayoutEffect(() => {
     if (actionData?.ok) setDirty(false);
@@ -218,6 +235,7 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
 
       <Form
         id="settings-form"
+        key={settingsKey}
         method="post"
         onChange={markDirty}
         onInput={markDirty}

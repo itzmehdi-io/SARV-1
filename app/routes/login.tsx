@@ -3,7 +3,7 @@ import { Link, redirect } from "react-router";
 import { normalizeNationalId } from "~/shared/persian";
 import { loginSchema } from "~/shared/schemas";
 import { env } from "~/.server/env";
-import { DUMMY_PASSWORD_HASH, verifyPassword } from "~/.server/password";
+import { DUMMY_PASSWORD_HASH, hashPassword, needsRehash, verifyPassword } from "~/.server/password";
 import {
   clientIp,
   createSession,
@@ -135,6 +135,19 @@ export async function action({ request }: Route.ActionArgs) {
     )
       .bind(new Date().toISOString(), admin.id)
       .run();
+    if (needsRehash(admin.password_hash)) {
+      // Upgrade a legacy/weaker hash now that the plaintext is at hand. A
+      // failure here must not block an otherwise valid login.
+      try {
+        await env.DB.prepare(
+          "UPDATE admins SET password_hash = ? WHERE id = ?",
+        )
+          .bind(await hashPassword(password), admin.id)
+          .run();
+      } catch (error) {
+        console.error("admin password rehash failed", error);
+      }
+    }
     // Only the per-account bucket resets: clearing the IP bucket on success
     // would let one valid account launder unlimited guesses from that IP.
     await resetRateLimit(`login:user:${userKey}`);
@@ -173,6 +186,17 @@ export async function action({ request }: Route.ActionArgs) {
   )
     .bind(new Date().toISOString(), student.id)
     .run();
+  if (needsRehash(student.password_hash)) {
+    try {
+      await env.DB.prepare(
+        "UPDATE student_accounts SET password_hash = ? WHERE student_id = ?",
+      )
+        .bind(await hashPassword(password), student.id)
+        .run();
+    } catch (error) {
+      console.error("student password rehash failed", error);
+    }
+  }
   await resetRateLimit(`login:user:${userKey}`);
 
   const target =

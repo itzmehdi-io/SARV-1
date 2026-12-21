@@ -157,13 +157,22 @@ export function Toast({
   const instanceRef = useRef(0);
   if (instanceRef.current === 0) instanceRef.current = ++toastSeq;
   const instance = instanceRef.current;
+  const persistent = autoHideMs === 0;
+  // Request-feedback bursting is meant for repeated success/info messages.
+  // Errors and warnings are the user's only signal that something failed, so
+  // they must never be swallowed by the burst limiter.
+  const urgent = tone === "error" || tone === "warning";
   const [throttled] = useState(() =>
     // Persistent notices (autoHideMs = 0) are not request feedback, and SSR
     // must not consume the per-browser trigger window.
-    autoHideMs === 0 || typeof window === "undefined"
+    persistent || urgent || typeof window === "undefined"
       ? false
       : !decideToastTrigger(instance),
   );
+  // Errors need enough reading time even when a call site uses the default
+  // duration; a shorter explicit value is raised to a safe floor.
+  const hideAfterMs =
+    tone === "error" && autoHideMs > 0 ? Math.max(autoHideMs, 7_000) : autoHideMs;
   const [hidden, setHidden] = useState(false);
   const [suppressed, setSuppressed] = useState(false);
   const [host, setHost] = useState<HTMLElement | null>(null);
@@ -218,10 +227,10 @@ export function Toast({
   }, [instance]);
 
   useEffect(() => {
-    if (!autoHideMs || paused || suppressed || hidden || throttled) return;
-    const timer = window.setTimeout(() => setHidden(true), autoHideMs);
+    if (!hideAfterMs || paused || suppressed || hidden || throttled) return;
+    const timer = window.setTimeout(() => setHidden(true), hideAfterMs);
     return () => window.clearTimeout(timer);
-  }, [autoHideMs, paused, suppressed, hidden, throttled]);
+  }, [hideAfterMs, paused, suppressed, hidden, throttled]);
 
   if (throttled || hidden || suppressed) return null;
 
@@ -235,6 +244,7 @@ export function Toast({
       style={{ order: instance }}
       role={tone === "error" ? "alert" : "status"}
       aria-live={tone === "error" ? "assertive" : "polite"}
+      aria-atomic="true"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}

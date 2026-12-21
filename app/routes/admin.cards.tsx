@@ -1,5 +1,6 @@
 import type { Route } from "./+types/admin.cards";
 import { requireAdmin } from "~/.server/guards";
+import { publicOrigin } from "~/.server/origin";
 import { listActiveCardStudents } from "~/.server/services/registrations";
 import { getSettings } from "~/.server/services/settings";
 import { toPersianDigits } from "~/shared/persian";
@@ -14,7 +15,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     listActiveCardStudents(),
     getSettings(),
   ]);
-  const origin = new URL(request.url).origin;
+  const origin = publicOrigin(request);
   return {
     students: students.map((student) => ({
       ...student,

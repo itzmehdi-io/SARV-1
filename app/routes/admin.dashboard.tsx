@@ -1,5 +1,5 @@
 import type { Route } from "./+types/admin.dashboard";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link, useRevalidator } from "react-router";
 import { requireAdmin } from "~/.server/guards";
 import {
@@ -12,8 +12,7 @@ import {
 import { getSettings } from "~/.server/services/settings";
 import { listStudents } from "~/.server/services/students";
 import {
-  getPendingRequestCount,
-  listRegistrationRequests,
+  listRegistrationRequestsPage,
 } from "~/.server/services/registrations";
 import { PUNCH_STEP_LABELS } from "~/shared/attendance";
 import { formatJalali, localTimeString, todayLocalDate } from "~/shared/date";
@@ -22,8 +21,14 @@ import { Badge, Button, Card, CardHeader, EmptyState, LinkButton, ListSkeleton, 
 import { Icon } from "~/components/icons";
 import { PublicAttendanceTable } from "~/components/attendance";
 import { QuickAttendanceModal } from "~/components/quick-attendance";
-import { ChartCard } from "~/components/dui/chart-card";
-import { KpiChart } from "~/components/dui/kpi-chart";
+// Charts pull in the motion runtime; keep them out of the first dashboard
+// payload and load them only when the grid below is rendered on the client.
+const KpiChart = lazy(() =>
+  import("~/components/dui/kpi-chart").then((m) => ({ default: m.KpiChart })),
+);
+const ChartCard = lazy(() =>
+  import("~/components/dui/chart-card").then((m) => ({ default: m.ChartCard })),
+);
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireAdmin(request);
@@ -34,19 +39,19 @@ export async function loader({ request }: Route.LoaderArgs) {
     attendanceRows,
     recent,
     adminRows,
-    pendingRequests,
+    pendingRequestsPage,
     pendingPunches,
     trend,
-    pendingCount,
   ] = await Promise.all([
     getDashboardStats(date),
     loadPublicRows(date),
     listStudents({ page: 1, pageSize: 5, active: "active" }),
     getAdminAttendance(date),
-    listRegistrationRequests({ status: "pending" }),
+    // Only the three rows the card can show; the page query also returns the
+    // total, so the layout's separate COUNT is no longer needed here.
+    listRegistrationRequestsPage({ status: "pending", page: 1, pageSize: 3 }),
     listPendingPunches(date),
     getDailyEntrantTrend(settings.timezone, 7),
-    getPendingRequestCount(),
   ]);
   // Open sessions are needed to record an exit without leaving the dashboard.
   const openByStudent: Record<string, { id: string; entryTime: string }> = {};
@@ -77,8 +82,8 @@ export async function loader({ request }: Route.LoaderArgs) {
       ),
     ],
     totalStudents: recent.total,
-    pendingRequests: pendingRequests.slice(0, 3),
-    pendingCount,
+    pendingRequests: pendingRequestsPage.requests,
+    pendingCount: pendingRequestsPage.total,
     pendingPunches: pendingPunches.slice(0, 3),
     pendingPunchCount: pendingPunches.length,
     requireAttendanceApproval: settings.requireAttendanceApproval,
@@ -428,28 +433,40 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
       </div>
 
       <div className="mb-4 grid items-start gap-3 lg:grid-cols-2">
-        <KpiChart
-          label="اعضای دارای ورود در ۷ روز اخیر"
-          locale="fa-IR"
-          data={trend.map((t) => ({
-            id: t.date,
-            label: formatJalali(t.date, "monthDay"),
-            value: t.count,
-          }))}
-          formatPoint={(point, value) => `${value} نفر در ${point.label}`}
-          className="w-full"
-        />
-        <ChartCard
-          title="پراکندگی حضور هفته"
-          caption="نفر / روز"
-          locale="fa-IR"
-          data={trend.map((t) => ({
-            id: t.date,
-            label: formatJalali(t.date, "monthDay"),
-            value: t.count,
-          }))}
-          className="w-full"
-        />
+        <Suspense
+          fallback={
+            <div className="h-40 animate-pulse rounded-2xl border border-ink-200 bg-card" />
+          }
+        >
+          <KpiChart
+            label="اعضای دارای ورود در ۷ روز اخیر"
+            locale="fa-IR"
+            data={trend.map((t) => ({
+              id: t.date,
+              label: formatJalali(t.date, "monthDay"),
+              value: t.count,
+            }))}
+            formatPoint={(point, value) => `${value} نفر در ${point.label}`}
+            className="w-full"
+          />
+        </Suspense>
+        <Suspense
+          fallback={
+            <div className="h-40 animate-pulse rounded-2xl border border-ink-200 bg-card" />
+          }
+        >
+          <ChartCard
+            title="پراکندگی حضور هفته"
+            caption="نفر / روز"
+            locale="fa-IR"
+            data={trend.map((t) => ({
+              id: t.date,
+              label: formatJalali(t.date, "monthDay"),
+              value: t.count,
+            }))}
+            className="w-full"
+          />
+        </Suspense>
       </div>
 
       <p className="mt-4 text-[0.625rem] text-ink-500">

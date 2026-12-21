@@ -2,6 +2,7 @@ import type { Route } from "./+types/me.dashboard";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { requireStudent } from "~/.server/guards";
+import { publicOrigin } from "~/.server/origin";
 import { getTodayForStudent, getStudentHistory } from "~/.server/services/attendance";
 import { getStudentPayments } from "~/.server/services/payments";
 import { getStudent } from "~/.server/services/students";
@@ -31,7 +32,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       user.seatNo > 0 ? ensureCardToken(user.studentId) : Promise.resolve(null),
     ]);
   const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0);
-  const origin = new URL(request.url).origin;
+  const origin = publicOrigin(request);
   return {
     user,
     today,

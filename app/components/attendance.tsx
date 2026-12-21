@@ -62,36 +62,61 @@ export function PublicAttendanceTable({
     <>
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full min-w-[42rem] border-separate border-spacing-0 text-sm">
+          <caption className="sr-only">
+            فهرست حاضران امروز بر اساس نام، شماره صندلی و ساعت‌های ورود و خروج
+          </caption>
           <thead>
             <tr className="bg-ink-50/80 text-[0.6875rem] text-ink-500">
-              <th className="rounded-tr-xl border-b border-ink-200 px-3 py-3 text-right font-semibold">
-                #
-              </th>
-              <th className="border-b border-ink-200 px-3 py-3 text-right font-semibold">
-                نام و نام خانوادگی
-              </th>
-              <th className="border-b border-ink-200 px-3 py-3 text-center font-semibold">
-                صندلی
-              </th>
-              <th className="border-b border-ink-200 px-3 py-3 text-center font-semibold">
-                ورود
-              </th>
-              <th className="border-b border-ink-200 px-3 py-3 text-center font-semibold">
-                خروج
-              </th>
-              <th className="border-b border-ink-200 px-3 py-3 text-center font-semibold">
-                ورود
+              <th
+                scope="col"
+                className="rounded-tr-xl border-b border-ink-200 px-3 py-3 text-right font-semibold"
+              >
+                ردیف
               </th>
               <th
+                scope="col"
+                className="border-b border-ink-200 px-3 py-3 text-right font-semibold"
+              >
+                نام و نام خانوادگی
+              </th>
+              <th
+                scope="col"
+                className="border-b border-ink-200 px-3 py-3 text-center font-semibold"
+              >
+                صندلی
+              </th>
+              <th
+                scope="col"
+                className="border-b border-ink-200 px-3 py-3 text-center font-semibold"
+              >
+                ورود اول
+              </th>
+              <th
+                scope="col"
+                className="border-b border-ink-200 px-3 py-3 text-center font-semibold"
+              >
+                خروج اول
+              </th>
+              <th
+                scope="col"
+                className="border-b border-ink-200 px-3 py-3 text-center font-semibold"
+              >
+                ورود دوم
+              </th>
+              <th
+                scope="col"
                 className={cn(
                   "border-b border-ink-200 px-3 py-3 text-center font-semibold",
                   !actions && "rounded-tl-xl",
                 )}
               >
-                خروج
+                خروج دوم
               </th>
               {actions ? (
-                <th className="rounded-tl-xl border-b border-ink-200 px-3 py-3 text-center font-semibold">
+                <th
+                  scope="col"
+                  className="rounded-tl-xl border-b border-ink-200 px-3 py-3 text-center font-semibold"
+                >
                   اقدام
                 </th>
               ) : null}
@@ -155,10 +180,11 @@ export function PublicAttendanceTable({
         </table>
       </div>
 
-      <div className="space-y-2 p-3 md:hidden">
+      <div role="list" aria-label="فهرست حاضران" className="space-y-2 p-3 md:hidden">
         {rows.map((row) => (
           <div
             key={row.ref}
+            role="listitem"
             onClick={rowClick(row)}
             className={cn(
               "rounded-xl border border-ink-200 bg-card p-2.5",
@@ -202,10 +228,10 @@ export function PublicAttendanceTable({
             </div>
             {/* Row 2: both entry/exit pairs, compact. */}
             <div className="mt-2 grid grid-cols-4 gap-1.5">
-              <MiniTime label="ورود" value={row.entry1} timeZone={timeZone} />
-              <MiniTime label="خروج" value={row.exit1} timeZone={timeZone} />
-              <MiniTime label="ورود" value={row.entry2} timeZone={timeZone} />
-              <MiniTime label="خروج" value={row.exit2} timeZone={timeZone} />
+              <MiniTime label="ورود اول" value={row.entry1} timeZone={timeZone} />
+              <MiniTime label="خروج اول" value={row.exit1} timeZone={timeZone} />
+              <MiniTime label="ورود دوم" value={row.entry2} timeZone={timeZone} />
+              <MiniTime label="خروج دوم" value={row.exit2} timeZone={timeZone} />
             </div>
           </div>
         ))}
@@ -269,10 +295,10 @@ export function StatusBadge({ state }: { state: AttendanceState }) {
 }
 
 const STEPS = [
-  { key: "entry1", label: "ورود" },
-  { key: "exit1", label: "خروج" },
-  { key: "entry2", label: "ورود" },
-  { key: "exit2", label: "خروج" },
+  { key: "entry1", label: "ورود اول" },
+  { key: "exit1", label: "خروج اول" },
+  { key: "entry2", label: "ورود دوم" },
+  { key: "exit2", label: "خروج دوم" },
 ] as const;
 
 export function TodayTimeline({

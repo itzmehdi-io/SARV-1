@@ -240,14 +240,22 @@ export function MembershipPage({
       ? "برای ثبت پرداخت جدید، ابتدا صندلی خود را انتخاب کنید و سپس رسید پرداخت را بارگذاری کنید."
       : null,
   );
-  // Drop the one-shot query flag after reading it so a refresh (or coming
-  // back to this page later) does not replay the notice.
+  // One-shot banners: remember the flag locally, then drop it from the URL so
+  // a refresh or a later visit does not replay the notice.
+  const [showWelcome, setShowWelcome] = useState(welcome);
   useEffect(() => {
-    if (!newPayment) return;
     const next = new URLSearchParams(searchParams);
-    next.delete("newPayment");
-    setSearchParams(next, { replace: true });
-  }, [newPayment, searchParams, setSearchParams]);
+    let changed = false;
+    if (newPayment) {
+      next.delete("newPayment");
+      changed = true;
+    }
+    if (welcome) {
+      next.delete("welcome");
+      changed = true;
+    }
+    if (changed) setSearchParams(next, { replace: true });
+  }, [newPayment, welcome, searchParams, setSearchParams]);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -257,6 +265,11 @@ export function MembershipPage({
   } | null>(null);
   // Status refresh: after an admin approves, the member sees a success toast.
   const [checking, setChecking] = useState(false);
+  const [cancelError, setCancelError] = useState<{
+    id: number;
+    text: string;
+  } | null>(null);
+  const cancelToastSeq = useRef(0);
   const pendingBeforeRefresh = useRef<string | null>(null);
   const sawLoading = useRef(false);
 
@@ -321,10 +334,21 @@ export function MembershipPage({
     if (!result || result === handledCancel.current) return;
     handledCancel.current = result;
     if (result.ok) {
+      setCancelError(null);
       setSubmitted(null);
+      setSuccess({
+        id: ++toastSeq.current,
+        text: result.message ?? "درخواست شما لغو شد.",
+      });
+      void revalidator.revalidate();
+    } else {
       setSuccess(null);
+      setCancelError({
+        id: ++cancelToastSeq.current,
+        text: result.error,
+      });
     }
-  }, [cancelFetcher.data]);
+  }, [cancelFetcher.data, revalidator]);
 
   useEffect(() => {
     if (!data || data === handled.current) return;
@@ -342,6 +366,7 @@ export function MembershipPage({
       setFile(null);
       setPreview(null);
       setClientError(null);
+      setCancelError(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
       void revalidator.revalidate();
     }
@@ -503,9 +528,8 @@ export function MembershipPage({
   const error =
     clientError ??
     (data && !data.ok ? data.error : null) ??
-    (cancelFetcher.data && !cancelFetcher.data.ok
-      ? cancelFetcher.data.error
-      : null);
+    cancelError?.text ??
+    null;
   // Key the toast by the source object: repeating the exact same server error
   // (new fetcher result, same text) must remount the toast. Client errors are
   // cleared at the start of every attempt, so their toast unmounts in between
@@ -514,8 +538,8 @@ export function MembershipPage({
     ? clientError
     : data && !data.ok
       ? toastKey(data)
-      : cancelFetcher.data && !cancelFetcher.data.ok
-        ? toastKey(cancelFetcher.data)
+      : cancelError
+        ? `cancel-${cancelError.id}`
         : null;
 
   const selectedSeatDisabled = seatNo ? isDisabledHallSeat(seatNo) : false;
@@ -634,8 +658,13 @@ export function MembershipPage({
         />
       ) : null}
 
-      {welcome ? (
-        <Alert tone="success" className="mb-4" dismissible>
+      {showWelcome ? (
+        <Alert
+          tone="success"
+          className="mb-4"
+          dismissible
+          onDismiss={() => setShowWelcome(false)}
+        >
           حساب شما ساخته شد. نام کاربری و رمز عبور پیش‌فرض شما کد ملی‌تان است؛
           برای امنیت بیشتر از بخش «پروفایل» رمز را عوض کنید. حالا صندلی و
           رسید پرداخت را ثبت کنید.
@@ -1043,6 +1072,7 @@ export function MembershipPage({
         loading={cancelFetcher.state !== "idle"}
         onConfirm={() => {
           if (!pending) return;
+          setCancelError(null);
           cancelFetcher.submit(
             { intent: "cancel", id: pending.id },
             { method: "post" },

@@ -43,13 +43,15 @@ export function QuickAttendanceModal({
   // route loaders revalidate while the dialog is still closing; without the
   // snapshot a freshly created entry would turn this same dialog into the exit
   // form before it disappears.
-  const sessionRef = useRef<{ id: string; entryTime: string } | null>(null);
-  const wasOpen = useRef(false);
-  if (open && !wasOpen.current) {
-    sessionRef.current = openSession ?? null;
+  const [session, setSession] = useState<{ id: string; entryTime: string } | null>(
+    () => (open ? (openSession ?? null) : null),
+  );
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setSession(openSession ?? null);
   }
-  wasOpen.current = open;
-  const activeSession = open ? sessionRef.current : null;
+  const activeSession = open ? session : null;
   const isExit = Boolean(activeSession);
   const [result, setResult] = useState<ActionResult | null>(null);
   const awaiting = useRef(false);
@@ -63,14 +65,22 @@ export function QuickAttendanceModal({
   useEffect(() => {
     if (!open) return;
     const now = localTimeString(new Date(), timeZone);
-    const session = sessionRef.current;
     setMode("now");
     setCurrentTime(now);
     setEntryTime(session ? session.entryTime : now);
     setExitTime(session ? now : "");
     setResult(null);
     awaiting.current = false;
-  }, [open, student?.id, timeZone]);
+  }, [open, student?.id, date, timeZone, session]);
+
+  // The "now" preview should not freeze at the moment the dialog opened.
+  useEffect(() => {
+    if (!open || mode !== "now") return;
+    const tick = () => setCurrentTime(localTimeString(new Date(), timeZone));
+    tick();
+    const timer = window.setInterval(tick, 15_000);
+    return () => window.clearInterval(timer);
+  }, [open, mode, timeZone]);
 
   useEffect(() => {
     if (!awaiting.current) return;
@@ -83,6 +93,11 @@ export function QuickAttendanceModal({
       onDone?.();
     }
   }, [fetcher.state, fetcher.data, onDone, onClose]);
+
+  const safeClose = () => {
+    if (busy) return;
+    onClose();
+  };
 
   if (!student) return null;
   const studentId = student.id;
@@ -137,15 +152,13 @@ export function QuickAttendanceModal({
   return (
     <Modal
       open={open}
-      onClose={() => {
-        if (busy) return;
-        onClose();
-      }}
+      onClose={safeClose}
+      busy={busy}
       title={isExit ? "ثبت خروج" : "ثبت حضور"}
       description={`${student.firstName} ${student.lastName} — ${formatJalali(date, "weekday")}`}
       footer={
         <>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
+          <Button type="button" variant="ghost" onClick={safeClose} disabled={busy}>
             انصراف
           </Button>
           <Button
@@ -178,7 +191,11 @@ export function QuickAttendanceModal({
           <p className="mb-1.5 text-[0.625rem] font-semibold text-ink-500">
             {isExit ? "زمان خروج" : "زمان ورود"}
           </p>
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-ink-100 p-1 ring-1 ring-ink-200/70">
+          <div
+            role="group"
+            aria-label={isExit ? "نوع زمان خروج" : "نوع زمان ورود"}
+            className="grid grid-cols-2 gap-1 rounded-xl bg-ink-100 p-1 ring-1 ring-ink-200/70"
+          >
             <button
               type="button"
               aria-pressed={mode === "now"}

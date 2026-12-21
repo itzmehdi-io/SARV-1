@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { isIP } from "node:net";
 import { extname, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { createRequestHandler } from "react-router";
 import { WebSocketServer } from "ws";
@@ -51,7 +52,45 @@ const MIME = {
 const build = await import("./build/server/index.js");
 const handleRequest = createRequestHandler(build, MODE);
 
-/** Security headers nginx does not add for us. */
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self' ws: wss:",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join("; ");
+
+const STATIC_CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "object-src 'none'",
+].join("; ");
+
+/** Whether the browser-facing connection is HTTPS. */
+function requestIsHttps(req) {
+  const forwardedProto = isLoopback(req.socket.remoteAddress)
+    ? String(req.headers["x-forwarded-proto"] ?? "")
+        .split(",")[0]
+        .trim()
+        .toLowerCase()
+    : "";
+  return (
+    forwardedProto === "https" ||
+    (!forwardedProto && req.socket.encrypted === true)
+  );
+}
+
+/** Security headers applied to every dynamic response. */
 function applySecurityHeaders(headers, pathname, isHttps) {
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -60,20 +99,47 @@ function applySecurityHeaders(headers, pathname, isHttps) {
     "Permissions-Policy",
     "camera=(), microphone=(), geolocation=(), payment=()",
   );
+  // The document entry sets a stricter nonce-based CSP. Only supply the
+  // fallback policy when the app did not already choose one (API/redirect
+  // responses), so a proxy cannot accidentally replace the nonce header.
+  if (!headers.has("Content-Security-Policy")) {
+    headers.set("Content-Security-Policy", CONTENT_SECURITY_POLICY);
+  }
+  headers.set("X-Permitted-Cross-Domain-Policies", "none");
   if (isHttps) {
     headers.set(
       "Strict-Transport-Security",
       "max-age=15552000; includeSubDomains",
     );
   }
-  // Authenticated pages and the card-token page must never be stored by a
-  // shared cache or restored from the back/forward cache after logout.
-  if (/^\/(admin|me|pass|apply|log)(\/|$)/.test(pathname)) {
+  // Authenticated pages, card-token pages, API responses and React Router's
+  // `.data` fetches must never be stored by a shared cache or restored from
+  // the back/forward cache after logout.
+  if (
+    /^\/(admin|me|pass|apply|log)(\/|$)/.test(pathname) ||
+    pathname.startsWith("/api/") ||
+    pathname.endsWith(".data")
+  ) {
     headers.set("Cache-Control", "no-store");
   }
 }
 
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
+
+class PayloadTooLargeError extends Error {
+  constructor() {
+    super("request body too large");
+    this.code = "PAYLOAD_TOO_LARGE";
+  }
+}
+
+function isPayloadTooLarge(error) {
+  if (!error) return false;
+  if (error instanceof PayloadTooLargeError) return true;
+  if (error.code === "PAYLOAD_TOO_LARGE") return true;
+  if (error.cause) return isPayloadTooLarge(error.cause);
+  return false;
+}
 
 /** Reads a request body as a web stream React Router can consume. */
 function bodyOf(req) {
@@ -85,14 +151,21 @@ function bodyOf(req) {
   req.on("data", (chunk) => {
     seen += chunk.length;
     if (seen > MAX_BODY_BYTES) {
-      limited.destroy(new Error("request body too large"));
-      req.destroy();
+      // Stop feeding the app and let the request handler answer 413; draining
+      // the remaining bytes avoids resetting the socket before the response
+      // is flushed.
+      if (!limited.destroyed) limited.destroy(new PayloadTooLargeError());
+      req.resume();
       return;
     }
-    limited.push(chunk);
+    if (!limited.destroyed) limited.push(chunk);
   });
-  req.on("end", () => limited.push(null));
-  req.on("error", (error) => limited.destroy(error));
+  req.on("end", () => {
+    if (!limited.destroyed) limited.push(null);
+  });
+  req.on("error", (error) => {
+    if (!limited.destroyed) limited.destroy(error);
+  });
   return Readable.toWeb(limited);
 }
 
@@ -204,6 +277,18 @@ async function serveStatic(req, res, pathname) {
   }
   if (!info.isFile()) return false;
 
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    res.writeHead(405, {
+      Allow: "GET, HEAD",
+      "Content-Type": "text/plain; charset=utf-8",
+      "Content-Length": "18",
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "no-store",
+    });
+    res.end("Method Not Allowed");
+    return true;
+  }
+
   const type = MIME[extname(file).toLowerCase()] ?? "application/octet-stream";
   const immutable = /^\/assets\//.test(pathname);
   const headers = {
@@ -217,7 +302,13 @@ async function serveStatic(req, res, pathname) {
     "X-Frame-Options": "DENY",
     "Permissions-Policy":
       "camera=(), microphone=(), geolocation=(), payment=()",
+    "Content-Security-Policy": STATIC_CSP,
+    "X-Permitted-Cross-Domain-Policies": "none",
   };
+  if (requestIsHttps(req)) {
+    headers["Strict-Transport-Security"] =
+      "max-age=15552000; includeSubDomains";
+  }
 
   if (req.method === "HEAD") {
     res.writeHead(200, headers);
@@ -226,12 +317,12 @@ async function serveStatic(req, res, pathname) {
   }
 
   res.writeHead(200, headers);
-  await new Promise((done) => {
-    const stream = createReadStream(file);
-    stream.on("error", () => res.destroy());
-    stream.on("end", done);
-    stream.pipe(res);
-  });
+  try {
+    await pipeline(createReadStream(file), res);
+  } catch {
+    // The client went away mid-download; the response is already aborted.
+    if (!res.destroyed) res.destroy();
+  }
   return true;
 }
 
@@ -257,8 +348,7 @@ function rejectUpgrade(socket, status, extraHeaders, payload) {
   for (const [name, value] of Object.entries(extraHeaders ?? {})) {
     lines.push(`${name}: ${value}`);
   }
-  socket.write(`${lines.join("\r\n")}\r\n\r\n${body}`);
-  socket.destroy();
+  socket.end(`${lines.join("\r\n")}\r\n\r\n${body}`);
 }
 
 function headerOf(req, name) {
@@ -334,6 +424,7 @@ async function handleUpgrade(req, socket, head) {
     ws.on("error", () => {
       // The close handler unregisters the socket; nothing else to do.
     });
+    const ip = clientIpOf(req);
     bridge.attach({
       send: (payload) => {
         if (ws.readyState === ws.OPEN) ws.send(payload);
@@ -354,23 +445,37 @@ async function handleUpgrade(req, socket, head) {
       onClose: (handler) => {
         ws.on("close", () => handler());
       },
-    });
+    }, ip);
   });
 }
 
 const server = createServer(async (req, res) => {
+  let pathname = "/";
   try {
-    const forwardedProto = isLoopback(req.socket.remoteAddress)
-      ? String(req.headers["x-forwarded-proto"] ?? "")
-          .split(",")[0]
-          .trim()
-      : "";
-    const isHttps =
-      forwardedProto === "https" ||
-      (!forwardedProto && req.socket.encrypted === true);
-    const host = req.headers.host ?? `localhost:${PORT}`;
-    const url = new URL(req.url ?? "/", `${isHttps ? "https" : "http"}://${host}`);
-    const pathname = url.pathname;
+    const isHttps = requestIsHttps(req);
+    let host = req.headers.host;
+    if (!host) {
+      host = `localhost:${PORT}`;
+    } else if (!/^[A-Za-z0-9.\-:[\]]+$/.test(host)) {
+      res.writeHead(400, {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-store",
+      });
+      res.end("Bad Request");
+      return;
+    }
+    let url;
+    try {
+      url = new URL(req.url ?? "/", `${isHttps ? "https" : "http"}://${host}`);
+    } catch {
+      res.writeHead(400, {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-store",
+      });
+      res.end("Bad Request");
+      return;
+    }
+    pathname = url.pathname;
 
     // Upgrades never reach this handler: registering `server.on("upgrade")`
     // below routes them there instead, so `/api/public/live` is handled by
@@ -380,9 +485,16 @@ const server = createServer(async (req, res) => {
 
     const contentLength = Number(req.headers["content-length"] ?? 0);
     if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
-      res.writeHead(413, { "Content-Type": "text/plain; charset=utf-8" });
+      res.writeHead(413, {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-store",
+        Connection: "close",
+        "X-Content-Type-Options": "nosniff",
+      });
       res.end("Payload Too Large");
-      req.destroy();
+      // Drain what the client is still sending so closing the connection does
+      // not reset it before the 413 response is read.
+      req.resume();
       return;
     }
 
@@ -410,20 +522,44 @@ const server = createServer(async (req, res) => {
     res.writeHead(response.status, response.statusText || "", raw);
 
     if (response.body && req.method !== "HEAD") {
-      await new Promise((done) => {
-        const stream = Readable.fromWeb(response.body);
-        stream.on("error", () => res.destroy());
-        res.on("close", () => stream.destroy());
-        stream.on("end", done);
-        stream.pipe(res);
-      });
+      // `pipeline` destroys the source when the client aborts and tears down
+      // the response when the source errors, so neither side leaks a handle.
+      try {
+        await pipeline(Readable.fromWeb(response.body), res);
+      } catch {
+        if (!res.destroyed) res.destroy();
+      }
     } else {
+      // Drain an unread request body so keep-alive connections stay reusable.
+      if (response.body) {
+        try {
+          await response.body.cancel();
+        } catch {
+          // ignore
+        }
+      }
       res.end();
     }
   } catch (error) {
+    if (isPayloadTooLarge(error)) {
+      if (!res.headersSent) {
+        res.writeHead(413, {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "no-store",
+          Connection: "close",
+          "X-Content-Type-Options": "nosniff",
+        });
+      }
+      res.end("Payload Too Large");
+      return;
+    }
     console.error("request failed", error);
+    if (res.destroyed) return;
     if (!res.headersSent) {
-      res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+      res.writeHead(500, {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-store",
+      });
     }
     res.end("Internal Server Error");
   }
@@ -432,6 +568,11 @@ const server = createServer(async (req, res) => {
 const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
 
 server.on("upgrade", (req, socket, head) => {
+  // A socket error (for example the client closing mid-handshake) must not
+  // crash the process with an unhandled 'error' event.
+  socket.on("error", () => {
+    if (!socket.destroyed) socket.destroy();
+  });
   void handleUpgrade(req, socket, head).catch((error) => {
     console.error("upgrade failed", error);
     if (!socket.destroyed) socket.destroy();
@@ -441,3 +582,36 @@ server.on("upgrade", (req, socket, head) => {
 server.listen(PORT, HOST, () => {
   console.log(`camp-attendance listening on http://${HOST}:${PORT}`);
 });
+
+let shuttingDown = false;
+function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`received ${signal}; shutting down`);
+  // The hub lives in the app bundle; tell it to close browser sockets so the
+  // server has nothing left to wait for.
+  try {
+    globalThis.__campLiveState?.hub?.closeAll(1001, "server shutting down");
+  } catch (error) {
+    console.error("live hub shutdown failed", error);
+  }
+  for (const client of wss.clients) {
+    try {
+      client.close(1001, "server shutting down");
+    } catch {
+      // already closed
+    }
+  }
+  server.close(() => {
+    process.exit(0);
+  });
+  server.closeIdleConnections?.();
+  const force = setTimeout(() => {
+    server.closeAllConnections?.();
+    process.exit(1);
+  }, 10_000);
+  force.unref?.();
+}
+
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));

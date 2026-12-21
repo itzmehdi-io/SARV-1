@@ -198,14 +198,29 @@ export function useDismissable({
   }, [open, closeOnOutside, triggerRef, floatingRef]);
 }
 
-/** Locks page scrolling while a modal or drawer is open. */
+let scrollLockCount = 0;
+let scrollLockPrevious: string | null = null;
+
+/**
+ * Locks page scrolling while a modal or drawer is open. Nested layers share a
+ * single reference-counted lock so closing the inner modal (or closing the
+ * outer one first) never restores a stale overflow value and leaves the page
+ * stuck unscrollable.
+ */
 export function useScrollLock(active: boolean) {
   useEffect(() => {
-    if (!active) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    if (!active || typeof document === "undefined") return;
+    if (scrollLockCount === 0) {
+      scrollLockPrevious = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+    }
+    scrollLockCount += 1;
     return () => {
-      document.body.style.overflow = previous;
+      scrollLockCount = Math.max(0, scrollLockCount - 1);
+      if (scrollLockCount === 0) {
+        document.body.style.overflow = scrollLockPrevious ?? "";
+        scrollLockPrevious = null;
+      }
     };
   }, [active]);
 }

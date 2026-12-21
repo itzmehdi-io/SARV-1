@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Db, SqliteDb } from "./sqlite";
+import { encryptSecret } from "../password-vault";
 
 /**
  * Applies the project's plain-SQL migrations to any `Db` implementation.
@@ -76,7 +77,54 @@ export async function migrate(
     }
     applied.push(migration.name);
   }
+
+  await encryptLegacyPasswords(db);
   return applied;
+}
+
+/**
+ * Moves any password still held in the legacy `password_plain` column into the
+ * encrypted `password_secret` column, then blanks the plaintext copy. Safe to
+ * run repeatedly: rows that already have a ciphertext are only blanked, and a
+ * database without the new column (an old schema) is left untouched.
+ */
+export async function encryptLegacyPasswords(
+  db: Db,
+): Promise<number> {
+  const columns = await db
+    .prepare("PRAGMA table_info(student_accounts)")
+    .all<{ name: string }>();
+  const names = new Set(columns.results.map((column) => column.name));
+  if (!names.has("password_secret") || !names.has("password_plain")) return 0;
+
+  const rows = await db
+    .prepare(
+      `SELECT student_id, password_plain, password_secret
+       FROM student_accounts
+       WHERE password_plain IS NOT NULL`,
+    )
+    .all<{
+      student_id: string;
+      password_plain: string | null;
+      password_secret: string | null;
+    }>();
+
+  let migrated = 0;
+  for (const row of rows.results) {
+    const secret =
+      row.password_secret ??
+      (row.password_plain ? encryptSecret(row.password_plain) : null);
+    await db
+      .prepare(
+        `UPDATE student_accounts
+         SET password_secret = ?, password_plain = NULL
+         WHERE student_id = ?`,
+      )
+      .bind(secret, row.student_id)
+      .run();
+    migrated += 1;
+  }
+  return migrated;
 }
 
 /** Every migration name already recorded in the database. */

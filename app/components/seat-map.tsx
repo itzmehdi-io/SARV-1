@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   DEFAULT_HALL,
   SEAT_HALLS,
@@ -128,7 +129,7 @@ export function SeatMapGrid({
   return (
     <div className="overflow-x-auto">
       <div
-        role={onSelect ? "group" : "img"}
+        role="group"
         aria-label={ariaLabel}
         dir="rtl"
         className={cn("mx-auto grid w-max gap-0.5 sm:gap-1", printMode && "seat-print")}
@@ -202,6 +203,7 @@ export function SeatMapGrid({
           : null;
 
         if (onSelect) {
+          const seatLabel = `صندلی ${toPersianDigits(slot.seatNo)} — ${cell.title ?? (cell.tone === "empty" ? "خالی" : "رزرو")}`;
           return (
             <button
               key={slot.seatNo}
@@ -214,7 +216,7 @@ export function SeatMapGrid({
               onClick={() => interactive && onSelect(slot.seatNo)}
               disabled={disabled}
               aria-pressed={isSelected}
-              aria-label={`صندلی ${toPersianDigits(slot.seatNo)} — ${cell.title ?? (cell.tone === "empty" ? "خالی" : "رزرو")}`}
+              aria-label={seatLabel}
             >
               {body}
             </button>
@@ -232,6 +234,7 @@ export function SeatMapGrid({
               style={{ gridRow: slot.row, gridColumn: slot.col }}
               className={cn(className, "hover:border-brand-400 hover:bg-brand-50/60")}
               title={cell.title ? "نمایش پروفایل عضو" : undefined}
+              aria-label={`صندلی ${toPersianDigits(slot.seatNo)} — ${cell.title ?? "رزرو"} — نمایش پروفایل عضو`}
             >
               {body}
             </a>
@@ -260,20 +263,49 @@ export function SeatHallTabs({
   counts,
   hiddenHalls = [],
   disabledHalls = [],
+  panelId,
 }: {
   active: HallId;
   onChange: (hall: HallId) => void;
   counts?: Partial<Record<HallId, number>>;
   hiddenHalls?: HallId[];
   disabledHalls?: HallId[];
+  /** The tabpanel the tabs control, for `aria-controls`/`aria-labelledby`. */
+  panelId?: string;
 }) {
+  const tabs = SEAT_HALLS.filter((hall) => !hiddenHalls.includes(hall.id));
+
+  const onTabKeyDown = (
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    currentHall: HallId,
+  ) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
+      return;
+    }
+    event.preventDefault();
+    const index = tabs.findIndex((hall) => hall.id === currentHall);
+    if (index < 0) return;
+    let next = index;
+    if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = tabs.length - 1;
+    else if (event.key === "ArrowLeft") next = (index + 1) % tabs.length;
+    else next = (index - 1 + tabs.length) % tabs.length;
+    const nextHall = tabs[next];
+    if (!nextHall) return;
+    onChange(nextHall.id);
+    const list = event.currentTarget.parentElement;
+    list
+      ?.querySelector<HTMLButtonElement>(`[data-hall="${nextHall.id}"]`)
+      ?.focus();
+  };
+
   return (
     <div
       role="tablist"
       aria-label="انتخاب سالن"
       className="no-print flex flex-wrap items-center justify-center gap-1.5"
     >
-      {SEAT_HALLS.filter((hall) => !hiddenHalls.includes(hall.id)).map((hall) => {
+      {tabs.map((hall) => {
         const selected = hall.id === active;
         const disabled = disabledHalls.includes(hall.id);
         return (
@@ -281,7 +313,12 @@ export function SeatHallTabs({
             key={hall.id}
             type="button"
             role="tab"
+            data-hall={hall.id}
+            id={panelId ? `${panelId}-tab-${hall.id}` : undefined}
+            aria-controls={panelId}
             aria-selected={selected}
+            tabIndex={selected ? 0 : -1}
+            onKeyDown={(event) => onTabKeyDown(event, hall.id)}
             onClick={() => onChange(hall.id)}
             className={cn(
               "inline-flex h-11 items-center gap-1.5 rounded-lg border px-3 text-xs font-bold transition sm:h-9",
@@ -365,6 +402,7 @@ export function SeatMapExplorer({
     firstAvailableHall;
   const [active, setActive] = useState<HallId>(selectedHall);
   const hallLocked = disabledHalls.includes(active);
+  const panelId = useId();
 
   useEffect(() => {
     if (highlightSeat) {
@@ -391,10 +429,16 @@ export function SeatMapExplorer({
           counts={counts}
           hiddenHalls={hiddenHalls}
           disabledHalls={disabledHalls}
+          panelId={panelId}
         />
       ) : null}
       <div className="relative">
         <div
+          id={panelId}
+          role="tabpanel"
+          aria-labelledby={
+            showTabs ? `${panelId}-tab-${active}` : undefined
+          }
           aria-hidden={hallLocked || undefined}
           className={cn(
             hallLocked && "pointer-events-none select-none opacity-60 blur-[3px] saturate-50",
@@ -407,14 +451,17 @@ export function SeatMapExplorer({
             compact={compact}
             wrapLabels={wrapLabels}
             hall={active}
-            seatHref={seatHref}
+            seatHref={hallLocked ? undefined : seatHref}
             highlightSeat={highlightSeat}
             fluid={fluid}
             ariaLabel={ariaLabel ?? `چیدمان صندلی‌های ${getHall(active).name}`}
           />
         </div>
         {hallLocked ? (
-          <div className="absolute inset-0 z-10 flex items-center justify-center p-3">
+          <div
+            role="status"
+            className="absolute inset-0 z-10 flex items-center justify-center p-3"
+          >
             <div className="flex max-w-sm flex-col items-center gap-2.5 rounded-2xl border border-danger-200 bg-card/95 px-5 py-4 text-center shadow-pop">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-danger-50 text-danger-600 ring-1 ring-inset ring-danger-200 dark:bg-danger-500/10 dark:text-danger-300 dark:ring-danger-500/30">
                 <Icon name="lock" className="h-5 w-5" />

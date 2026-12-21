@@ -3,6 +3,7 @@ import type { LiveEvent, LiveServerMessage } from "~/shared/types";
 import { autoCloseExpiredSessions, loadPublicRows } from "../services/attendance";
 import { getSettings } from "../services/settings";
 import { consumeRateLimit } from "./rate-limit";
+import { configuredOrigins, isAllowedOrigin } from "../origin";
 import { setLivePublisher } from "./publish";
 
 /**
@@ -54,10 +55,24 @@ export type UpgradeVerdict =
  * itself, plus the hub behind it for diagnostics and tests.
  */
 export type LiveBridge = {
-  attach(socket: LiveSocket): void;
+  attach(socket: LiveSocket, ip?: string): void;
   authorize(check: UpgradeCheck): Promise<UpgradeVerdict>;
 };
 
+
+/**
+ * Normalises a Host header value (or origin) to `host[:port]`, lower-case, so
+ * `Origin: https://Example.com` compares equal to `Host: example.com` and a
+ * host with a trailing default port matches the browser's serialisation.
+ */
+function normalizedHost(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    return new URL(`http://${value.trim()}`).host.toLowerCase();
+  } catch {
+    return null;
+  }
+}
 
 /** Mirrors the Durable Object's limit: 60 new sockets per IP per minute. */
 const CONNECT_LIMIT = 60;
@@ -78,18 +93,35 @@ function hostOf(origin: string): string | null {
 export async function authorizeUpgrade(
   check: UpgradeCheck,
 ): Promise<UpgradeVerdict> {
-  if (check.origin) {
-    const originHost = hostOf(check.origin);
-    // A client that sends an unparseable Origin gets refused rather than
-    // waved through — nothing legitimate does that.
-    if (!originHost) {
+  // Browsers always send Origin on a WebSocket handshake, and a cross-site
+  // page can otherwise open a socket with the visitor's cookies. A handshake
+  // without a usable Origin is refused (fail closed) instead of allowed.
+  if (!check.origin) {
+    return {
+      ok: false,
+      status: 403,
+      message: "اتصال از مبدأ مجاز نیست.",
+    };
+  }
+  const originHost = hostOf(check.origin);
+  if (!originHost) {
+    return {
+      ok: false,
+      status: 403,
+      message: "اتصال از مبدأ مجاز نیست.",
+    };
+  }
+  if (configuredOrigins().length > 0) {
+    if (!isAllowedOrigin(check.origin, null)) {
       return {
         ok: false,
         status: 403,
         message: "اتصال از مبدأ مجاز نیست.",
       };
     }
-    if (check.host && originHost !== check.host) {
+  } else {
+    const host = normalizedHost(check.host);
+    if (!host || originHost.toLowerCase() !== host) {
       return {
         ok: false,
         status: 403,
@@ -126,7 +158,8 @@ function parseClientMessage(raw: string): { type?: string } | null {
   }
 }
 
-const MAX_SOCKETS = 500;
+const MAX_SOCKETS = 2_000;
+const MAX_SOCKETS_PER_IP = 20;
 const MAX_BUFFERED_BYTES = 1_048_576;
 const RESYNC_MIN_INTERVAL_MS = 5_000;
 const PING_MIN_INTERVAL_MS = 1_000;
@@ -135,6 +168,7 @@ const AUTO_CLOSE_SWEEP_MS = 15_000;
 
 export class LiveHub {
   private readonly sockets = new Set<LiveSocket>();
+  private readonly socketsByIp = new Map<string, number>();
   private readonly lastResyncAt = new WeakMap<LiveSocket, number>();
   private readonly lastPingAt = new WeakMap<LiveSocket, number>();
   /** The local date every open board is currently showing. */
@@ -148,17 +182,29 @@ export class LiveHub {
     return this.sockets.size;
   }
 
-  attach(socket: LiveSocket): void {
-    if (this.sockets.size >= MAX_SOCKETS) {
+  attach(socket: LiveSocket, ip?: string): void {
+    // Per-IP cap: one visitor (or NAT) opening sockets in a loop must not be
+    // able to consume the global budget and lock everyone else out.
+    const ipCount = ip ? (this.socketsByIp.get(ip) ?? 0) : 0;
+    if (
+      this.sockets.size >= MAX_SOCKETS ||
+      (ip && ipCount >= MAX_SOCKETS_PER_IP)
+    ) {
       this.safeClose(socket, 1013, "too many connections");
       return;
     }
     this.sockets.add(socket);
+    if (ip) this.socketsByIp.set(ip, ipCount + 1);
     socket.onMessage((data) => {
       void this.onClientMessage(socket, data);
     });
     socket.onClose(() => {
       this.sockets.delete(socket);
+      if (ip) {
+        const remaining = (this.socketsByIp.get(ip) ?? 1) - 1;
+        if (remaining <= 0) this.socketsByIp.delete(ip);
+        else this.socketsByIp.set(ip, remaining);
+      }
       if (this.sockets.size === 0) this.clearAutoClose();
     });
 
@@ -221,6 +267,7 @@ export class LiveHub {
     }
     this.clearMidnight();
     this.clearAutoClose();
+    this.socketsByIp.clear();
     this.currentDate = null;
   }
 
@@ -383,7 +430,7 @@ function state(): BridgeState {
   if (!existing) {
     const hub = new LiveHub();
     const bridge: LiveBridge = {
-      attach: (socket) => hub.attach(socket),
+      attach: (socket, ip) => hub.attach(socket, ip),
       authorize: authorizeUpgrade,
     };
     existing = { hub, bridge };

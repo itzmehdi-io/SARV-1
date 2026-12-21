@@ -12,6 +12,7 @@ import { localDateString } from "~/shared/date";
 import { logAudit } from "./audit";
 import { getStudent } from "./students";
 import { getSettings } from "./settings";
+import type { SqliteDb } from "../db/sqlite";
 
 export type RegistrationResult<T = void> =
   | { ok: true; data: T }
@@ -151,11 +152,19 @@ export async function hasPendingRegistration(
   return Boolean(row);
 }
 
-export async function listRegistrationRequests(
-  filters: { status?: RegistrationRequestStatus | "all"; studentId?: string } = {},
-): Promise<RegistrationRequestListItem[]> {
+export type RegistrationRequestFilters = {
+  status?: RegistrationRequestStatus | "all";
+  studentId?: string;
+  page?: number;
+  pageSize?: number;
+};
+
+function requestWhere(filters: RegistrationRequestFilters): {
+  sql: string;
+  params: string[];
+} {
   const where: string[] = ["1 = 1"];
-  const params: Array<string> = [];
+  const params: string[] = [];
   if (filters.status && filters.status !== "all") {
     where.push("r.status = ?");
     params.push(filters.status);
@@ -164,24 +173,65 @@ export async function listRegistrationRequests(
     where.push("r.student_id = ?");
     params.push(filters.studentId);
   }
+  return { sql: where.join(" AND "), params };
+}
 
+const REQUEST_SELECT = `SELECT r.id, r.student_id, r.kind, r.seat_no, r.note, r.status, r.admin_note,
+        r.membership_start, r.membership_end, r.reviewed_by, r.reviewed_at,
+        r.created_at, r.updated_at,
+        s.first_name, s.last_name, s.national_id, s.seat_no AS current_seat_no,
+        (SELECT 1 FROM receipt_files f WHERE f.request_id = r.id) AS has_receipt
+ FROM registration_requests r
+ JOIN students s ON s.id = r.student_id`;
+
+const REQUEST_ORDER = `ORDER BY CASE r.status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END,
+        r.created_at DESC`;
+
+export async function listRegistrationRequests(
+  filters: RegistrationRequestFilters = {},
+): Promise<RegistrationRequestListItem[]> {
+  const { sql, params } = requestWhere(filters);
   const result = await env.DB.prepare(
-    `SELECT r.id, r.student_id, r.kind, r.seat_no, r.note, r.status, r.admin_note,
-            r.membership_start, r.membership_end, r.reviewed_by, r.reviewed_at,
-            r.created_at, r.updated_at,
-            s.first_name, s.last_name, s.national_id, s.seat_no AS current_seat_no,
-            (SELECT 1 FROM receipt_files f WHERE f.request_id = r.id) AS has_receipt
-     FROM registration_requests r
-     JOIN students s ON s.id = r.student_id
-     WHERE ${where.join(" AND ")}
-     ORDER BY CASE r.status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END,
-              r.created_at DESC
-     LIMIT 200`,
+    `${REQUEST_SELECT} WHERE ${sql} ${REQUEST_ORDER} LIMIT 200`,
   )
     .bind(...params)
     .all<RequestRow>();
-
   return result.results.map(mapRequest);
+}
+
+/** Paginated variant used by the admin requests list. */
+export async function listRegistrationRequestsPage(
+  filters: RegistrationRequestFilters = {},
+): Promise<{
+  requests: RegistrationRequestListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  pages: number;
+}> {
+  const page = Math.max(1, Math.floor(filters.page ?? 1));
+  const pageSize = Math.min(50, Math.max(5, Math.floor(filters.pageSize ?? 20)));
+  const { sql, params } = requestWhere(filters);
+  const count = await env.DB.prepare(
+    `SELECT COUNT(*) AS total FROM registration_requests r WHERE ${sql}`,
+  )
+    .bind(...params)
+    .first<{ total: number }>();
+  const total = count?.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, pages);
+  const result = await env.DB.prepare(
+    `${REQUEST_SELECT} WHERE ${sql} ${REQUEST_ORDER} LIMIT ? OFFSET ?`,
+  )
+    .bind(...params, pageSize, (safePage - 1) * pageSize)
+    .all<RequestRow>();
+  return {
+    requests: result.results.map(mapRequest),
+    total,
+    page: safePage,
+    pageSize,
+    pages,
+  };
 }
 
 export async function getRegistrationRequest(
@@ -553,7 +603,6 @@ export async function listActiveCardStudents(): Promise<ActiveCardStudent[]> {
     for (const row of rows.results) {
       row.card_token = storedById.get(row.id) ?? row.card_token;
     }
-    newTokens.clear();
   }
 
   return rows.results
@@ -633,85 +682,101 @@ export async function approveRegistrationRequest(
   const paymentId = crypto.randomUUID();
   const now = new Date().toISOString();
 
-  // Claim the request first: only one reviewer can move it out of "pending".
-  // The remaining writes run only after the claim succeeds, so a double click
-  // or two admins approving at once cannot create a second payment.
-  const claim = await env.DB.prepare(
-    `UPDATE registration_requests
+  // Claim the request and apply the consequences (seat, membership, payment)
+  // in one transaction. A double click or two admins approving at once cannot
+  // create a second payment, and a failure after the claim (for example a
+  // seat conflict) rolls the request back to pending without a partial write.
+  const claimSql = `UPDATE registration_requests
      SET status = 'approved', membership_start = COALESCE(membership_start, ?),
          membership_end = ?, admin_note = ?, reviewed_by = ?, reviewed_at = ?,
          updated_at = ?
-     WHERE id = ? AND status = 'pending'`,
-  )
-    .bind(
-      today,
-      membership.end,
-      request.adminNote,
-      admin.displayName,
-      now,
-      now,
-      id,
-    )
-    .run();
+     WHERE id = ? AND status = 'pending'`;
+  const claimParams = [
+    today,
+    membership.end,
+    request.adminNote,
+    admin.displayName,
+    now,
+    now,
+    id,
+  ] as const;
+  const studentSql = `UPDATE students
+     SET seat_no = ?, membership_start = COALESCE(membership_start, ?),
+         membership_end = ?, card_token = COALESCE(card_token, ?),
+         updated_at = ?
+     WHERE id = ?`;
+  const studentParams = [
+    request.seatNo,
+    today,
+    membership.end,
+    cardToken,
+    now,
+    request.studentId,
+  ] as const;
+  const paymentSql = `INSERT INTO payments (id, student_id, amount, paid_on, note, created_by, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`;
+  const paymentParams = [
+    paymentId,
+    request.studentId,
+    payment.amount,
+    payment.paidOn,
+    payment.note,
+    admin.adminId,
+    now,
+  ] as const;
 
-  if ((claim.meta?.changes ?? 0) === 0) {
-    return { ok: false, error: "این درخواست قبلاً بررسی شده است." };
-  }
-
+  let claimed = false;
   try {
-    await env.DB.batch([
-      env.DB.prepare(
-        `UPDATE students
-         SET seat_no = ?, membership_start = COALESCE(membership_start, ?),
-             membership_end = ?, card_token = COALESCE(card_token, ?),
-             updated_at = ?
-         WHERE id = ?`,
-      ).bind(
-        request.seatNo,
-        today,
-        membership.end,
-        cardToken,
-        now,
-        request.studentId,
-      ),
-      env.DB.prepare(
-        `INSERT INTO payments (id, student_id, amount, paid_on, note, created_by, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      ).bind(
-        paymentId,
-        request.studentId,
-        payment.amount,
-        payment.paidOn,
-        payment.note,
-        admin.adminId,
-        now,
-      ),
-    ]);
+    const raw = (env.DB as SqliteDb).raw;
+    if (raw) {
+      const transaction = raw.transaction(() => {
+        const claim = raw.prepare(claimSql).run(...claimParams);
+        if (Number(claim.changes) === 0) return 0;
+        const updated = raw.prepare(studentSql).run(...studentParams);
+        if (Number(updated.changes) === 0) {
+          throw new Error("student row missing during approval");
+        }
+        raw.prepare(paymentSql).run(...paymentParams);
+        return 1;
+      });
+      claimed = transaction() === 1;
+    } else {
+      // Fallback for a non-SQLite D1 binding: guard the dependent writes on the
+      // claim's new state and run them in one batch.
+      const results = await env.DB.batch([
+        env.DB.prepare(claimSql).bind(...claimParams),
+        env.DB.prepare(
+          `${studentSql} AND EXISTS (SELECT 1 FROM registration_requests WHERE id = ? AND status = 'approved' AND reviewed_at = ?)`,
+        ).bind(...studentParams, id, now),
+        env.DB.prepare(
+          `INSERT INTO payments (id, student_id, amount, paid_on, note, created_by, created_at)
+           SELECT ?, ?, ?, ?, ?, ?, ?
+           WHERE EXISTS (SELECT 1 FROM registration_requests WHERE id = ? AND status = 'approved' AND reviewed_at = ?)`,
+        ).bind(...paymentParams, id, now),
+      ]);
+      claimed = (results[0]?.meta?.changes ?? 0) > 0;
+    }
   } catch (error) {
     console.error("approveRegistrationRequest failed", error);
-    // Put the request back exactly as it was before the claim so the admin can
-    // retry (for example after freeing the seat); otherwise the failed claim
-    // would leave membership dates and reviewer fields behind.
-    await env.DB.prepare(
-      `UPDATE registration_requests
-       SET status = 'pending', membership_start = ?, membership_end = ?,
-           admin_note = ?, reviewed_by = ?, reviewed_at = ?, updated_at = ?
-       WHERE id = ? AND status = 'approved'`,
-    )
-      .bind(
-        request.membershipStart,
-        request.membershipEnd,
-        request.adminNote,
-        request.reviewedBy ?? null,
-        request.reviewedAt,
-        request.updatedAt,
-        id,
-      )
-      .run();
+    const message = String(error);
+    if (
+      message.includes("students.seat_no") ||
+      message.includes("students_seat_active_uq")
+    ) {
+      return {
+        ok: false,
+        error:
+          "این صندلی در این فاصله توسط عضو دیگری رزرو شده است. درخواست را رد کنید یا صندلی را تغییر دهید.",
+      };
+    }
     return {
       ok: false,
-      error: "تایید درخواست با خطا مواجه شد. ممکن است شماره صندلی تکراری باشد.",
+      error: "تایید درخواست با خطا مواجه شد. دوباره تلاش کنید.",
     };
+  }
+
+  if (!claimed) {
+    return { ok: false, error: "این درخواست قبلاً بررسی شده است." };
   }
 
   await logAudit({
@@ -846,6 +911,16 @@ export async function updateStudentMembership(
   const today = localDateString(new Date(), settings.timezone);
   if (membership.end < today) {
     return { ok: false, error: "تاریخ پایان عضویت نمی‌تواند در گذشته باشد." };
+  }
+  // Extending is unrestricted; shortening would silently revoke paid days, so
+  // an admin must wait or use the request flow's same rule. (Kept in sync
+  // with approveRegistrationRequest.)
+  if (student.membershipEnd && membership.end < student.membershipEnd) {
+    return {
+      ok: false,
+      error:
+        "تاریخ پایان جدید از اعتبار فعلی عضو کوتاه‌تر است و عضویت او را کم می‌کند. تاریخ دیرتری انتخاب کنید.",
+    };
   }
   const cardToken = student.cardToken ?? generateCardToken();
   const now = new Date().toISOString();

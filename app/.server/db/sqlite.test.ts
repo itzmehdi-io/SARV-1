@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { openSqlite, type SqliteDb } from "./sqlite";
+
+// In-memory databases keep the test run from writing a password-key file into
+// the working tree.
+process.env.DATABASE_PATH ??= ":memory:";
 import { appliedMigrations, listMigrations, migrate } from "./migrate";
 
 const MIGRATION_NAMES = [
@@ -14,6 +18,7 @@ const MIGRATION_NAMES = [
   "0008_admin_messages.sql",
   "0009_admin_message_label.sql",
   "0010_remove_public_only_present.sql",
+  "0011_encrypt_student_passwords.sql",
 ];
 
 const TABLES = [
@@ -126,11 +131,40 @@ describe("migrate", () => {
     expect(keys.length).toBe(6);
   });
 
-  it("keeps password_plain, which 0004 dropped and 0007 restored", async () => {
+  it("keeps password_plain, which 0004 dropped and 0007 restored, and adds password_secret", async () => {
     const columns = await db
       .prepare("SELECT name FROM pragma_table_info('student_accounts')")
       .all<{ name: string }>();
-    expect(columns.results.map((c) => c.name)).toContain("password_plain");
+    const names = columns.results.map((c) => c.name);
+    expect(names).toContain("password_plain");
+    expect(names).toContain("password_secret");
+  });
+
+  it("encrypts legacy password_plain rows into password_secret and blanks the plaintext", async () => {
+    await seedStudent(db, "s1", 1);
+    await db
+      .prepare(
+        `INSERT INTO student_accounts
+           (student_id, username, password_hash, password_plain, is_default_password)
+         VALUES (?, ?, ?, ?, 1)`,
+      )
+      .bind("s1", "s1-user", "hash", "secret-pass")
+      .run();
+
+    await migrate(db);
+
+    const row = await db
+      .prepare(
+        "SELECT password_plain, password_secret FROM student_accounts WHERE student_id = ?",
+      )
+      .bind("s1")
+      .first<{ password_plain: string | null; password_secret: string | null }>();
+    expect(row?.password_plain).toBeNull();
+    expect(row?.password_secret).toMatch(/^v1\./);
+    expect(row?.password_secret).not.toContain("secret-pass");
+
+    const { decryptSecret } = await import("../password-vault");
+    expect(decryptSecret(row?.password_secret)).toBe("secret-pass");
   });
 });
 

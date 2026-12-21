@@ -133,10 +133,16 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
     detail,
   } = loaderData;
   const [params] = useSearchParams();
-  const rangeStart = params.get("from") || from;
-  const rangeEnd = params.get("to") || to;
-  const [fromValue, setFromValue] = useState(rangeStart);
-  const [toValue, setToValue] = useState(rangeEnd);
+  const [fromValue, setFromValue] = useState(from);
+  const [toValue, setToValue] = useState(to);
+
+  // Follow the loader when the URL changes through a link, back/forward or a
+  // quick range. Otherwise the pickers and the export link keep the previous
+  // values even though the tables below already show the new range.
+  useEffect(() => {
+    setFromValue(from);
+    setToValue(to);
+  }, [from, to]);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -182,8 +188,8 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
   const exportParams = new URLSearchParams(params);
   exportParams.set("tab", tab);
   exportParams.set("date", date);
-  exportParams.set("from", rangeStart);
-  exportParams.set("to", rangeEnd);
+  exportParams.set("from", from);
+  exportParams.set("to", to);
   const exportHref = `/api/admin/export?${exportParams.toString()}`;
 
   return (
@@ -306,9 +312,9 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
               <p className="mt-0.5 text-[0.625rem] text-ink-500">تاریخ شروع و پایان را انتخاب کنید.</p>
             </div>
             <div className="flex items-center gap-2 text-[0.6875rem] font-semibold text-ink-600">
-              <span>{formatJalali(rangeStart, "numeric")}</span>
+              <span>{formatJalali(from, "numeric")}</span>
               <span>تا</span>
-              <span>{formatJalali(rangeEnd, "numeric")}</span>
+              <span>{formatJalali(to, "numeric")}</span>
             </div>
           </div>
           <Form

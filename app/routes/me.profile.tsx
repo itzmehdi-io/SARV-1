@@ -2,7 +2,8 @@ import type { Route } from "./+types/me.profile";
 import { useEffect, useRef, useState } from "react";
 import { requireStudent } from "~/.server/guards";
 import { getStudent } from "~/.server/services/students";
-import { formatJalali } from "~/shared/date";
+import { getSettings } from "~/.server/services/settings";
+import { formatJalali, localDateString } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
 import type { ReactNode } from "react";
 import { Badge, Button, Card, CardHeader, Modal, PageHeader, Toast } from "~/components/ui";
@@ -13,8 +14,14 @@ import { ChangePasswordForm } from "~/components/change-password-form";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireStudent(request);
-  const student = await getStudent(user.studentId);
-  return { student: student ? { ...student, passwordPlain: null } : student };
+  const [student, settings] = await Promise.all([
+    getStudent(user.studentId),
+    getSettings(),
+  ]);
+  return {
+    student: student ? { ...student, passwordPlain: null } : student,
+    timeZone: settings.timezone,
+  };
 }
 
 export function meta() {
@@ -31,6 +38,7 @@ export default function StudentProfile({ loaderData }: Route.ComponentProps) {
   } | null>(null);
   const toastSeq = useRef(0);
   const student = loaderData.student;
+  const timeZone = loaderData.timeZone;
   if (!student) {
     return (
       <Card className="p-6 text-center text-sm text-ink-600">
@@ -94,14 +102,17 @@ export default function StudentProfile({ loaderData }: Route.ComponentProps) {
             <span className="text-xs text-ink-600">آخرین ورود</span>
             <span className="text-xs text-ink-500">
               {student.lastLoginAt
-                ? formatJalali(student.lastLoginAt.slice(0, 10), "weekday")
+                ? formatJalali(
+                    localDateString(student.lastLoginAt, timeZone),
+                    "weekday",
+                  )
                 : "—"}
             </span>
           </div>
           <div className="flex items-center justify-between gap-2 px-4 py-3">
             <span className="text-xs text-ink-600">تاریخ عضویت</span>
             <span className="text-xs text-ink-500">
-              {formatJalali(student.createdAt.slice(0, 10))}
+              {formatJalali(localDateString(student.createdAt, timeZone))}
             </span>
           </div>
         </div>

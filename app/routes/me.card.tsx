@@ -1,6 +1,7 @@
 import type { Route } from "./+types/me.card";
 import { Link } from "react-router";
 import { requireStudent } from "~/.server/guards";
+import { publicOrigin } from "~/.server/origin";
 import { getSettings } from "~/.server/services/settings";
 import { getStudent } from "~/.server/services/students";
 import { ensureCardToken } from "~/.server/services/registrations";
@@ -23,7 +24,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       : null;
   if (!student) throw new Response("عضو پیدا نشد", { status: 404 });
 
-  const origin = new URL(request.url).origin;
+  const origin = publicOrigin(request);
   return {
     student: student ? { ...student, passwordPlain: null } : student,
     token,

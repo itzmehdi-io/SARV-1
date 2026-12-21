@@ -9,6 +9,7 @@ export function Alert({
   className,
   dismissible = false,
   storageKey,
+  onDismiss,
 }: {
   tone?: "info" | "success" | "warning" | "error";
   title?: string;
@@ -16,6 +17,7 @@ export function Alert({
   className?: string;
   dismissible?: boolean;
   storageKey?: string;
+  onDismiss?: () => void;
 }) {
   const map = {
     info: "border-info-200 bg-info-50 text-info-800",
@@ -77,6 +79,7 @@ export function Alert({
               }
             }
             setHidden(true);
+            onDismiss?.();
           }}
           className="shrink-0 rounded-md px-2 py-0.5 text-[0.6875rem] font-bold text-current/70 transition-colors hover:bg-ink-950/5 hover:text-current"
           aria-label="بستن پیام"

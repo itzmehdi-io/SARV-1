@@ -29,23 +29,37 @@ export function Field({
   className?: string;
 }) {
   const autoId = useId();
-  const errorId = `${htmlFor ?? autoId}-error`;
-  const hintId = `${htmlFor ?? autoId}-hint`;
-  const describedBy = error ? errorId : hint ? hintId : undefined;
 
   // Wire the label, help text and error to the control without requiring every
   // call site to remember the ARIA attributes. Our Input/Select/Textarea and
   // composite controls forward `id`, so an auto id also works for them.
   const hasControl = isValidElement(children);
+  const childProps = hasControl
+    ? (children.props as Record<string, unknown>)
+    : null;
+  const existingId =
+    typeof childProps?.id === "string" && childProps.id
+      ? childProps.id
+      : undefined;
+  const controlId = htmlFor ?? existingId ?? autoId;
+  const errorId = `${controlId}-error`;
+  const hintId = `${controlId}-hint`;
+  const describedBy = error ? errorId : hint ? hintId : undefined;
+
   let control = children;
-  if (hasControl) {
-    const childProps = children.props as Record<string, unknown>;
+  if (hasControl && childProps) {
     const patch: Record<string, unknown> = {};
-    if (htmlFor) {
-      patch["aria-describedby"] = childProps["aria-describedby"] ?? describedBy;
-      if (error) patch["aria-invalid"] = true;
-    } else if (!childProps.id) {
-      patch.id = autoId;
+    if (!existingId) patch.id = controlId;
+    if (describedBy) {
+      const existing = childProps["aria-describedby"];
+      patch["aria-describedby"] =
+        typeof existing === "string" && existing
+          ? `${existing} ${describedBy}`
+          : describedBy;
+    }
+    if (error) patch["aria-invalid"] = true;
+    if (required && childProps["aria-required"] === undefined) {
+      patch["aria-required"] = true;
     }
     if (Object.keys(patch).length > 0) {
       control = cloneElement(
@@ -58,7 +72,7 @@ export function Field({
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       <label
-        htmlFor={htmlFor ?? (hasControl ? autoId : undefined)}
+        htmlFor={hasControl || htmlFor ? controlId : undefined}
         className="flex items-center gap-1 text-xs font-semibold text-ink-700"
       >
         {label}

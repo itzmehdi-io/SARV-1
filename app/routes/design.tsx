@@ -15,20 +15,35 @@ import {
 } from "@devigner-ui/icons";
 
 import { Badge } from "~/components/dui/badge";
-import { ChartCard } from "~/components/dui/chart-card";
-import { CommandPalette } from "~/components/dui/command-palette";
 import { CopyButton } from "~/components/dui/copy-button";
 import { DateRangePicker } from "~/components/dui/date-range-picker";
 import { DeleteButton } from "~/components/dui/delete-button";
 import { ExpandTabs } from "~/components/dui/expand-tabs";
-import { FileDropzone } from "~/components/dui/file-upload";
 import { FlipButton } from "~/components/dui/flip-button";
 import { GooSwitch } from "~/components/dui/goo-switch";
 import { InlineTimeEdit } from "~/components/dui/inline-time-edit";
-import { KpiChart } from "~/components/dui/kpi-chart";
 import { Tabs } from "~/components/dui/tabs";
 import { Timeline } from "~/components/dui/timeline";
 import { BrandLockup, BrandMark, BrandTile } from "~/components/brand-mark";
+
+// Heavy showcase widgets are loaded on demand so the production dashboard and
+// palette chunks are not forced into this gallery's initial module graph.
+const ChartCard = React.lazy(() =>
+  import("~/components/dui/chart-card").then((m) => ({ default: m.ChartCard })),
+);
+const CommandPalette = React.lazy(() =>
+  import("~/components/dui/command-palette").then((m) => ({
+    default: m.CommandPalette,
+  })),
+);
+const FileDropzone = React.lazy(() =>
+  import("~/components/dui/file-upload").then((m) => ({
+    default: m.FileDropzone,
+  })),
+);
+const KpiChart = React.lazy(() =>
+  import("~/components/dui/kpi-chart").then((m) => ({ default: m.KpiChart })),
+);
 
 export function meta() {
   return [{ title: "گالری کامپوننت‌ها | سامانه حضور و غیاب" }];
@@ -282,22 +297,26 @@ export default function DesignGallery() {
           note="منحنی رشد خودش را می‌کشد و نوارها هنگام حرکت موس مقدارشان را نشان می‌دهند."
         >
           <div className="w-full">
-            <KpiChart
-              label="حضور ۷ روز اخیر"
-              locale="fa-IR"
-              data={WEEK_SERIES}
-              formatPoint={(p, v) => `${v} نفر در ${p.label}`}
-              className="w-full"
-            />
+            <React.Suspense fallback={null}>
+              <KpiChart
+                label="حضور ۷ روز اخیر"
+                locale="fa-IR"
+                data={WEEK_SERIES}
+                formatPoint={(p, v) => `${v} نفر در ${p.label}`}
+                className="w-full"
+              />
+            </React.Suspense>
           </div>
           <div className="w-full">
-            <ChartCard
-              title="پراکندگی حضور هفته"
-              caption="نفر / روز"
-              locale="fa-IR"
-              data={WEEK_SERIES}
-              className="w-full"
-            />
+            <React.Suspense fallback={null}>
+              <ChartCard
+                title="پراکندگی حضور هفته"
+                caption="نفر / روز"
+                locale="fa-IR"
+                data={WEEK_SERIES}
+                className="w-full"
+              />
+            </React.Suspense>
           </div>
         </Section>
 
@@ -344,20 +363,22 @@ export default function DesignGallery() {
           note="برای رسید پرداخت و ورود اکسل اعضا؛ فایل فقط در حافظه مرورگر می‌ماند."
         >
           <div className="w-full">
-            <FileDropzone
-              accept="image/*,.xlsx"
-              maxSize={5 * 1024 * 1024}
-              label="رسید یا فایل اکسل را اینجا رها کنید"
-              chooseLabel="انتخاب فایل"
-              hint="JPG / PNG / WebP تا ۱ مگابایت، یا XLSX تا ۵ مگابایت"
-              onFiles={(accepted) =>
-                setDropped(
-                  accepted.map(
-                    (f) => `${f.name} (${Math.round(f.size / 1024)} KB)`,
-                  ),
-                )
-              }
-            />
+            <React.Suspense fallback={null}>
+              <FileDropzone
+                accept="image/*,.xlsx"
+                maxSize={5 * 1024 * 1024}
+                label="رسید یا فایل اکسل را اینجا رها کنید"
+                chooseLabel="انتخاب فایل"
+                hint="JPG / PNG / WebP تا ۱ مگابایت، یا XLSX تا ۵ مگابایت"
+                onFiles={(accepted) =>
+                  setDropped(
+                    accepted.map(
+                      (f) => `${f.name} (${Math.round(f.size / 1024)} KB)`,
+                    ),
+                  )
+                }
+              />
+            </React.Suspense>
             {dropped.length > 0 && (
               <ul className="mt-3 space-y-1 text-[0.6875rem] font-bold text-ink-500">
                 {dropped.map((name) => (
@@ -376,8 +397,9 @@ export default function DesignGallery() {
           note="جستجوی سریع بین صفحات؛ با صفحه‌های تو در تو و هایلایت لغزنده."
         >
           <div className="w-full">
-            <CommandPalette
-              label="جستجوی فرمان"
+            <React.Suspense fallback={null}>
+              <CommandPalette
+                label="جستجوی فرمان"
               className="w-full rounded-xl border border-ink-200 bg-background p-2"
               messages={{
                 placeholder: "جستجو کنید…",
@@ -425,7 +447,8 @@ export default function DesignGallery() {
                   onSelect: () => undefined,
                 },
               ]}
-            />
+              />
+            </React.Suspense>
           </div>
         </Section>
 

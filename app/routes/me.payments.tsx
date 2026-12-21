@@ -1,16 +1,20 @@
 import type { Route } from "./+types/me.payments";
 import { requireStudent } from "~/.server/guards";
 import { getStudentPayments } from "~/.server/services/payments";
-import { formatJalali } from "~/shared/date";
+import { getSettings } from "~/.server/services/settings";
+import { formatJalali, todayLocalDate } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
 import { Badge, Card, CardHeader, EmptyState, LinkButton, PageHeader, Stat } from "~/components/ui";
 import { formatToman } from "~/lib/format";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireStudent(request);
-  const payments = await getStudentPayments(user.studentId);
+  const [payments, settings] = await Promise.all([
+    getStudentPayments(user.studentId),
+    getSettings(),
+  ]);
   const total = payments.reduce((sum, p) => sum + p.amount, 0);
-  return { payments, total };
+  return { payments, total, today: todayLocalDate(settings.timezone) };
 }
 
 export function meta() {
@@ -18,10 +22,10 @@ export function meta() {
 }
 
 export default function StudentPayments({ loaderData }: Route.ComponentProps) {
-  const { payments, total } = loaderData;
+  const { payments, total, today } = loaderData;
   const jalaliYear = (date: string) =>
     formatJalali(date, "numeric").split("/")[0];
-  const currentJalaliYear = jalaliYear(new Date().toISOString().slice(0, 10));
+  const currentJalaliYear = jalaliYear(today);
   const thisYear = payments
     .filter((p) => jalaliYear(p.paidOn) === currentJalaliYear)
     .reduce((sum, p) => sum + p.amount, 0);

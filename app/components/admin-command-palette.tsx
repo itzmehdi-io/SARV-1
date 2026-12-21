@@ -1,11 +1,16 @@
 import * as React from "react";
 import { useNavigate } from "react-router";
-import {
-  CommandPalette,
-  type CommandPaletteItem,
-} from "~/components/dui/command-palette";
+import type { CommandPaletteItem } from "~/components/dui/command-palette";
 import { Icon, type IconName } from "~/components/icons";
 import { Portal, useScrollLock } from "~/components/ui/overlay";
+
+// The palette brings in the motion runtime. The trigger button stays in the
+// layout's initial bundle; the dialog itself is fetched on first open.
+const CommandPalette = React.lazy(() =>
+  import("~/components/dui/command-palette").then((m) => ({
+    default: m.CommandPalette,
+  })),
+);
 
 type Entry = {
   to: string;
@@ -28,6 +33,8 @@ export function AdminCommandPalette({
   actions?: Entry[];
 }) {
   const [open, setOpen] = React.useState(false);
+  const dialogRef = React.useRef<HTMLDivElement>(null);
+  const restoreFocusRef = React.useRef<HTMLElement | null>(null);
   const navigate = useNavigate();
   useScrollLock(open);
 
@@ -45,22 +52,72 @@ export function AdminCommandPalette({
   // Close on every selection; rows carry their own navigation.
   const close = React.useCallback(() => setOpen(false), []);
 
-  const toItems = (entries: Entry[], group: string): CommandPaletteItem[] =>
-    entries.map((entry) => ({
-      label: entry.label,
-      description: entry.description,
-      group,
-      icon: <Icon name={entry.icon} className="h-4 w-4" />,
-      onSelect: () => {
-        setOpen(false);
-        navigate(entry.to);
-      },
-    }));
+  // Return focus to whatever opened the palette (the floating button or the
+  // page control that was focused when Ctrl+K was pressed).
+  React.useEffect(() => {
+    if (!open) return;
+    restoreFocusRef.current = document.activeElement as HTMLElement | null;
+    return () => {
+      const target = restoreFocusRef.current;
+      restoreFocusRef.current = null;
+      if (target?.isConnected) target.focus({ preventScroll: true });
+    };
+  }, [open]);
 
-  const items = [
-    ...toItems(pages, "صفحات"),
-    ...(actions.length ? toItems(actions, "عملیات") : []),
-  ];
+  const items = React.useMemo<CommandPaletteItem[]>(() => {
+    const toItems = (entries: Entry[], group: string): CommandPaletteItem[] =>
+      entries.map((entry) => ({
+        label: entry.label,
+        description: entry.description,
+        group,
+        icon: <Icon name={entry.icon} className="h-4 w-4" />,
+        onSelect: () => {
+          setOpen(false);
+          navigate(entry.to);
+        },
+      }));
+    return [
+      ...toItems(pages, "صفحات"),
+      ...(actions.length ? toItems(actions, "عملیات") : []),
+    ];
+  }, [pages, actions, navigate]);
+
+  // Keep keyboard focus inside the dialog while it is open. The palette's
+  // input handles Escape when there is a query/page to clear; anything else
+  // closes the dialog here instead of bubbling to the page behind it.
+  const onDialogKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      if (event.defaultPrevented) return;
+      event.preventDefault();
+      close();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const root = dialogRef.current;
+    if (!root) return;
+    const focusables = Array.from(
+      root.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((element) => element.getClientRects().length > 0);
+    if (focusables.length === 0) {
+      event.preventDefault();
+      return;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = document.activeElement as HTMLElement | null;
+    const inside = Boolean(active && root.contains(active));
+    if (event.shiftKey) {
+      if (!inside || active === first) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else if (!inside || active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
 
   return (
     <>
@@ -80,19 +137,27 @@ export function AdminCommandPalette({
       {open ? (
         <Portal>
           <div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-label="جستجوی سریع"
+            onKeyDown={onDialogKeyDown}
             className="fixed inset-0 z-modal flex items-end justify-center px-0 pt-0 sm:items-start sm:px-4 sm:pt-[14vh]"
           >
-            <button
-              type="button"
-              aria-label="بستن"
+            <div
+              aria-hidden="true"
               onClick={close}
               className="fade-in absolute inset-0 bg-scrim"
             />
             <div className="relative max-h-[90dvh] w-full max-w-lg overflow-hidden rounded-t-2xl border border-ink-200 bg-popover pb-[env(safe-area-inset-bottom)] text-popover-foreground shadow-modal sm:rounded-2xl sm:pb-0">
-              <CommandPalette
+              <React.Suspense
+                fallback={
+                  <div className="p-4 text-xs text-ink-500">
+                    در حال بارگذاری جستجو…
+                  </div>
+                }
+              >
+                <CommandPalette
                 autoFocus
                 hints
                 label="جستجوی صفحه"
@@ -119,6 +184,7 @@ export function AdminCommandPalette({
                   run: "باز کردن",
                 }}
               />
+              </React.Suspense>
             </div>
           </div>
         </Portal>

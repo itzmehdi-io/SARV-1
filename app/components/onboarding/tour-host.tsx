@@ -51,8 +51,11 @@ export function TourHost({
   const step = steps[index];
   const location = useLocation();
   const navigate = useNavigate();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const tipRef = useRef<HTMLDivElement | null>(null);
   const onNextRef = useRef(onNext);
+  const onPrevRef = useRef(onPrev);
+  const onCloseRef = useRef(onClose);
   const autoSkipped = useRef<string | null>(null);
   const [status, setStatus] = useState<"waiting" | "ready" | "missing">(
     "waiting",
@@ -63,7 +66,17 @@ export function TourHost({
 
   useEffect(() => {
     onNextRef.current = onNext;
-  }, [onNext]);
+    onPrevRef.current = onPrev;
+    onCloseRef.current = onClose;
+  }, [onNext, onPrev, onClose]);
+
+  // Restore focus to the control that started the tour once it closes.
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    return () => {
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
+    };
+  }, []);
 
   const total = steps.length;
   const isLast = index >= total - 1;
@@ -235,50 +248,72 @@ export function TourHost({
 
   // Keyboard control + focus management.
   useEffect(() => {
-    if (status === "ready") {
-      tipRef.current?.focus({ preventScroll: true });
-    }
     const onKey = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey
+      ) {
+        return;
+      }
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
       } else if (event.key === "ArrowLeft") {
         event.preventDefault();
-        onNext();
+        onNextRef.current();
       } else if (event.key === "ArrowRight") {
         event.preventDefault();
-        onPrev();
+        onPrevRef.current();
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [status, onClose, onNext, onPrev]);
+  }, []);
+
+  // Move focus into the active surface for every tour state, including the
+  // waiting backdrop and the "target missing" alert, so tabbing never reaches
+  // the page behind the tour.
+  useEffect(() => {
+    if (status === "waiting") {
+      dialogRef.current?.focus({ preventScroll: true });
+    } else {
+      tipRef.current?.focus({ preventScroll: true });
+    }
+  }, [status, step?.id]);
 
   const trapFocus = useCallback(
     (event: ReactKeyboardEvent<HTMLDivElement>) => {
       if (event.key !== "Tab") return;
-      const panel = tipRef.current;
+      const panel =
+        status === "waiting" ? dialogRef.current : tipRef.current;
       if (!panel) return;
       const items = Array.from(
         panel.querySelectorAll<HTMLElement>(
           'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
         ),
       ).filter((element) => element.getClientRects().length > 0);
-      if (items.length === 0) return;
+      if (items.length === 0) {
+        event.preventDefault();
+        panel.focus({ preventScroll: true });
+        return;
+      }
       const first = items[0];
       const last = items[items.length - 1];
       const active = document.activeElement as HTMLElement | null;
+      const inside = Boolean(active && panel.contains(active));
       if (event.shiftKey) {
-        if (active === first || active === panel) {
+        if (!inside || active === panel || active === first) {
           event.preventDefault();
           last.focus();
         }
-      } else if (active === last) {
+      } else if (!inside || active === panel || active === last) {
         event.preventDefault();
         first.focus();
       }
     },
-    [],
+    [status],
   );
 
   if (!step) return null;
@@ -308,7 +343,10 @@ export function TourHost({
   return (
     <Portal>
     <div
-      className="fixed inset-0 z-backdrop"
+      ref={dialogRef}
+      tabIndex={-1}
+      onKeyDown={trapFocus}
+      className="fixed inset-0 z-backdrop outline-none"
       role="dialog"
       aria-modal="true"
       aria-label={`${label} — مرحله ${toPersianDigits(index + 1)} از ${toPersianDigits(total)}`}
@@ -399,7 +437,6 @@ export function TourHost({
           key={step.id}
           ref={tipRef}
           tabIndex={-1}
-          onKeyDown={trapFocus}
           role="document"
           aria-live="polite"
           style={tipStyle}
@@ -461,7 +498,14 @@ export function TourHost({
             </p>
           ) : null}
 
-          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-ink-100">
+          <div
+            role="progressbar"
+            aria-label="پیشرفت راهنما"
+            aria-valuemin={1}
+            aria-valuemax={Math.max(1, total)}
+            aria-valuenow={index + 1}
+            className="mt-3 h-1.5 overflow-hidden rounded-full bg-ink-100"
+          >
             <div
               className="h-full rounded-full bg-cypress-600 transition-all duration-500"
               style={{ width: `${progress}%` }}

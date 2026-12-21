@@ -153,70 +153,65 @@ export async function getStudentHistory(
 
 export async function getDashboardStats(date: string): Promise<DashboardStats> {
   await autoCloseExpiredSessions();
-  const students = await env.DB.prepare(
+  // One round trip instead of five: each KPI is a scalar/subquery over the
+  // same day. The predicates are copied verbatim from the old separate
+  // queries so the numbers (and the pending-approval rules) stay identical.
+  const stats = await env.DB.prepare(
     `SELECT
-       COUNT(*) AS total,
-       SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) AS active
-     FROM students`,
-  ).first<{ total: number; active: number | null }>();
-
-  const entries = await env.DB.prepare(
-    `SELECT COUNT(*) AS entries, COUNT(DISTINCT a.student_id) AS entrants
-     FROM attendance_sessions a
-     JOIN students s ON s.id = a.student_id
-     WHERE a.local_date = ? AND a.entry_at IS NOT NULL AND a.entry_status = 'approved' AND s.is_active = 1`,
+       (SELECT COUNT(*) FROM students) AS total,
+       (SELECT COUNT(*) FROM students WHERE is_active = 1) AS active,
+       (SELECT COUNT(*) FROM attendance_sessions a
+          JOIN students s ON s.id = a.student_id
+         WHERE a.local_date = ? AND a.entry_at IS NOT NULL
+           AND a.entry_status = 'approved' AND s.is_active = 1) AS entries,
+       (SELECT COUNT(DISTINCT a.student_id) FROM attendance_sessions a
+          JOIN students s ON s.id = a.student_id
+         WHERE a.local_date = ? AND a.entry_at IS NOT NULL
+           AND a.entry_status = 'approved' AND s.is_active = 1) AS entrants,
+       (SELECT COUNT(*) FROM (
+          SELECT a.student_id FROM attendance_sessions a
+            JOIN students s ON s.id = a.student_id
+           WHERE a.local_date = ? AND s.is_active = 1
+             AND a.entry_at IS NOT NULL AND a.entry_status = 'approved'
+             AND (a.exit_at IS NULL OR a.exit_status = 'pending')
+             AND a.slot = (
+               SELECT MAX(b.slot) FROM attendance_sessions b
+                WHERE b.student_id = a.student_id AND b.local_date = a.local_date
+                  AND b.entry_at IS NOT NULL AND b.entry_status = 'approved'
+             )
+           GROUP BY a.student_id
+        )) AS present,
+       (SELECT COUNT(*) FROM (
+          SELECT a.student_id FROM attendance_sessions a
+            JOIN students s ON s.id = a.student_id
+           WHERE a.local_date = ? AND s.is_active = 1
+             AND a.entry_status = 'approved' AND a.exit_at IS NOT NULL
+             AND (a.exit_status IS NULL OR a.exit_status = 'approved')
+           GROUP BY a.student_id
+          HAVING SUM(CASE WHEN a.slot = 2 THEN 1 ELSE 0 END) > 0
+        )) AS complete`,
   )
-    .bind(date)
-    .first<{ entries: number; entrants: number }>();
+    .bind(date, date, date, date)
+    .first<{
+      total: number;
+      active: number | null;
+      entries: number;
+      entrants: number;
+      present: number;
+      complete: number;
+    }>();
 
-  const inside = await env.DB.prepare(
-    `SELECT COUNT(*) AS present FROM (
-       SELECT a.student_id
-       FROM attendance_sessions a
-       JOIN students s ON s.id = a.student_id
-       WHERE a.local_date = ? AND s.is_active = 1
-         AND a.entry_at IS NOT NULL AND a.entry_status = 'approved'
-         AND (a.exit_at IS NULL OR a.exit_status = 'pending')
-         AND a.slot = (
-           SELECT MAX(b.slot) FROM attendance_sessions b
-           WHERE b.student_id = a.student_id
-             AND b.local_date = a.local_date
-             AND b.entry_at IS NOT NULL
-             AND b.entry_status = 'approved'
-         )
-       GROUP BY a.student_id
-     )`,
-  )
-    .bind(date)
-    .first<{ present: number }>();
-
-  const complete = await env.DB.prepare(
-    `SELECT COUNT(*) AS complete FROM (
-       SELECT a.student_id
-       FROM attendance_sessions a
-       JOIN students s ON s.id = a.student_id
-       WHERE a.local_date = ? AND s.is_active = 1
-         AND a.entry_status = 'approved'
-         AND a.exit_at IS NOT NULL
-         AND (a.exit_status IS NULL OR a.exit_status = 'approved')
-       GROUP BY a.student_id
-       HAVING SUM(CASE WHEN a.slot = 2 THEN 1 ELSE 0 END) > 0
-     )`,
-  )
-    .bind(date)
-    .first<{ complete: number }>();
-
-  const total = students?.total ?? 0;
-  const active = students?.active ?? 0;
-  const present = inside?.present ?? 0;
-  const entrants = entries?.entrants ?? 0;
-  const completeCount = complete?.complete ?? 0;
+  const total = stats?.total ?? 0;
+  const active = stats?.active ?? 0;
+  const present = stats?.present ?? 0;
+  const entrants = stats?.entrants ?? 0;
+  const completeCount = stats?.complete ?? 0;
 
   return {
     totalStudents: total,
     activeStudents: active,
     inactiveStudents: total - active,
-    todayEntries: entries?.entries ?? 0,
+    todayEntries: stats?.entries ?? 0,
     present,
     complete: completeCount,
     incomplete: Math.max(0, entrants - completeCount),

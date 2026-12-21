@@ -90,9 +90,9 @@ function DatePartInput({
 /**
  * Inline (always-open) Jalali range calendar.
  *
- * The first day the admin clicks becomes the start and a 30-day range is filled
- * automatically. Clicking a later day customises the end; clicking an earlier
- * day restarts the range.
+ * The first day the admin clicks starts a new 30-day range and is remembered
+ * as the pending anchor. A second click closes the range between the two
+ * picked days in either order (so choosing the end date first also works).
  */
 export function DateRangePicker({
   start,
@@ -147,6 +147,18 @@ export function DateRangePicker({
     setEndParts(next);
   }, [end]);
 
+  // A pending first click only pairs with the provisional 30-day range it
+  // produced. If the range changes from anywhere else (manual date fields,
+  // quick range, parent reset), drop the stale anchor so the next calendar
+  // click starts a fresh selection instead of pairing with an old day.
+  useEffect(() => {
+    if (!firstPick) return;
+    if (start === firstPick && end === addDaysToDateString(firstPick, 29)) {
+      return;
+    }
+    setFirstPick(null);
+  }, [start, end, firstPick]);
+
   const days = useMemo(() => {
     const length = jalaaliMonthLength(view.jy, view.jm);
     const first = toGregorian(view.jy, view.jm, 1);
@@ -185,6 +197,7 @@ export function DateRangePicker({
   function applyStart(parsed: string) {
     const j = jalaaliParts(parsed);
     setView({ jy: j.jy, jm: j.jm });
+    setFirstPick(null);
     const nextEnd = end && end >= parsed ? end : parsed;
     if (nextEnd !== end) {
       const next = partsFromDate(parsed);
@@ -197,6 +210,7 @@ export function DateRangePicker({
   function applyEnd(parsed: string) {
     const j = jalaaliParts(parsed);
     setView({ jy: j.jy, jm: j.jm });
+    setFirstPick(null);
     const nextStart = start && start <= parsed ? start : parsed;
     if (nextStart !== start) {
       const next = partsFromDate(parsed);

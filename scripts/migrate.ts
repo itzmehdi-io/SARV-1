@@ -8,6 +8,7 @@
  * migration files are the same, and `schema_migrations` records which ones ran
  * so a second invocation is a no-op.
  */
+import { chmodSync } from "node:fs";
 import { resolve } from "node:path";
 import { openSqlite } from "../app/.server/db/sqlite.ts";
 import {
@@ -38,5 +39,8 @@ try {
   console.error("✗ migration failed:", error);
   process.exitCode = 1;
 } finally {
+  // The file holds password hashes, card tokens and encrypted member
+  // passwords; keep it private even when created by this script.
+  if (path !== ":memory:") chmodSync(path, 0o600);
   db.raw.close();
 }

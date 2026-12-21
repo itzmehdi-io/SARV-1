@@ -2,6 +2,7 @@ import type { Route } from "./+types/admin.students.$id.card";
 import { useEffect } from "react";
 import { Link } from "react-router";
 import { requireAdmin } from "~/.server/guards";
+import { publicOrigin } from "~/.server/origin";
 import { getStudent } from "~/.server/services/students";
 import { ensureCardToken } from "~/.server/services/registrations";
 import { Card } from "~/components/ui";
@@ -15,7 +16,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const token =
     student.seatNo > 0 ? await ensureCardToken(student.id) : null;
-  const origin = new URL(request.url).origin;
+  const origin = publicOrigin(request);
 
   return {
     // The print view never displays the recoverable password.

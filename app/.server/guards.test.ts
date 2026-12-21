@@ -37,11 +37,13 @@ describe("isSameOrigin (CSRF guard for mutations)", () => {
     expect(isSameOrigin(post({ "Sec-Fetch-Site": "cross-site" }))).toBe(false);
     expect(isSameOrigin(post({ "Sec-Fetch-Site": "same-site" }))).toBe(false);
     expect(isSameOrigin(post({ "Sec-Fetch-Site": "same-origin" }))).toBe(true);
-    expect(isSameOrigin(post({ "Sec-Fetch-Site": "none" }))).toBe(true);
+    // Fail closed: "none" and missing metadata are not proof of same origin.
+    expect(isSameOrigin(post({ "Sec-Fetch-Site": "none" }))).toBe(false);
   });
 
-  it("allows non-browser clients that send neither header", () => {
-    expect(isSameOrigin(post())).toBe(true);
+  it("refuses explicit null and non-browser clients with no origin metadata", () => {
+    expect(isSameOrigin(post({ Origin: "null" }))).toBe(false);
+    expect(isSameOrigin(post())).toBe(false);
   });
 });
 

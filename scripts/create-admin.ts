@@ -7,9 +7,13 @@
  *
  * Usage:
  *   node scripts/create-admin.ts <username> <password> ["Display Name"]
+ *   ADMIN_PASSWORD=... node scripts/create-admin.ts admin "مدیر کمپ"
  *   DATABASE_PATH=/srv/camp/app.db node scripts/create-admin.ts admin s3cret
  *
- * Hashing goes through `app/.server/password.ts`, so the stored value is the
+ * Omitting the display name keeps the existing value when resetting a password;
+ * a brand-new account receives "مدیر کمپ". Prefer ADMIN_PASSWORD over a shell
+ * argument so the secret stays out of shell history and `ps`.
+ * * Hashing goes through `app/.server/password.ts`, so the stored value is the
  * exact format the login route verifies — there is no second copy of the
  * PBKDF2 parameters to keep in sync.
  */
@@ -21,7 +25,9 @@ const positional = process.argv.slice(2);
 const [username, passwordArg, ...rest] = positional;
 // Prefer ADMIN_PASSWORD env so the secret stays out of shell history and ps.
 const password = process.env.ADMIN_PASSWORD ?? passwordArg;
-const displayName = rest[0] ?? "مدیر کمپ";
+// Omitting the display name on an existing account keeps its current name;
+// a brand-new admin still needs a sensible default.
+const displayName = rest[0] ?? "";
 
 if (!username || !password) {
   console.error(
@@ -67,10 +73,11 @@ try {
          1, ?)
        ON CONFLICT(username) DO UPDATE SET
          password_hash = excluded.password_hash,
-         display_name = excluded.display_name,
+         display_name = CASE WHEN excluded.display_name = ''
+                              THEN admins.display_name ELSE excluded.display_name END,
          is_active = 1`,
     )
-    .bind(id, normalized, displayName, passwordHash, now)
+    .bind(id, normalized, displayName || "مدیر کمپ", passwordHash, now)
     .run();
 
   // A password reset must kill existing sessions for that admin.

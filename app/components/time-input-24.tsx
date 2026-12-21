@@ -58,19 +58,28 @@ export function TimeInput24({
   const [hour, setHour] = useState(() => split(value)[0]);
   const [minute, setMinute] = useState(() => split(value)[1]);
   const lastEmitted = useRef(value);
+  const hourValue = useRef(hour);
+  const minuteValue = useRef(minute);
   const minuteRef = useRef<HTMLInputElement | null>(null);
+
+  const setParts = (nextHour: string, nextMinute: string) => {
+    hourValue.current = nextHour;
+    minuteValue.current = nextHour === "24" ? "00" : nextMinute;
+    setHour(nextHour);
+    setMinute(nextHour === "24" ? "00" : nextMinute);
+  };
 
   // همگام‌سازی با تغییر مقدار از بیرون (مثلاً «افزودن خروج» یا بازنشانی فرم).
   useEffect(() => {
     if (value === lastEmitted.current) return;
     const [nextHour, nextMinute] = split(value);
-    setHour(nextHour);
-    setMinute(nextHour === "24" ? "00" : nextMinute);
+    setParts(nextHour, nextHour === "24" ? "00" : nextMinute);
     lastEmitted.current = value;
   }, [value]);
 
   const commit = (nextHour: string, nextMinute: string) => {
-    const next = normalize(`${nextHour}:${nextMinute}`);
+    const safeMinute = nextHour === "24" ? "00" : nextMinute;
+    const next = normalize(`${nextHour}:${safeMinute}`);
     lastEmitted.current = next;
     onChange(next);
   };
@@ -81,17 +90,18 @@ export function TimeInput24({
       const [rawHour, rawMinute] = raw.split(":");
       const nextHour = sanitize(rawHour ?? "", MAX_CLOCK_HOUR);
       const nextMinute =
-        nextHour === "24" ? "00" : sanitize(rawMinute ?? "", MAX_CLOCK_MINUTE);
-      setHour(nextHour);
-      setMinute(nextMinute);
+        nextHour === "24"
+          ? "00"
+          : sanitize(rawMinute ?? "", MAX_CLOCK_MINUTE);
+      setParts(nextHour, nextMinute);
       commit(nextHour, nextMinute);
       return;
     }
 
     const nextHour = sanitize(raw, MAX_CLOCK_HOUR);
-    const nextMinute = nextHour === "24" ? "00" : minute;
-    setHour(nextHour);
-    setMinute(nextMinute);
+    const nextMinute =
+      nextHour === "24" ? "00" : minuteValue.current;
+    setParts(nextHour, nextMinute);
     commit(nextHour, nextMinute);
 
     if (nextHour.length === 2 && nextHour !== "24") {
@@ -101,31 +111,42 @@ export function TimeInput24({
   };
 
   const changeMinute = (raw: string) => {
-    if (hour === "24") return;
+    if (hourValue.current === "24") return;
     const nextMinute = sanitize(raw, MAX_CLOCK_MINUTE);
-    setMinute(nextMinute);
-    commit(hour, nextMinute);
+    setParts(hourValue.current, nextMinute);
+    commit(hourValue.current, nextMinute);
   };
 
   const blurHour = (raw: string) => {
     const nextHour = pad(sanitize(raw, MAX_CLOCK_HOUR) || "00");
-    const nextMinute = nextHour === "24" ? "00" : minute === "" ? "00" : pad(minute);
-    setHour(nextHour);
-    setMinute(nextMinute);
+    const nextMinute =
+      nextHour === "24"
+        ? "00"
+        : minuteValue.current === ""
+          ? "00"
+          : pad(minuteValue.current);
+    setParts(nextHour, nextMinute);
     commit(nextHour, nextMinute);
   };
 
   const blurMinute = (raw: string) => {
+    const currentHour =
+      hourValue.current === "" ? "00" : pad(hourValue.current);
+    if (currentHour === "24") {
+      setParts("24", "00");
+      commit("24", "00");
+      return;
+    }
     const nextMinute = pad(sanitize(raw, MAX_CLOCK_MINUTE) || "00");
-    const nextHour = hour === "" ? "00" : pad(hour);
-    setMinute(nextMinute);
-    setHour(nextHour);
-    commit(nextHour, nextMinute);
+    setParts(currentHour, nextMinute);
+    commit(currentHour, nextMinute);
   };
 
   return (
     <div
       dir="ltr"
+      role="group"
+      aria-label={ariaLabel}
       className="inline-flex items-center gap-0.5 rounded-xl border border-ink-300 bg-card px-1.5 py-1 shadow-sm transition focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-500/10"
     >
       {name ? (

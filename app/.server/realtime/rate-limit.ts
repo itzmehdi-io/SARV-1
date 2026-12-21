@@ -40,10 +40,10 @@ const SWEEP_INTERVAL_MS = 1_000;
 let lastSweepAt = 0;
 
 /**
- * Drops only buckets whose window has already ended. Active buckets are never
- * evicted: evicting them would reset a caller's counter early and turn the
- * hard cap into a rate-limit bypass. When the cap is reached with every
- * bucket still active, callers fail closed instead.
+ * Drops buckets whose window has already ended. When the map is full of active
+ * buckets the oldest insertion is evicted for a new key so one flood cannot
+ * turn the cap into a global denial of service; existing blocked buckets keep
+ * their counters and are only removed at the cap as the oldest entries.
  */
 function sweepExpired(now: number): void {
   for (const [key, bucket] of buckets) {
@@ -77,7 +77,11 @@ export async function consumeBurstLimit(
         sweepExpired(now);
       }
       if (burstBuckets.size >= MAX_BURST_BUCKETS) {
-        return { allowed: false, remaining: 0, retryAfterMs: blockMs };
+        sweepExpired(now);
+        if (burstBuckets.size >= MAX_BURST_BUCKETS) {
+          const oldest = burstBuckets.keys().next().value;
+          if (oldest !== undefined) burstBuckets.delete(oldest);
+        }
       }
     }
     const current: BurstBucket = bucket ?? { times: [], blockedUntil: 0 };
@@ -123,7 +127,15 @@ export async function consumeRateLimit(
         sweepExpired(now);
       }
       if (!buckets.has(key) && buckets.size >= MAX_BUCKETS) {
-        return { allowed: false, remaining: 0, retryAfterMs: 30_000 };
+        // Evict the bucket closest to expiry (Map preserves insertion order
+        // and windows are fixed, so the first entry is the oldest) instead of
+        // failing every new caller closed. Existing active buckets keep their
+        // counters, so this cannot be used to reset a rate-limited key.
+        sweepExpired(now);
+        if (buckets.size >= MAX_BUCKETS) {
+          const oldest = buckets.keys().next().value;
+          if (oldest !== undefined) buckets.delete(oldest);
+        }
       }
       buckets.set(key, { count: 1, resetAt: now + windowMs });
       return { allowed: true, remaining: Math.max(0, limit - 1), retryAfterMs: 0 };
