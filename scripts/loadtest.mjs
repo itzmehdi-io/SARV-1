@@ -158,7 +158,14 @@ async function wsPhase(name, url, connCount, durationMs) {
       const t0 = performance.now();
       let ws;
       try {
-        ws = new WebSocket(url);
+        // The server refuses a handshake with no usable Origin and checks it
+        // against PUBLIC_ORIGIN, so a harness that omits it (or sends the
+        // loopback origin) gets a 403 and would measure our own omission
+        // instead of the server's capacity. Browsers always send the right
+        // one; this is how the harness does the same.
+        ws = new WebSocket(url, {
+          origin: process.env.WS_ORIGIN || "https://rendan.pannexo.ir",
+        });
       } catch {
         failed += 1;
         return resolve();
