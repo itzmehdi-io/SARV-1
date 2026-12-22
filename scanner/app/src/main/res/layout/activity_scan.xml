@@ -1,95 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- اسکنر سرو — دوربین تمام‌صفحه، هدر سرمه‌ای با خط نعنایی، قاب هدف ۲۴۰dp
+     و کشوی نتیجه روی پیش‌نمایش (بدون ترک این صفحه). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/ink">
 
-    <!-- Inline scanner: the camera preview and decode loop live here, so the
-         result panel can sit on top of it without ever leaving this screen. -->
+    <!-- پیش‌نمایش دوربین و حلقهٔ decode -->
     <com.journeyapps.barcodescanner.DecoratedBarcodeView
         android:id="@+id/barcode_view"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <!-- Top bar -->
+    <!-- ── نوار بالا: هدر + خط نعنایی + نوار آفلاین ── -->
     <LinearLayout
+        android:id="@+id/top_container"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:paddingStart="16dp"
-        android:paddingEnd="8dp"
-        android:paddingTop="10dp"
-        android:paddingBottom="10dp"
-        android:background="@color/panel_scrim">
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/scan_title"
-                android:textColor="@color/surface"
-                android:textSize="17sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/scan_user"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="#CBD5E1"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <Button
-            android:id="@+id/button_logout"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:text="@string/action_logout"
-            android:textAllCaps="false"
-            android:textColor="@color/surface"
-            android:textSize="14sp" />
-    </LinearLayout>
-
-    <!-- Hint shown while no card has been read yet -->
-    <TextView
-        android:id="@+id/scan_hint"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="48dp"
-        android:background="@drawable/hint_pill"
-        android:paddingStart="18dp"
-        android:paddingEnd="18dp"
-        android:paddingTop="10dp"
-        android:paddingBottom="10dp"
-        android:text="@string/scan_hint"
-        android:textColor="@color/surface"
-        android:textSize="14sp" />
-
-    <!-- Result panel: member card + the one button they need to press -->
-    <LinearLayout
-        android:id="@+id/result_panel"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:orientation="vertical"
-        android:background="@drawable/panel_bg"
-        android:padding="20dp"
-        android:layout_margin="12dp"
-        android:visibility="gone">
+        android:orientation="vertical">
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="64dp"
+            android:background="@color/navy"
+            android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:gravity="center_vertical">
+            android:paddingStart="16dp"
+            android:paddingEnd="8dp">
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -98,73 +36,489 @@
                 android:orientation="vertical">
 
                 <TextView
-                    android:id="@+id/result_name"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/ink"
-                    android:textSize="20sp"
+                    android:text="@string/scan_title"
+                    android:textColor="@color/surface"
+                    android:textSize="18sp"
                     android:textStyle="bold" />
 
                 <TextView
-                    android:id="@+id/result_meta"
+                    android:id="@+id/scan_user"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:textColor="@color/muted"
-                    android:textSize="14sp" />
+                    android:textColor="@color/brand_50"
+                    android:textSize="12sp" />
             </LinearLayout>
 
+            <!-- ناحیهٔ لمس ۴۸dp برای انگشت شست -->
+            <FrameLayout
+                android:id="@+id/button_logout"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/btn_secondary"
+                    android:gravity="center"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="@string/action_logout"
+                    android:textColor="@color/surface"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="2dp"
+            android:background="@color/mint" />
+
+        <!-- نوار آفلاین: فقط وقتی شبکه قطع است -->
+        <LinearLayout
+            android:id="@+id/offline_strip"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:background="@color/danger"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginEnd="8dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_alert"
+                app:tint="@color/surface" />
+
             <TextView
-                android:id="@+id/result_status"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/status_pill"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:paddingTop="6dp"
-                android:paddingBottom="6dp"
+                android:text="@string/offline_strip"
                 android:textColor="@color/surface"
                 android:textSize="13sp"
                 android:textStyle="bold" />
         </LinearLayout>
+    </LinearLayout>
 
-        <TextView
-            android:id="@+id/result_message"
+    <!-- ── قاب هدف + لیزر ── -->
+    <FrameLayout
+        android:id="@+id/viewfinder_box"
+        android:layout_width="240dp"
+        android:layout_height="240dp"
+        android:layout_gravity="center">
+
+        <ImageView
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:textColor="@color/ink"
-            android:textSize="15sp"
-            android:visibility="gone" />
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:src="@drawable/viewfinder" />
+
+        <View
+            android:id="@+id/scan_laser"
+            android:layout_width="match_parent"
+            android:layout_height="2dp"
+            android:layout_gravity="top"
+            android:layout_marginTop="16dp"
+            android:background="@color/mint"
+            android:alpha="0.9" />
+    </FrameLayout>
+
+    <!-- راهنمای پایین -->
+    <TextView
+        android:id="@+id/scan_hint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:layout_marginStart="20dp"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="28dp"
+        android:background="@drawable/hint_pill"
+        android:gravity="center"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp"
+        android:text="@string/scan_hint"
+        android:textColor="@color/surface"
+        android:textSize="14sp"
+        android:textStyle="bold" />
+
+    <!-- ── حالت رد شدن مجوز دوربین ── -->
+    <LinearLayout
+        android:id="@+id/perm_card"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/navy"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="20dp"
+        android:visibility="gone">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:orientation="horizontal">
+            android:background="@drawable/card_bg"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:padding="24dp">
 
-            <Button
-                android:id="@+id/button_punch"
-                android:layout_width="0dp"
-                android:layout_height="60dp"
-                android:layout_weight="1"
-                android:text="@string/entry"
-                android:textAllCaps="false"
-                android:textSize="19sp"
-                android:textStyle="bold"
-                android:background="@drawable/primary_button"
-                android:textColor="@color/surface" />
+            <LinearLayout
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:background="@drawable/chip_danger"
+                android:gravity="center">
 
-            <Button
-                android:id="@+id/button_dismiss"
-                style="?android:attr/borderlessButtonStyle"
+                <ImageView
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_alert"
+                    app:tint="@color/danger" />
+            </LinearLayout>
+
+            <TextView
                 android:layout_width="wrap_content"
-                android:layout_height="60dp"
-                android:layout_marginStart="8dp"
-                android:text="@string/action_close"
-                android:textAllCaps="false"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:text="@string/perm_title"
+                android:textColor="@color/navy"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:text="@string/perm_desc"
                 android:textColor="@color/muted"
-                android:textSize="15sp" />
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/perm_open_settings"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="18dp"
+                android:background="@drawable/btn_primary"
+                android:text="@string/action_open_settings"
+                android:textAllCaps="false"
+                android:textColor="@color/surface"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/perm_retry"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/btn_secondary"
+                android:text="@string/action_request_again"
+                android:textAllCaps="false"
+                android:textColor="@color/navy"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- ── پس‌زمینهٔ کشوی نتیجه ── -->
+    <View
+        android:id="@+id/result_backdrop"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/panel_scrim"
+        android:visibility="gone" />
+
+    <!-- ── کشوی نتیجه ── -->
+    <LinearLayout
+        android:id="@+id/result_panel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="@drawable/sheet_bg"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <!-- نوار وضعیت ۶dp -->
+        <View
+            android:id="@+id/sheet_status_bar"
+            android:layout_width="match_parent"
+            android:layout_height="6dp"
+            android:background="@color/amber" />
+
+        <View
+            android:layout_width="36dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/handle_bar" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="16dp">
+
+            <!-- چیپ وضعیت -->
+            <TextView
+                android:id="@+id/result_status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/chip_amber"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:paddingTop="5dp"
+                android:paddingBottom="5dp"
+                android:text="@string/pending"
+                android:textColor="@color/amber"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <!-- نام عضو: درشت‌ترین متن صفحه -->
+            <TextView
+                android:id="@+id/result_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:textColor="@color/navy"
+                android:textSize="26sp"
+                android:textStyle="bold" />
+
+            <!-- باکس مشخصات -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/info_box"
+                android:orientation="vertical"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:paddingTop="12dp"
+                android:paddingBottom="12dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/label_seat_head"
+                        android:textColor="@color/brand_500"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/result_seat"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/seat_pill"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:paddingTop="2dp"
+                        android:paddingBottom="2dp"
+                        android:textColor="@color/surface"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="10dp"
+                    android:layout_marginBottom="10dp"
+                    android:background="@color/divider" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/label_national_id"
+                        android:textColor="@color/brand_500"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/result_nid"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:textColor="@color/navy"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="10dp"
+                    android:layout_marginBottom="10dp"
+                    android:background="@color/divider" />
+
+                <LinearLayout
+                    android:id="@+id/row_membership"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/label_membership_head"
+                        android:textColor="@color/brand_500"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/result_membership"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:textColor="@color/navy"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- بنر موفقیت + نوار بازگشت خودکار -->
+            <LinearLayout
+                android:id="@+id/success_block"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/banner_success"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/result_message"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp"
+                    android:textColor="@color/surface"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="3dp"
+                    android:background="@color/mint" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/auto_close_caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center"
+                android:text="@string/auto_close_caption"
+                android:textColor="@color/success"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <!-- خطا: کارت نامعتبر -->
+            <LinearLayout
+                android:id="@+id/error_block"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/chip_danger"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:padding="16dp"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="@drawable/circle_danger"
+                    android:gravity="center">
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_close"
+                        app:tint="@color/surface" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/err_invalid_card_heading"
+                    android:textColor="@color/danger"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/error_sub"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center"
+                    android:text="@string/err_invalid_card_sub"
+                    android:textColor="@color/navy"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <!-- اکشن‌ها -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/button_punch"
+                    android:layout_width="0dp"
+                    android:layout_height="54dp"
+                    android:layout_weight="65"
+                    android:background="@drawable/btn_primary"
+                    android:text="@string/entry"
+                    android:textAllCaps="false"
+                    android:textColor="@color/surface"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/button_dismiss"
+                    android:layout_width="0dp"
+                    android:layout_height="54dp"
+                    android:layout_weight="35"
+                    android:layout_marginStart="10dp"
+                    android:background="@drawable/btn_secondary"
+                    android:text="@string/action_close"
+                    android:textAllCaps="false"
+                    android:textColor="@color/navy"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

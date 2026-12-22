@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C · سرو برند</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@100..900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --navy: #0b2d5b; --navy-deep: #071c39; --cypress: #0f5d46;
+    --ivory: #f8faf7; --slate: #64748b; --mint: #7fd3b4;
+  }
+  body {
+    font-family: "Vazirmatn", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #0e1621; color: var(--ivory); min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; gap: 18px;
+    padding: 28px 16px 48px; -webkit-font-smoothing: antialiased;
+  }
+  h1 { font-size: 17px; font-weight: 800; }
+  h1 span { color: var(--mint); }
+  .bar { display: flex; gap: 8px; }
+  .bar button {
+    font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+    padding: 9px 18px; border-radius: 999px; border: 1px solid #2b3a52;
+    background: #16202e; color: #93a4bd; transition: .15s;
+  }
+  .bar button.on { background: var(--cypress); border-color: var(--cypress); color: #fff; }
+
+  .phone {
+    width: 390px; height: 780px; border-radius: 44px; overflow: hidden;
+    background: var(--ivory); border: 9px solid #05121f;
+    box-shadow: 0 40px 80px -30px rgba(0,0,0,.9), 0 0 0 1px #22344d;
+    position: relative; display: flex; flex-direction: column;
+  }
+  .statusbar {
+    height: 30px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 22px; font-size: 11px; font-weight: 700;
+    background: var(--navy-deep); color: #9db2d4;
+  }
+
+  /* editorial navy header */
+  .top {
+    background: var(--navy); color: var(--ivory); padding: 14px 16px 13px;
+    position: relative;
+  }
+  .top::after {
+    content:""; position:absolute; left:16px; right:16px; bottom:0; height:2px;
+    background: linear-gradient(90deg, var(--mint), transparent 70%);
+  }
+  .eyebrow { font-size: 10.5px; font-weight: 800; letter-spacing: 3px; color: var(--mint); }
+  .row { display: flex; align-items: center; gap: 10px; margin-top: 5px; }
+  .row .title { font-size: 21px; font-weight: 900; letter-spacing: -.4px; }
+  .who {
+    margin-inline-start: auto; text-align: left; font-size: 11px; color: #b9c9e4; font-weight: 600;
+    max-width: 132px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .out {
+    font-family: inherit; font-size: 11.5px; font-weight: 800; color: var(--ivory);
+    background: transparent; border: 1px solid rgba(248,250,247,.34);
+    padding: 6px 13px; border-radius: 8px; cursor: pointer;
+  }
+  .out:hover { background: rgba(248,250,247,.12); }
+
+  /* camera */
+  .cam {
+    flex: 1; position: relative; overflow: hidden;
+    background: linear-gradient(180deg, #16304f 0%, #0d1f36 55%, #081524 100%);
+  }
+  .cam::after {
+    content:""; position:absolute; inset:0;
+    background-image: repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px);
+  }
+  .frame {
+    position: absolute; top: 47%; left: 50%; transform: translate(-50%,-50%);
+    width: 232px; height: 150px; z-index: 2;
+    border: 1px solid rgba(127,211,180,.35); border-radius: 16px;
+  }
+  .frame::before, .frame::after {
+    content:""; position:absolute; width: 30px; height: 30px; border: 2.5px solid var(--mint);
+  }
+  .frame::before { top:-1px; right:-1px; border-left:0; border-bottom:0; border-radius: 0 16px 0 0; }
+  .frame::after  { bottom:-1px; left:-1px; border-right:0; border-top:0; border-radius: 0 0 0 16px; }
+  .hint {
+    position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 3;
+    color: #cfe3dc; font-size: 12.5px; font-weight: 600; padding: 9px 18px;
+    border: 1px solid rgba(127,211,180,.4); border-radius: 999px; white-space: nowrap;
+    background: rgba(7,28,57,.55); backdrop-filter: blur(4px);
+  }
+
+  /* ivory result sheet */
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
+    background: var(--ivory); border-radius: 26px 26px 0 0;
+    padding: 8px 18px 22px; box-shadow: 0 -34px 60px -24px rgba(2,10,22,.8);
+    transform: translateY(106%); transition: .34s cubic-bezier(.2,.9,.3,1);
+    border-top: 4px solid var(--cypress);
+  }
+  .phone.show .sheet { transform: translateY(0); }
+  .grab { width: 42px; height: 4px; border-radius: 4px; background: #d8e0d9; margin: 6px auto 14px; }
+  .status {
+    display: inline-flex; align-items: center; gap: 7px; font-size: 11.5px; font-weight: 900;
+    padding: 5px 12px; border-radius: 6px; background: #fdf3e3; color: #92600c;
+    border: 1px solid #f3dfbe; letter-spacing: .2px;
+  }
+  .status.ok { background: #e7f6ef; color: var(--cypress); border-color: #bfe6d6; }
+  .status .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .name {
+    font-size: 27px; font-weight: 900; color: var(--navy); margin-top: 12px;
+    letter-spacing: -.6px;
+  }
+  .rule { height: 1px; background: #dfe6e1; margin: 13px 0; }
+  .kv { display: flex; justify-content: space-between; align-items: baseline; padding: 7px 0; }
+  .kv span { font-size: 12.5px; color: var(--slate); font-weight: 700; }
+  .kv b { font-size: 15px; color: var(--navy); font-weight: 900; font-variant-numeric: tabular-nums; }
+  .msg {
+    display: none; margin-top: 13px; font-size: 13px; font-weight: 800; color: var(--cypress);
+    background: #e7f6ef; border: 1px solid #bfe6d6; border-radius: 12px; padding: 11px 13px;
+  }
+  .phone.done .msg { display: block; }
+  .acts { display: flex; gap: 10px; margin-top: 16px; }
+  .acts button { font-family: inherit; font-size: 16px; font-weight: 800; cursor: pointer; height: 55px; border-radius: 13px; border: 0; transition: .15s; }
+  .punch { flex: 1; background: var(--cypress); color: #fff; box-shadow: 0 12px 26px -14px var(--cypress); }
+  .punch:hover { background: #127054; }
+  .ghost { width: 92px; background: transparent; color: var(--slate); border: 1px solid #cfd9d3; }
+  .ghost:hover { background: #eef2ef; color: var(--navy); }
+</style>
+</head>
+<body>
+
+<h1>نمونه <span>C</span> — سرو برند · هویت وب</h1>
+
+<div class="bar">
+  <button id="bScan" class="on" onclick="setState(false)">حالت اسکن</button>
+  <button id="bRes" onclick="setState(true)">حالت نتیجه</button>
+</div>
+
+<div class="phone" id="phone">
+  <div class="statusbar"><span>۹:۴۱</span><span>▮▮▮ ۸۷٪</span></div>
+
+  <div class="top">
+    <div class="eyebrow">SARV · CAMP</div>
+    <div class="row">
+      <div class="title">اسکنر سرو</div>
+      <div class="who">محمدرضا کریمی</div>
+      <button class="out">خروج</button>
+    </div>
+  </div>
+
+  <div class="cam">
+    <div class="frame"></div>
+    <div class="hint">کارت عضویت را مقابل دوربین بگیرید</div>
+  </div>
+
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="status" id="st"><span class="dot"></span><span id="stt">در انتظار تایید</span></div>
+    <div class="name">علی احمدی</div>
+    <div class="rule"></div>
+    <div class="kv"><span>صندلی</span><b>۱</b></div>
+    <div class="kv"><span>کد ملی</span><b>۱۲۳۴۵۶۷۸۰۰</b></div>
+    <div class="kv"><span>اعتبار عضویت تا</span><b>۱۴۰۵/۱۰/۳۰</b></div>
+    <div class="msg" id="msg">✓ ورود عضو ثبت شد</div>
+    <div class="acts">
+      <button class="punch" id="pb" onclick="doPunch()">ثبت ورود</button>
+      <button class="ghost" onclick="setState(false)">بستن</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const phone = document.getElementById('phone');
+  function setState(on) {
+    phone.classList.toggle('show', on);
+    document.getElementById('bScan').classList.toggle('on', !on);
+    document.getElementById('bRes').classList.toggle('on', on);
+    if (!on) phone.classList.remove('done');
+  }
+  function doPunch() {
+    phone.classList.add('done');
+    document.getElementById('st').classList.add('ok');
+    document.getElementById('stt').textContent = 'تکمیل شده';
+    document.getElementById('msg').textContent = '✓ ورود عضو ثبت شد';
+    document.getElementById('pb').textContent = 'ثبت خروج';
+    document.getElementById('pb').style.background = '#0f5d46';
+  }
+</script>
+</body>
+</html>

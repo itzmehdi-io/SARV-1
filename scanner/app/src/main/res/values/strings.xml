@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">کمپ دستغیب</string>
+    <string name="app_name">اسکنر سرو</string>
 
     <!-- Login -->
     <string name="login_title">ورود مدیر</string>
@@ -10,21 +10,44 @@
     <string name="label_password">رمز عبور</string>
     <string name="action_login">ورود</string>
     <string name="action_logging_in">در حال ورود…</string>
+    <string name="action_retry">تلاش مجدد</string>
     <string name="hint_server">https://rendan.pannexo.ir</string>
+    <string name="err_username_required">نام کاربری را وارد کنید</string>
+    <string name="err_password_required">رمز عبور را وارد کنید</string>
+    <string name="err_network_login">اتصال به سرور برقرار نشد. آدرس سایت و اینترنت را بررسی کنید.</string>
 
     <!-- Scanner -->
-    <string name="scan_title">اسکنر کارت</string>
+    <string name="scan_title">اسکنر سرو</string>
     <string name="scan_hint">کارت عضویت را مقابل دوربین بگیرید</string>
     <string name="action_logout">خروج</string>
     <string name="action_close">بستن</string>
+    <string name="action_next_scan">بستن و اسکن بعدی</string>
+    <string name="action_close_retry">بستن و اسکن مجدد</string>
+    <string name="action_open_settings">باز کردن تنظیمات</string>
+    <string name="action_request_again">درخواست مجدد</string>
+    <string name="action_check_connection">بررسی مجدد اتصال</string>
+
+    <!-- Camera permission -->
+    <string name="perm_title">دسترسی به دوربین رد شد</string>
+    <string name="perm_desc">برای اسکن کارت عضویت، دسترسی دوربین را از تنظیمات گوشی فعال کنید.</string>
+
+    <!-- Offline -->
+    <string name="offline_strip">اتصال اینترنت قطع است — استعلام کارت ممکن نیست</string>
+    <string name="scan_paused">اسکن متوقف شد</string>
 
     <!-- Result panel -->
-    <string name="label_seat">صندلی %1$d</string>
-    <string name="label_membership">اعتبار تا %1$s</string>
-    <string name="entry">ورود</string>
+    <string name="label_seat">صندلی: %1$d</string>
+    <string name="label_seat_head">صندلی:</string>
+    <string name="label_national_id">کد ملی:</string>
+    <string name="label_membership">اعتبار عضویت تا: %1$s</string>
+    <string name="label_membership_head">اعتبار عضویت تا:</string>
+    <string name="entry">ثبت ورود</string>
     <string name="completed">تکمیل شده</string>
     <string name="pending">در انتظار تایید</string>
     <string name="working">در حال ثبت…</string>
+    <string name="auto_close_caption">بازگشت خودکار به اسکنر…</string>
+    <string name="err_invalid_card_heading">کارت معتبر نیست</string>
+    <string name="err_invalid_card_sub">کد اسکن‌شده در سامانه شناسایی نشد یا اعتبار عضویت به پایان رسیده است.</string>
 
     <!-- Messages -->
     <string name="err_fields">همهٔ فیلدها را پر کنید</string>
