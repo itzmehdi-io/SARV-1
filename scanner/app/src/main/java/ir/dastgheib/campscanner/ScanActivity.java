@@ -194,6 +194,22 @@ public class ScanActivity extends AppCompatActivity {
                 == PackageManager.PERMISSION_GRANTED;
     }
 
+    /**
+     * The API hands back ASCII digits ("1234567800", "1405/10/30"). Rendered
+     * inside an RTL line a run of Latin digits reads left-to-right and the
+     * row looks foreign, so every figure the member sees is converted to
+     * Persian numerals. Digits already Persian are left alone.
+     */
+    private static String fa(String value) {
+        StringBuilder out = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            boolean digit = c >= '0' && c <= '9';
+            out.append(digit ? (char) ('\u06F0' + (c - '0')) : c);
+        }
+        return out.toString();
+    }
+
     /** Offline means the decoder stops and the strip explains why. */
     private boolean isOnline() {
         ConnectivityManager cm = (ConnectivityManager)
@@ -265,14 +281,14 @@ public class ScanActivity extends AppCompatActivity {
                 + student.optString("lastName", "")).trim());
 
         int seat = student.optInt("seatNo", 0);
-        seatView.setText(seat > 0 ? String.valueOf(seat) : "—");
+        seatView.setText(seat > 0 ? fa(String.valueOf(seat)) : "—");
 
         String nid = student.optString("nationalId", "");
-        nidView.setText(nid.isEmpty() ? "—" : nid);
+        nidView.setText(nid.isEmpty() ? "—" : fa(nid));
 
         String until = student.optString("membershipEnd", "");
         membershipRow.setVisibility(until.isEmpty() ? View.GONE : View.VISIBLE);
-        membershipView.setText(until);
+        membershipView.setText(until.isEmpty() ? until : fa(until));
 
         // org.json turns a JSON null into the literal "null" when a fallback
         // is not supplied, so read the two fields explicitly.

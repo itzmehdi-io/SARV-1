@@ -75,14 +75,17 @@ public class LoginActivity extends AppCompatActivity {
         ImageView toggle = findViewById(R.id.toggle_password);
         toggle.setOnClickListener(v -> {
             int selection = passwordInput.getSelectionEnd();
-            int visible = passwordInput.getInputType()
-                    & InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD;
-            if (visible == 0) {
-                passwordInput.setInputType(InputType.TYPE_CLASS_TEXT
-                        | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
-            } else {
+            // Comparing against TYPE_TEXT_VARIATION_VISIBLE_PASSWORD alone is
+            // wrong: textPassword (0x81) already overlaps it (0x90), so the
+            // mask is what actually tells the two apart.
+            int variation = passwordInput.getInputType()
+                    & InputType.TYPE_MASK_VARIATION;
+            if (variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD) {
                 passwordInput.setInputType(InputType.TYPE_CLASS_TEXT
                         | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            } else {
+                passwordInput.setInputType(InputType.TYPE_CLASS_TEXT
+                        | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
             }
             passwordInput.setSelection(selection);
         });
@@ -114,13 +117,16 @@ public class LoginActivity extends AppCompatActivity {
                 goScan();
                 return;
             }
-            if (body == null) {
-                // Nothing came back at all: the address, the network or the
-                // server is unreachable, which is not a credential problem.
+            // status 0 means the request never completed — no route, no DNS,
+            // no network. Anything else that came back without a session is
+            // the server answering "no": credentials, not connectivity, and
+            // telling an admin their internet is broken when the password is
+            // wrong sends them looking in the wrong place.
+            if (status == 0) {
                 netError.setVisibility(View.VISIBLE);
                 return;
             }
-            generalError.setText(error != null ? error : getString(R.string.err_network));
+            generalError.setText(error != null ? error : getString(R.string.err_fields));
             generalError.setVisibility(View.VISIBLE);
         }));
     }
