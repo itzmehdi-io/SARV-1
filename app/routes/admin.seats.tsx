@@ -20,7 +20,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export function meta() {
-  return [{ title: "چیدمان صندلی‌ها | سامانه هوشمند حضور و غیاب" }];
+  return [{ title: "چیدمان صندلی‌ها | سرو" }];
 }
 
 export default function AdminSeats({ loaderData }: Route.ComponentProps) {

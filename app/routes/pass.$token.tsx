@@ -18,8 +18,10 @@ import { membershipState, membershipStatusText } from "~/shared/membership";
 import { toPersianDigits } from "~/shared/persian";
 import type { AttendanceState, PunchAction } from "~/shared/types";
 import { canPunchPass, resolvePassAccess } from "~/shared/pass-access";
+import { releaseExpiredSeats } from "~/.server/services/membership-seats";
 import { TodayTimeline } from "~/components/attendance";
-import { Alert, Badge, Button, Card, Modal, Toast, buttonClass } from "~/components/ui";
+import { Alert, Button, Card, Modal, Toast, buttonClass } from "~/components/ui";
+import { DangerHoverButton } from "~/components/animations";
 import { Icon } from "~/components/icons";
 import { BrandLogo } from "~/components/shell";
 import { UserMenu } from "~/components/user-menu";
@@ -85,6 +87,7 @@ export async function loader({
     });
   }
 
+  await releaseExpiredSeats();
   const student = await getStudentByCardToken(params.token);
   if (!student) {
     throw new Response("کارت عضویت پیدا نشد", { status: 404 });
@@ -178,6 +181,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       error: "تعداد درخواست‌ها زیاد است. کمی بعد دوباره تلاش کنید.",
     } satisfies PunchResponse;
   }
+  await releaseExpiredSeats();
   const student = await getStudentByCardToken(params.token);
   if (!student) {
     return { ok: false, error: "کارت عضویت معتبر نیست." } satisfies PunchResponse;
@@ -254,7 +258,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 
 export function meta() {
   return [
-    { title: "ثبت سریع حضور | سامانه هوشمند حضور و غیاب" },
+    { title: "ثبت سریع حضور | سرو" },
     // The URL contains the member's permanent card token: keep it out of
     // search engines and link previews.
     { name: "robots", content: "noindex, nofollow" },
@@ -295,7 +299,13 @@ function PassDenied({
     <div className="min-h-screen bg-ink-100">
       <header className="border-b border-ink-200 bg-card">
         <div className="mx-auto flex w-full max-w-2xl items-center gap-2 px-4 py-3 sm:max-w-3xl sm:px-6 lg:max-w-4xl">
-          <BrandLogo compact />
+          <Link
+            to="/"
+            aria-label="بازگشت به صفحه اصلی"
+            className="shrink-0 rounded-lg transition hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+          >
+            <BrandLogo compact />
+          </Link>
           <div className="min-w-0 flex-1 leading-tight">
             <p className="break-words text-[0.6875rem] font-extrabold leading-4 text-ink-800">
               {campName}
@@ -322,9 +332,6 @@ function PassDenied({
             <p className="text-xs leading-6 text-ink-600">
               {isGuest ? (
                 <>
-                  این صفحه فقط با حساب خود عضو یا حساب مدیر باز می‌شود. برای ثبت
-                  ورود و خروج، ابتدا با حساب کاربری خودتان وارد شوید؛ پس از ورود
-                  به همین صفحه بازمی‌گردید.
                 </>
               ) : (
                 <>
@@ -345,8 +352,7 @@ function PassDenied({
             </p>
 
             <Alert tone="info">
-              ثبت ورود و خروج هر عضو فقط از حساب خودش یا توسط مدیر کمپ انجام
-              می‌شود. صفحه ثبت سریع، نام و صندلی عضو دیگر را نمایش نمی‌دهد.
+             دسترسی به صفحه ثبت سریع هر کاربر فقط از طریق حساب خود کاربر و یا حساب ادمین امکان پذیر است.
             </Alert>
 
             <div className="flex flex-col gap-2 sm:flex-row">
@@ -533,9 +539,9 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
         description={"مرحله بعد: " + label + " — " + formatJalali(today.date, "weekday")}
         footer={
           <>
-            <Button type="button" variant="ghost" onClick={closePunch} disabled={sending}>
+            <DangerHoverButton type="button" onClick={closePunch} disabled={sending}>
               انصراف
-            </Button>
+            </DangerHoverButton>
             <Button
               type="button"
               variant={isEntry ? "success" : "danger"}
@@ -644,7 +650,13 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
     <div className="min-h-screen bg-ink-100">
       <header className="border-b border-ink-200 bg-card">
         <div className="mx-auto flex w-full max-w-2xl items-center gap-2 px-4 py-3 sm:max-w-3xl sm:px-6 lg:max-w-4xl">
-          <BrandLogo compact />
+          <Link
+            to="/"
+            aria-label="بازگشت به صفحه اصلی"
+            className="shrink-0 rounded-lg transition hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+          >
+            <BrandLogo compact />
+          </Link>
           <div className="min-w-0 flex-1 leading-tight">
             <p className="break-words text-[0.6875rem] font-extrabold leading-4 text-ink-800">
               {campName}
@@ -656,7 +668,9 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
             meta={
               byAdmin
                 ? "پنل مدیریت"
-                : `صندلی ${toPersianDigits(student.seatNo)}`
+                : student.seatNo > 0
+                  ? `صندلی ${toPersianDigits(student.seatNo)}`
+                  : "بدون صندلی"
             }
           />
         </div>
@@ -688,7 +702,7 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
               <div className="shrink-0 rounded-xl bg-white/15 px-3 py-1.5 text-center ring-1 ring-white/25">
                 <p className="text-[0.5rem] text-brand-200">صندلی</p>
                 <p className="text-lg font-black leading-6 tabular">
-                  {toPersianDigits(student.seatNo)}
+                  {student.seatNo > 0 ? toPersianDigits(student.seatNo) : "—"}
                 </p>
               </div>
             </div>
@@ -778,21 +792,6 @@ function PassPanel({ data, campName }: { data: PassGranted; campName: string }) 
 
         {entryAction ? punchModal(entryAction) : null}
         {exitAction ? punchModal(exitAction) : null}
-
-        <div className="mt-4 flex items-center justify-between text-[0.625rem] text-ink-500">
-          {byAdmin ? (
-            <Link to="/admin/attendance" className="font-semibold text-brand-700 hover:underline">
-              حضور و غیاب در پنل مدیریت
-            </Link>
-          ) : (
-            <Link to="/me" className="font-semibold text-brand-700 hover:underline">
-              ورود به پنل
-            </Link>
-          )}
-          <Badge tone="slate">
-            {byAdmin ? "ثبت توسط مدیر" : "صفحه اختصاصی کارت"}
-          </Badge>
-        </div>
       </main>
     </div>
   );

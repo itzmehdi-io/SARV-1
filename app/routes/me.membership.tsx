@@ -39,11 +39,13 @@ import {
   Field,
   Input,
   PageHeader,
+  Progress,
   Steps,
   Toast,
   toastKey,
   cn,
 } from "~/components/ui";
+import { DangerHoverButton } from "~/components/animations";
 import { AuthLayout } from "~/components/auth-layout";
 import { Icon } from "~/components/icons";
 import { LogoutButton } from "~/components/logout-button";
@@ -171,13 +173,20 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export function meta() {
-  return [{ title: "تمدید عضویت | سامانه هوشمند حضور و غیاب" }];
+  return [{ title: "تمدید عضویت | سرو" }];
 }
 
-async function compressImage(file: File): Promise<File> {
-  if (file.size <= 700_000) return file;
+async function compressImage(
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<File> {
+  if (file.size <= 700_000) {
+    onProgress?.(100);
+    return file;
+  }
   try {
     const bitmap = await createImageBitmap(file);
+    onProgress?.(30);
     const maxSide = 1600;
     const scale = Math.min(
       1,
@@ -190,9 +199,11 @@ async function compressImage(file: File): Promise<File> {
     if (!context) return file;
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     bitmap.close();
+    onProgress?.(65);
     const blob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, "image/jpeg", 0.82),
     );
+    onProgress?.(95);
     if (!blob || blob.size >= file.size) return file;
     return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", {
       type: "image/jpeg",
@@ -228,6 +239,7 @@ export function MembershipPage({
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [compressing, setCompressing] = useState(false);
+  const [compressionProgress, setCompressionProgress] = useState(0);
   const [clientError, setClientError] = useState<string | null>(null);
   // Occurrence ids so a repeated identical success message remounts its toast.
   const [success, setSuccess] = useState<{ id: number; text: string } | null>(
@@ -381,6 +393,11 @@ export function MembershipPage({
   const membershipInfo = membership
     ? membershipState(membership.start, membership.end, today)
     : null;
+  // An expired member's seat is released (seatNo becomes 0), but the
+  // membership history still exists, so they are renewing rather than new.
+  const hasMembershipRecord = Boolean(
+    membership && (membership.seatNo > 0 || membership.start || membership.end),
+  );
   const hasRejected = requests.some((row) => row.status === "rejected");
   // A rejected member sees the history first. The form shows only after they
   // explicitly ask for a new request, or when no request exists at all.
@@ -430,9 +447,11 @@ export function MembershipPage({
       return;
     }
     setCompressing(true);
-    const compressed = await compressImage(selected);
+    setCompressionProgress(0);
+    const compressed = await compressImage(selected, setCompressionProgress);
     // A newer selection, clearFile, or successful submit invalidated this job.
     if (job !== fileJob.current) return;
+    setCompressionProgress(100);
     setCompressing(false);
     if (compressed.size > MAX_RECEIPT_BYTES) {
       setClientError(
@@ -625,7 +644,7 @@ export function MembershipPage({
         )
       ) : null}
       <PageHeader
-        title={membership && membership.seatNo > 0 ? "تمدید عضویت" : "ثبت نام در کمپ"}
+        title={hasMembershipRecord ? "تمدید عضویت" : "ثبت نام در کمپ"}
         actions={
           membershipInfo ? (
             <Badge
@@ -694,14 +713,16 @@ export function MembershipPage({
         </Toast>
       ) : null}
 
-      {!standalone && membership && membership.seatNo > 0 ? (
+      {!standalone && membership && hasMembershipRecord ? (
         <Card className="mb-4 overflow-hidden">
           <CardHeader title="وضعیت عضویت فعلی" icon="ticket" />
           <div className="grid gap-3 p-4 sm:grid-cols-3 sm:p-5">
             <div className="rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-2.5">
               <p className="text-[0.625rem] text-ink-500">صندلی فعلی</p>
               <p className="text-lg font-extrabold text-ink-900 tabular">
-                {toPersianDigits(membership.seatNo)}
+                {membership.seatNo > 0
+                  ? toPersianDigits(membership.seatNo)
+                  : "—"}
               </p>
             </div>
             <div className="rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-2.5">
@@ -774,16 +795,16 @@ export function MembershipPage({
               >
                 به روزرسانی وضعیت
               </Button>
-              <Button
+              <DangerHoverButton
                 type="button"
                 variant="outline"
                 size="sm"
-                icon="x"
                 disabled={cancelFetcher.state !== "idle"}
                 onClick={() => setCancelOpen(true)}
               >
+                <Icon name="x" className="h-4 w-4" />
                 لغو درخواست
-              </Button>
+              </DangerHoverButton>
             </div>
           </div>        </Card>
       ) : formVisible ? (
@@ -864,7 +885,7 @@ export function MembershipPage({
                   name="note"
                   value={note}
                   onChange={(event) => setNote(event.target.value)}
-                  placeholder="مثلاً پرداخت علی‌الحساب"
+                  placeholder="مثلا : پرداخت شهریه دی ماه"
                   maxLength={300}
                 />
               </Field>
@@ -929,9 +950,13 @@ export function MembershipPage({
             </div>
 
             {compressing ? (
-              <p className="text-[0.6875rem] font-semibold text-brand-700">
-                در حال فشرده‌سازی تصویر…
-              </p>
+              <Progress
+                value={compressionProgress}
+                label="در حال فشرده‌سازی تصویر…"
+                showValue
+                size="sm"
+                className="mt-2"
+              />
             ) : null}
 
             {preview ? (
@@ -1092,7 +1117,7 @@ export function MembershipPage({
       </p>
       <LogoutButton
         className="mt-3"
-        buttonClassName="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-ink-300 bg-card px-3 text-xs font-bold text-ink-700 transition hover:border-danger-300 hover:bg-danger-50 hover:text-danger-700"
+        buttonClassName="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-ink-300 bg-card px-3 text-xs font-bold text-ink-700 transition-colors hover:border-danger-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cypress-600"
         label="خروج از حساب کاربری"
       />
     </div>
@@ -1107,7 +1132,9 @@ export function MembershipPage({
         meta:
           user.seatNo > 0
             ? `صندلی ${toPersianDigits(user.seatNo)}`
-            : "در انتظار تایید",
+            : membershipInfo?.state === "expired"
+              ? "اعتبار تمام شده"
+              : "در انتظار تایید",
       }}
     >
       {content}

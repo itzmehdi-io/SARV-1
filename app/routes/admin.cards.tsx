@@ -21,11 +21,13 @@ export async function loader({ request }: Route.LoaderArgs) {
       ...student,
       passUrl: `${origin}/pass/${student.token}`,
     })),
+    orgName: settings.orgName,
+    orgLogo: settings.orgLogo,
   };
 }
 
 export function meta() {
-  return [{ title: "چاپ کارت عضویت اعضا | سامانه هوشمند حضور و غیاب" }];
+  return [{ title: "چاپ کارت عضویت اعضا | سرو" }];
 }
 
 type CardStudent = Awaited<ReturnType<typeof loader>>["students"][number];
@@ -39,7 +41,7 @@ function chunk<T>(items: T[], size: number): T[][] {
 }
 
 export default function AdminBulkCards({ loaderData }: Route.ComponentProps) {
-  const { students } = loaderData;
+  const { students, orgName, orgLogo } = loaderData;
   // The landscape card (448 × 284) scales to 74% and sits two per row, so
   // eight cards fit on an A4 sheet.
   const perPage = 8;
@@ -99,6 +101,8 @@ export default function AdminBulkCards({ loaderData }: Route.ComponentProps) {
                             token: student.token,
                           }}
                           passUrl={student.passUrl}
+                          orgName={orgName}
+                          orgLogo={orgLogo}
                         />
                       </div>
                     </div>

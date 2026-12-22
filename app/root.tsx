@@ -19,7 +19,7 @@ export const links: Route.LinksFunction = () => [
 ];
 
 export const meta: Route.MetaFunction = () => [
-  { title: SITE_NAME },
+  { title: "سرو | سامانه هوشمند حضور و غیاب" },
   {
     name: "description",
     content: SITE_NAME,

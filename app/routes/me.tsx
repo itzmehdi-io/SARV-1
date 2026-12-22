@@ -83,6 +83,7 @@ const NAV: NavItem[] = [
   { to: "/me/payments", label: "پرداخت‌ها", icon: "card" },
   { to: "/me/membership", label: "تمدید عضویت", icon: "ticket" },
   { to: "/me/card", label: "کارت عضویت", icon: "card" },
+  { to: "/me/support", label: "تیکت پشتیبانی", icon: "message" },
   { to: "/me/profile", label: "پروفایل", icon: "user" },
 ];
 

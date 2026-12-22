@@ -1,8 +1,18 @@
 import type { Route } from "./+types/admin.settings";
-import { useEffect, useLayoutEffect, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ChangeEvent,
+} from "react";
 import { Form, useFetcher, useRevalidator } from "react-router";
 import { requireAdmin, mutationGuard, adminMutationLimit, fail, zodFieldErrors } from "~/.server/guards";
-import { getSettings, saveSettings } from "~/.server/services/settings";
+import {
+  getSettings,
+  saveCampIntro,
+  saveSettings,
+} from "~/.server/services/settings";
 import { listStudentOptions } from "~/.server/services/students";
 import {
   getDataCounts,
@@ -13,12 +23,22 @@ import { logAudit } from "~/.server/services/audit";
 import { clientIp } from "~/.server/session";
 import { publishLive } from "~/.server/realtime/publish";
 import { todayLocalDate } from "~/shared/date";
-import { settingsSchema } from "~/shared/schemas";
+import { campIntroSchema, settingsSchema } from "~/shared/schemas";
 import { TIMEZONE_OPTIONS, WORK_DAYS } from "~/shared/constants";
 import { SEAT_HALLS, isHallId, type HallId } from "~/shared/seat-layout";
 import { toPersianDigits } from "~/shared/persian";
+import {
+  CAMP_GALLERY_ASPECT,
+  CAMP_GALLERY_MAX_DATA_URL,
+  CAMP_GALLERY_MAX_IMAGES,
+  CAMP_INTRO_MAX_BOXES,
+  isCampIntroBoxWide,
+  type CampGalleryImage,
+  type CampIntroBox,
+} from "~/shared/camp-intro";
 import { GooSwitch } from "~/components/dui/goo-switch";
-import type { ActionResult } from "~/shared/types";
+import { DangerHoverButton } from "~/components/animations";
+import type { ActionResult, AppSettings } from "~/shared/types";
 import {
   Alert,
   Button,
@@ -29,6 +49,7 @@ import {
   LinkButton,
   Modal,
   PageHeader,
+  Progress,
   Select,
   Textarea,
   Toast,
@@ -50,6 +71,132 @@ function draftFromWorkHours(
     };
   }
   return draft;
+}
+
+function maskGalleryForAudit(gallery: CampGalleryImage[]) {
+  return gallery.map((image) => ({
+    id: image.id,
+    caption: image.caption,
+    src: image.src ? "[image]" : "",
+  }));
+}
+
+function maskSettingsForAudit(settings: AppSettings) {
+  return {
+    ...settings,
+    orgLogo: settings.orgLogo ? "[logo]" : null,
+    campGallery: maskGalleryForAudit(settings.campGallery),
+  };
+}
+
+function newIntroId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+  return `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/** Small RTL reorder pair: right arrow moves an item earlier, left moves it later. */
+function ReorderButtons({
+  index,
+  count,
+  onMove,
+}: {
+  index: number;
+  count: number;
+  onMove: (delta: -1 | 1) => void;
+}) {
+  const button =
+    "inline-flex size-7 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-ink-100 hover:text-brand-700 disabled:pointer-events-none disabled:opacity-30";
+  return (
+    <span className="inline-flex items-center gap-0.5">
+      <button
+        type="button"
+        onClick={() => onMove(-1)}
+        disabled={index === 0}
+        aria-label="انتقال به قبل"
+        title="انتقال به قبل"
+        className={button}
+      >
+        <Icon name="arrow-right" className="h-3.5 w-3.5" />
+      </button>
+      <button
+        type="button"
+        onClick={() => onMove(1)}
+        disabled={index === count - 1}
+        aria-label="انتقال به بعد"
+        title="انتقال به بعد"
+        className={button}
+      >
+        <Icon name="arrow-left" className="h-3.5 w-3.5" />
+      </button>
+    </span>
+  );
+}
+
+/**
+ * Center-crops an uploaded image to the 16:9 slider ratio, scales it down to
+ * a sensible width and encodes it as a WebP/JPEG data URL under the settings
+ * size budget.
+ */
+async function fileToSixteenNineDataUrl(file: File): Promise<string> {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const element = new Image();
+      element.onload = () => resolve(element);
+      element.onerror = () => reject(new Error("image-load"));
+      element.src = objectUrl;
+    });
+    const sourceWidth = image.naturalWidth || image.width;
+    const sourceHeight = image.naturalHeight || image.height;
+    if (!sourceWidth || !sourceHeight) throw new Error("image-size");
+    let cropWidth = sourceWidth;
+    let cropHeight = Math.round(sourceWidth / CAMP_GALLERY_ASPECT);
+    if (cropHeight > sourceHeight) {
+      cropHeight = sourceHeight;
+      cropWidth = Math.round(sourceHeight * CAMP_GALLERY_ASPECT);
+    }
+    const cropX = Math.max(0, Math.round((sourceWidth - cropWidth) / 2));
+    const cropY = Math.max(0, Math.round((sourceHeight - cropHeight) / 2));
+    const outputWidth = Math.min(1280, cropWidth);
+    const outputHeight = Math.max(
+      1,
+      Math.round(outputWidth / CAMP_GALLERY_ASPECT),
+    );
+    const canvas = document.createElement("canvas");
+    canvas.width = outputWidth;
+    canvas.height = outputHeight;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("canvas");
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, outputWidth, outputHeight);
+    context.drawImage(
+      image,
+      cropX,
+      cropY,
+      cropWidth,
+      cropHeight,
+      0,
+      0,
+      outputWidth,
+      outputHeight,
+    );
+    let dataUrl = "";
+    for (const quality of [0.82, 0.7, 0.58, 0.45, 0.32]) {
+      const candidate = canvas.toDataURL("image/webp", quality);
+      dataUrl = candidate.startsWith("data:image/webp")
+        ? candidate
+        : canvas.toDataURL("image/jpeg", quality);
+      if (dataUrl.length <= CAMP_GALLERY_MAX_DATA_URL) break;
+    }
+    if (!dataUrl || dataUrl.length > CAMP_GALLERY_MAX_DATA_URL) {
+      throw new Error("image-too-large");
+    }
+    return dataUrl;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -93,8 +240,50 @@ export async function action({ request }: Route.ActionArgs) {
           message: `${toPersianDigits(result.deleted)} رکورد حذف شد.`,
           purged: true,
           deleted: result.deleted,
+          form: "purge" as const,
         }
       : fail(result.error);
+  }
+
+  if (intent === "campIntro") {
+    let boxes: unknown;
+    let gallery: unknown;
+    try {
+      boxes = JSON.parse(String(form.get("boxes") ?? "[]"));
+      gallery = JSON.parse(String(form.get("gallery") ?? "[]"));
+    } catch {
+      return fail("داده‌های معرفی کمپ مطالعاتی معتبر نیست.");
+    }
+    const parsedIntro = campIntroSchema.safeParse({ boxes, gallery });
+    if (!parsedIntro.success) {
+      return fail(
+        parsedIntro.error.issues[0]?.message ??
+          "داده‌های معرفی کمپ مطالعاتی معتبر نیست.",
+        zodFieldErrors(parsedIntro.error),
+      );
+    }
+    const before = await getSettings(true);
+    await saveCampIntro(parsedIntro.data, admin.adminId);
+    await logAudit({
+      actor: admin,
+      action: "settings.camp_intro",
+      targetType: "settings",
+      targetId: "camp_intro",
+      before: {
+        boxes: before.campIntroBoxes,
+        gallery: maskGalleryForAudit(before.campGallery),
+      },
+      after: {
+        boxes: parsedIntro.data.boxes,
+        gallery: maskGalleryForAudit(parsedIntro.data.gallery),
+      },
+      ip,
+    });
+    return {
+      ok: true as const,
+      message: "معرفی کمپ مطالعاتی با موفقیت ذخیره شد.",
+      form: "campIntro" as const,
+    };
   }
 
   const grades = String(form.get("grades") ?? "")
@@ -113,6 +302,30 @@ export async function action({ request }: Route.ActionArgs) {
     ]),
   );
 
+  // Organisation logo: a new upload wins, the checkbox drops the current one,
+  // and otherwise the previously stored data URL is kept as-is.
+  let orgLogo: string | null = null;
+  const logoFile = form.get("orgLogo");
+  if (String(form.get("removeOrgLogo") ?? "") === "on") {
+    orgLogo = null;
+  } else if (logoFile instanceof File && logoFile.size > 0) {
+    if (!logoFile.type.startsWith("image/")) {
+      return fail("لوگو باید یک تصویر باشد (PNG، JPEG، SVG یا WebP).");
+    }
+    if (logoFile.size > 500_000) {
+      return fail("حجم لوگو نباید بیش از ۵۰۰ کیلوبایت باشد.");
+    }
+    const bytes = new Uint8Array(await logoFile.arrayBuffer());
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    orgLogo = `data:${logoFile.type};base64,${btoa(binary)}`;
+  } else {
+    const existing = String(form.get("orgLogoExisting") ?? "").trim();
+    orgLogo = existing || null;
+  }
+
   const parsed = settingsSchema.safeParse({
     campName: form.get("campName"),
     timezone: form.get("timezone"),
@@ -127,6 +340,8 @@ export async function action({ request }: Route.ActionArgs) {
       .filter(isHallId),
     showPublicAttendance: String(form.get("showPublicAttendance")) !== "false",
     showPublicSeats: String(form.get("showPublicSeats")) !== "false",
+    orgName: form.get("orgName"),
+    orgLogo,
   });
 
   if (!parsed.success) {
@@ -146,15 +361,19 @@ export async function action({ request }: Route.ActionArgs) {
     actor: admin,
     action: "settings.update",
     targetType: "settings",
-    before,
-    after: parsed.data,
+    before: maskSettingsForAudit(before),
+    after: maskSettingsForAudit({ ...before, ...parsed.data }),
     ip,
   });
-  return { ok: true as const, message: "تنظیمات با موفقیت ذخیره شد." };
+  return {
+    ok: true as const,
+    message: "تنظیمات با موفقیت ذخیره شد.",
+    form: "settings" as const,
+  };
 }
 
 export function meta() {
-  return [{ title: "تنظیمات | سامانه هوشمند حضور و غیاب" }];
+  return [{ title: "تنظیمات | سرو" }];
 }
 
 export default function AdminSettings({ loaderData, actionData }: Route.ComponentProps) {
@@ -173,25 +392,209 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
     settings.showPublicAttendance,
   );
   const [showSeats, setShowSeats] = useState(settings.showPublicSeats);
+  const [logoPreview, setLogoPreview] = useState<string | null>(settings.orgLogo);
+  const [removeLogo, setRemoveLogo] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [introBoxes, setIntroBoxes] = useState<CampIntroBox[]>(
+    () => settings.campIntroBoxes,
+  );
+  const [gallery, setGallery] = useState<CampGalleryImage[]>(
+    () => settings.campGallery,
+  );
+  const [logoUploading, setLogoUploading] = useState(false);
+  const [logoProgress, setLogoProgress] = useState(0);
+  const [galleryModalOpen, setGalleryModalOpen] = useState(false);
+  const [modalFiles, setModalFiles] = useState<File[]>([]);
+  const [modalCaption, setModalCaption] = useState("");
+  const [galleryUploading, setGalleryUploading] = useState(false);
+  const [galleryProgress, setGalleryProgress] = useState({ done: 0, total: 0 });
+  const [galleryError, setGalleryError] = useState<string | null>(null);
+  const [galleryDragActive, setGalleryDragActive] = useState(false);
+  const [introDirty, setIntroDirty] = useState(false);
   const markDirty = () => setDirty(true);
+  const markIntroDirty = () => setIntroDirty(true);
+
+  const boxesJson = useMemo(() => JSON.stringify(introBoxes), [introBoxes]);
+  const galleryJson = useMemo(() => JSON.stringify(gallery), [gallery]);
 
   // Re-sync the controlled fields when the loader delivers new settings (after
   // a save or when another admin changed them and the page revalidated). The
   // serialised key keeps an unrelated revalidation from wiping an in-progress
-  // edit whose server-side value did not change.
-  const settingsKey = JSON.stringify(settings);
+  // edit whose server-side value did not change. The introduction content has
+  // its own key so saving the main settings form never discards intro edits.
+  const settingsKey = useMemo(
+    () =>
+      JSON.stringify({
+        ...settings,
+        campIntroBoxes: undefined,
+        campGallery: undefined,
+      }),
+    [settings],
+  );
+  const serverIntroKey = useMemo(
+    () =>
+      JSON.stringify({
+        boxes: settings.campIntroBoxes,
+        gallery: settings.campGallery.map((image) => ({
+          id: image.id,
+          caption: image.caption,
+          srcLength: image.src.length,
+        })),
+      }),
+    [settings],
+  );
   useEffect(() => {
     setWorkDraft(draftFromWorkHours(settings.workHours));
     setDisabledHalls(settings.disabledSeatHalls);
     setApprovalRequired(settings.requireAttendanceApproval);
     setShowAttendance(settings.showPublicAttendance);
     setShowSeats(settings.showPublicSeats);
+    setLogoPreview(settings.orgLogo);
+    setRemoveLogo(false);
   }, [settingsKey]);
+  useEffect(() => {
+    setIntroBoxes(settings.campIntroBoxes);
+    setGallery(settings.campGallery);
+    setModalCaption("");
+    setGalleryError(null);
+    setIntroDirty(false);
+  }, [serverIntroKey]);
 
   useLayoutEffect(() => {
-    if (actionData?.ok) setDirty(false);
+    if (!actionData?.ok) return;
+    const form = "form" in actionData ? actionData.form : null;
+    if (form === "campIntro") {
+      setIntroDirty(false);
+    } else if (form !== "purge") {
+      setDirty(false);
+    }
   }, [actionData]);
+
+  const updateIntroBox = (
+    id: string,
+    patch: Partial<Pick<CampIntroBox, "title" | "description">>,
+  ) => {
+    setIntroBoxes((current) =>
+      current.map((box) => (box.id === id ? { ...box, ...patch } : box)),
+    );
+    markIntroDirty();
+  };
+
+  const addIntroBox = () => {
+    if (introBoxes.length >= CAMP_INTRO_MAX_BOXES) return;
+    setIntroBoxes((current) => [
+      ...current,
+      { id: newIntroId(), title: "", description: "" },
+    ]);
+    markIntroDirty();
+  };
+
+  const removeIntroBox = (id: string) => {
+    setIntroBoxes((current) => current.filter((box) => box.id !== id));
+    markIntroDirty();
+  };
+
+  const moveIntroBox = (id: string, delta: -1 | 1) => {
+    setIntroBoxes((current) => {
+      const at = current.findIndex((box) => box.id === id);
+      const next = at + delta;
+      if (at < 0 || next < 0 || next >= current.length) return current;
+      const reordered = [...current];
+      [reordered[at], reordered[next]] = [reordered[next], reordered[at]];
+      return reordered;
+    });
+    markIntroDirty();
+  };
+
+  const updateGalleryCaption = (id: string, caption: string) => {
+    setGallery((current) =>
+      current.map((image) =>
+        image.id === id ? { ...image, caption } : image,
+      ),
+    );
+    markIntroDirty();
+  };
+
+  const removeGalleryImage = (id: string) => {
+    setGallery((current) => current.filter((image) => image.id !== id));
+    markIntroDirty();
+  };
+
+  const moveGalleryImage = (id: string, delta: -1 | 1) => {
+    setGallery((current) => {
+      const at = current.findIndex((image) => image.id === id);
+      const next = at + delta;
+      if (at < 0 || next < 0 || next >= current.length) return current;
+      const reordered = [...current];
+      [reordered[at], reordered[next]] = [reordered[next], reordered[at]];
+      return reordered;
+    });
+    markIntroDirty();
+  };
+
+  const galleryRemaining = Math.max(0, CAMP_GALLERY_MAX_IMAGES - gallery.length);
+
+  const openGalleryModal = () => {
+    setGalleryError(null);
+    setModalFiles([]);
+    setModalCaption("");
+    setGalleryModalOpen(true);
+  };
+
+  const addModalFiles = (fileList: FileList | File[]) => {
+    const incoming = Array.from(fileList).filter((file) =>
+      /^image\/(png|jpeg|webp)$/.test(file.type),
+    );
+    if (incoming.length === 0) {
+      setGalleryError("فقط فایل‌های PNG، JPEG یا WebP پذیرفته می‌شوند.");
+      return;
+    }
+    setGalleryError(null);
+    setModalFiles((current) => [...current, ...incoming].slice(0, galleryRemaining));
+  };
+
+  const submitGalleryUpload = async () => {
+    const selected = modalFiles.slice(0, galleryRemaining);
+    if (selected.length === 0) return;
+    const caption = modalCaption.trim();
+    setGalleryError(null);
+    setGalleryUploading(true);
+    setGalleryProgress({ done: 0, total: selected.length });
+    try {
+      const prepared: CampGalleryImage[] = [];
+      let failed = 0;
+      for (let index = 0; index < selected.length; index += 1) {
+        try {
+          const src = await fileToSixteenNineDataUrl(selected[index]);
+          prepared.push({ id: newIntroId(), src, caption });
+        } catch {
+          failed += 1;
+        }
+        setGalleryProgress({ done: index + 1, total: selected.length });
+      }
+      if (prepared.length > 0) {
+        setGallery((current) =>
+          [...current, ...prepared].slice(0, CAMP_GALLERY_MAX_IMAGES),
+        );
+        markIntroDirty();
+      }
+      if (failed > 0 || modalFiles.length > selected.length) {
+        setGalleryError(
+          failed > 0
+            ? `خواندن ${toPersianDigits(failed)} تصویر ممکن نشد؛ فقط فایل‌های PNG، JPEG یا WebP با حجم مناسب پذیرفته می‌شوند.`
+            : `فقط ${toPersianDigits(selected.length)} تصویر اضافه شد؛ حداکثر ${toPersianDigits(CAMP_GALLERY_MAX_IMAGES)} تصویر مجاز است.`,
+        );
+        setModalFiles([]);
+      } else {
+        setModalFiles([]);
+        setModalCaption("");
+        setGalleryModalOpen(false);
+      }
+    } finally {
+      setGalleryUploading(false);
+      setGalleryProgress({ done: 0, total: 0 });
+    }
+  };
 
   return (
     <div>
@@ -241,8 +644,8 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
         onInput={markDirty}
         className="grid gap-4 lg:grid-cols-2"
       >
-        <div className="grid gap-4 lg:row-span-2 lg:grid-rows-subgrid">
-          <Card className="overflow-hidden">
+        <div className="flex flex-col gap-4">
+          <Card className="flex-1 overflow-hidden">
             <CardHeader title="مشخصات سامانه" icon="home" />
             <div className="space-y-3.5 p-4 sm:p-5">
               <Field label="نام سامانه" htmlFor="campName" required error={fieldErrors?.campName}>
@@ -284,63 +687,130 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
                   invalid={Boolean(fieldErrors?.grades)}
                 />
               </Field>
-            </div>
-          </Card>
 
-          <Card className="overflow-hidden" data-tour-id="settings-public">
-            <CardHeader
-              title="صفحه عمومی"
-              description="نمایش یا پنهان‌کردن بخش‌های صفحه اصلی برای همه بازدیدکنندگان"
-              icon="eye"
-            />
-            <div className="divide-y divide-ink-100">
-              <input type="hidden" name="showPublicAttendance" value={showAttendance ? "true" : "false"} />
-              <div className="flex items-start gap-3 px-4 py-3.5 text-xs sm:px-5">
-                <GooSwitch
-                  checked={showAttendance}
-                  onCheckedChange={(checked) => {
-                    setShowAttendance(checked);
-                    markDirty();
-                  }}
-                  size="md"
-                  className="mt-0.5 shrink-0"
-                  aria-label="نمایش فهرست حاضرین امروز در صفحه اصلی"
-                />
-                <div className="min-w-0">
-                  <span className="block font-bold text-ink-800">فهرست حاضرین امروز</span>
-                  <span className="mt-1 block leading-5 text-ink-500">
-                    فهرست اعضایی که امروز ورود تاییدشده دارند در صفحه اصلی نمایش
-                    داده می‌شود.
-                  </span>
-                </div>
-              </div>
-              <input type="hidden" name="showPublicSeats" value={showSeats ? "true" : "false"} />
-              <div className="flex items-start gap-3 px-4 py-3.5 text-xs sm:px-5">
-                <GooSwitch
-                  checked={showSeats}
-                  onCheckedChange={(checked) => {
-                    setShowSeats(checked);
-                    markDirty();
-                  }}
-                  size="md"
-                  className="mt-0.5 shrink-0"
-                  aria-label="نمایش چیدمان صندلی‌های سالن در صفحه اصلی"
-                />
-                <div className="min-w-0">
-                  <span className="block font-bold text-ink-800">چیدمان صندلی‌های سالن</span>
-                  <span className="mt-1 block leading-5 text-ink-500">
-                    نقشه صندلی‌ها و وضعیت حاضر/رزرو آن‌ها در صفحه اصلی نمایش
-                    داده می‌شود.
-                  </span>
+              <div className="border-t border-ink-100 pt-3.5">
+                <p className="mb-3 text-[0.6875rem] font-bold text-ink-500">
+                  سازمان صادرکننده کارت عضویت
+                </p>
+                <div className="space-y-3.5">
+                  <Field
+                    label="نام سازمان"
+                    htmlFor="orgName"
+                    required
+                    error={fieldErrors?.orgName}
+                    hint="در گوشهٔ چپ کارت عضویت چاپ می‌شود."
+                  >
+                    <Input
+                      id="orgName"
+                      name="orgName"
+                      defaultValue={settings.orgName}
+                      required
+                      invalid={Boolean(fieldErrors?.orgName)}
+                    />
+                  </Field>
+                  <Field
+                    label="لوگوی سازمان"
+                    htmlFor="orgLogo"
+                    hint="PNG، JPEG، SVG یا WebP، حداکثر ۵۰۰ کیلوبایت."
+                  >
+                    <input
+                      id="orgLogo"
+                      name="orgLogo"
+                      type="file"
+                      accept="image/png,image/jpeg,image/svg+xml,image/webp"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        if (!file) return;
+                        setRemoveLogo(false);
+                        setLogoUploading(true);
+                        setLogoProgress(0);
+                        const reader = new FileReader();
+                        reader.onprogress = (progress) => {
+                          if (progress.lengthComputable) {
+                            setLogoProgress(
+                              Math.round((progress.loaded / progress.total) * 100),
+                            );
+                          }
+                        };
+                        reader.onload = () => {
+                          if (typeof reader.result === "string") {
+                            setLogoPreview(reader.result);
+                          }
+                          setLogoProgress(100);
+                          setLogoUploading(false);
+                        };
+                        reader.onerror = () => setLogoUploading(false);
+                        reader.readAsDataURL(file);
+                      }}
+                      className="block w-full text-[0.6875rem] text-ink-600 file:me-3 file:rounded-lg file:border file:border-ink-200 file:bg-card file:px-3 file:py-2 file:text-[0.6875rem] file:font-semibold file:text-ink-700 hover:file:bg-ink-50"
+                    />
+                    {logoUploading ? (
+                      <Progress
+                        value={logoProgress}
+                        label="در حال خواندن لوگو…"
+                        showValue
+                        size="sm"
+                        className="mt-2"
+                      />
+                    ) : null}
+                  </Field>
+                  <div className="rounded-xl border border-ink-200 bg-ink-50/60 p-3">
+                    <p className="mb-2 text-[0.6875rem] font-bold text-ink-600">
+                      پیش‌نمایش لوگو
+                    </p>
+                    {logoPreview && !removeLogo ? (
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-ink-200 bg-white p-2">
+                          <img
+                            src={logoPreview}
+                            alt="پیش‌نمایش لوگوی سازمان"
+                            className="h-full w-full object-contain"
+                          />
+                        </span>
+                        <div className="min-w-0 text-[0.6875rem] leading-5 text-ink-500">
+                          <p className="font-semibold text-ink-700">لوگوی سازمان</p>
+                          <p>در گوشهٔ چپ کارت عضویت نمایش داده می‌شود.</p>
+                          {logoPreview !== settings.orgLogo ? (
+                            <p className="mt-0.5 font-semibold text-brand-700">
+                              تصویر جدید — پس از ذخیره اعمال می‌شود.
+                            </p>
+                          ) : null}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex h-20 items-center justify-center rounded-xl border border-dashed border-ink-300 bg-card px-3 text-center text-[0.6875rem] text-ink-500">
+                        {removeLogo && settings.orgLogo
+                          ? "لوگوی فعلی پس از ذخیره حذف می‌شود."
+                          : "هنوز لوگویی ثبت نشده است."}
+                      </div>
+                    )}
+                  </div>
+                  {settings.orgLogo ? (
+                    <label className="flex cursor-pointer items-center gap-2 text-[0.6875rem] text-ink-600">
+                      <input
+                        type="checkbox"
+                        name="removeOrgLogo"
+                        checked={removeLogo}
+                        onChange={(event) => setRemoveLogo(event.target.checked)}
+                        className="h-4 w-4 accent-brand-600"
+                      />
+                      حذف لوگوی فعلی
+                    </label>
+                  ) : null}
+                  <input
+                    type="hidden"
+                    name="orgLogoExisting"
+                    value={settings.orgLogo ?? ""}
+                  />
                 </div>
               </div>
             </div>
           </Card>
         </div>
 
-        <div className="grid gap-4 lg:row-span-2 lg:grid-rows-subgrid">
+        <div className="flex flex-col gap-4">
           <Card
-            className="flex flex-col overflow-hidden"
+            className="shrink-0"
             data-tour-id="settings-halls"
           >
             <CardHeader
@@ -348,13 +818,13 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
               description="با غیر فعال کردن هر یک از سالن ها، انتخاب صندلی در آنها غیرفعال می شود."
               icon="seat"
             />
-            <div className="flex flex-1 flex-col divide-y divide-ink-100">
+            <div className="flex flex-col divide-y divide-ink-100">
               {SEAT_HALLS.map((hall) => {
                 const disabled = disabledHalls.includes(hall.id);
                 return (
                   <label
                     key={hall.id}
-                    className="flex flex-1 cursor-pointer items-center justify-between gap-3 px-4 py-4 transition hover:bg-ink-50/60 sm:px-5"
+                    className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition hover:bg-ink-50/60 sm:px-5"
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
                       <span
@@ -492,6 +962,56 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
               </Field>
             </div>
           </Card>
+
+          <Card className="overflow-hidden" data-tour-id="settings-public">
+            <CardHeader
+              title="صفحه عمومی"
+              description="نمایش یا پنهان‌کردن بخش‌های صفحه اصلی برای همه بازدیدکنندگان"
+              icon="eye"
+            />
+            <div className="divide-y divide-ink-100">
+              <input type="hidden" name="showPublicAttendance" value={showAttendance ? "true" : "false"} />
+              <div className="flex items-start gap-3 px-4 py-3.5 text-xs sm:px-5">
+                <GooSwitch
+                  checked={showAttendance}
+                  onCheckedChange={(checked) => {
+                    setShowAttendance(checked);
+                    markDirty();
+                  }}
+                  size="md"
+                  className="mt-0.5 shrink-0"
+                  aria-label="نمایش فهرست حاضرین امروز در صفحه اصلی"
+                />
+                <div className="min-w-0">
+                  <span className="block font-bold text-ink-800">فهرست حاضرین امروز</span>
+                  <span className="mt-1 block leading-5 text-ink-500">
+                    فهرست اعضایی که امروز ورود تاییدشده دارند در صفحه اصلی نمایش
+                    داده می‌شود.
+                  </span>
+                </div>
+              </div>
+              <input type="hidden" name="showPublicSeats" value={showSeats ? "true" : "false"} />
+              <div className="flex items-start gap-3 px-4 py-3.5 text-xs sm:px-5">
+                <GooSwitch
+                  checked={showSeats}
+                  onCheckedChange={(checked) => {
+                    setShowSeats(checked);
+                    markDirty();
+                  }}
+                  size="md"
+                  className="mt-0.5 shrink-0"
+                  aria-label="نمایش چیدمان صندلی‌های سالن در صفحه اصلی"
+                />
+                <div className="min-w-0">
+                  <span className="block font-bold text-ink-800">چیدمان صندلی‌های سالن</span>
+                  <span className="mt-1 block leading-5 text-ink-500">
+                    نقشه صندلی‌ها و وضعیت حاضر/رزرو آن‌ها در صفحه اصلی نمایش
+                    داده می‌شود.
+                  </span>
+                </div>
+              </div>
+            </div>
+          </Card>
         </div>
 
         <Card className="overflow-hidden lg:col-span-2" data-tour-id="settings-workhours">
@@ -562,6 +1082,387 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
           </Button>
         </div>
       </Form>
+
+      <Card className="mt-4 overflow-hidden" data-tour-id="settings-camp-intro">
+        <CardHeader
+          title="معرفی کمپ مطالعاتی"
+          description="باکس‌ها و تصاویر اسلایدر بخش معرفی کمپ در صفحه اصلی"
+          icon="spark"
+          action={
+            introDirty ? (
+              <span className="rounded-full bg-warning-50 px-2 py-0.5 text-[0.625rem] font-bold text-warning-800 ring-1 ring-inset ring-warning-200">
+                تغییرات ذخیره نشده
+              </span>
+            ) : undefined
+          }
+        />
+        <Form method="post" className="space-y-4 p-4 sm:p-5">
+          <input type="hidden" name="intent" value="campIntro" />
+          <input type="hidden" name="boxes" value={boxesJson} />
+          <input type="hidden" name="gallery" value={galleryJson} />
+
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2">
+                  <p className="text-xs font-bold text-ink-800">باکس‌های معرفی</p>
+                  <span className="rounded-full bg-ink-100 px-2 py-0.5 text-[0.625rem] font-bold text-ink-500">
+                    {toPersianDigits(introBoxes.length)} / {toPersianDigits(CAMP_INTRO_MAX_BOXES)}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[0.6875rem] leading-5 text-ink-500">
+                  عنوان و توضیحات را ویرایش کنید؛ با فلش‌های کنار هر باکس ترتیب را عوض کنید. باکس‌های بلندتر در صفحه اصلی عرض بیشتری می‌گیرند.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                icon="plus"
+                onClick={addIntroBox}
+                disabled={introBoxes.length >= CAMP_INTRO_MAX_BOXES}
+              >
+                افزودن باکس
+              </Button>
+            </div>
+            {introBoxes.length === 0 ? (
+              <div className="mt-3 rounded-xl border border-dashed border-ink-300 bg-ink-50 px-4 py-6 text-center text-[0.6875rem] text-ink-500">
+                هنوز باکسی ثبت نشده است. با دکمهٔ «افزودن باکس» اولین باکس را
+                بسازید.
+              </div>
+            ) : (
+              <div className="mt-3 grid gap-3 md:grid-cols-2">
+                {introBoxes.map((box, index) => (
+                  <div
+                    key={box.id}
+                    className="rounded-xl border border-ink-200 bg-ink-50/40 p-3"
+                  >
+                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-lg bg-brand-50 px-2 py-0.5 text-[0.625rem] font-bold text-brand-700">
+                          باکس {toPersianDigits(index + 1)}
+                        </span>
+                        <span className="text-[0.625rem] font-medium text-ink-500">
+                          {isCampIntroBoxWide(box) ? "عریض" : "معمولی"}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <ReorderButtons
+                          index={index}
+                          count={introBoxes.length}
+                          onMove={(delta) => moveIntroBox(box.id, delta)}
+                        />
+                        <DangerHoverButton
+                          type="button"
+                          size="xs"
+                          className="text-danger-600"
+                          onClick={() => removeIntroBox(box.id)}
+                          aria-label={`حذف باکس ${toPersianDigits(index + 1)}`}
+                        >
+                          <Icon name="trash" className="h-4 w-4" />
+                          حذف
+                        </DangerHoverButton>
+                      </div>
+                    </div>
+                    <div className="space-y-2.5">
+                      <Field
+                        label="عنوان"
+                        htmlFor={`intro-box-title-${box.id}`}
+                      >
+                        <Input
+                          id={`intro-box-title-${box.id}`}
+                          value={box.title}
+                          onChange={(event) =>
+                            updateIntroBox(box.id, {
+                              title: event.target.value,
+                            })
+                          }
+                          placeholder="مثلاً حضور هوشمند"
+                          maxLength={100}
+                          required
+                        />
+                      </Field>
+                      <Field
+                        label="توضیحات"
+                        htmlFor={`intro-box-desc-${box.id}`}
+                      >
+                        <Textarea
+                          id={`intro-box-desc-${box.id}`}
+                          value={box.description}
+                          onChange={(event) =>
+                            updateIntroBox(box.id, {
+                              description: event.target.value,
+                            })
+                          }
+                          placeholder="توضیح کوتاه و واضح دربارهٔ این بخش"
+                          rows={3}
+                          maxLength={600}
+                          required
+                        />
+                      </Field>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="border-t border-ink-100 pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2">
+                  <p className="text-xs font-bold text-ink-800">
+                    تصاویر اسلایدر
+                  </p>
+                  <span className="rounded-full bg-ink-100 px-2 py-0.5 text-[0.625rem] font-bold text-ink-500">
+                    {toPersianDigits(gallery.length)} / {toPersianDigits(CAMP_GALLERY_MAX_IMAGES)}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[0.6875rem] leading-5 text-ink-500">
+                  تصاویر به‌صورت خودکار با نسبت ۱۶:۹ برش داده می‌شوند و در اسلایدر صفحه اصلی نشان داده می‌شوند. ترتیب و توضیح هر تصویر را می‌توانید پایین تغییر دهید.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                icon="plus"
+                onClick={openGalleryModal}
+                disabled={galleryRemaining === 0}
+              >
+                افزودن تصویر
+              </Button>
+            </div>
+            {gallery.length === 0 ? (
+              <div className="mt-3 rounded-xl border border-dashed border-ink-300 bg-ink-50 px-4 py-6 text-center text-[0.6875rem] text-ink-500">
+                هنوز تصویری اضافه نشده است.
+              </div>
+            ) : (
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {gallery.map((image, index) => (
+                  <div
+                    key={image.id}
+                    className="overflow-hidden rounded-xl border border-ink-200 bg-card"
+                  >
+                    <div className="relative aspect-video bg-ink-100">
+                      <img
+                        src={image.src}
+                        alt={
+                          image.caption.trim() ||
+                          `تصویر ${toPersianDigits(index + 1)} کمپ`
+                        }
+                        className="h-full w-full object-cover"
+                      />
+                      <div className="absolute inset-x-2 top-2 flex items-center justify-between gap-2">
+                        <span className="rounded-lg border border-ink-200 bg-card/95 px-2 py-0.5 text-[0.625rem] font-bold text-ink-700">
+                          {toPersianDigits(index + 1)}
+                        </span>
+                        <div className="flex items-center gap-1 rounded-lg border border-ink-200 bg-card/95 p-0.5 shadow-sm">
+                          <ReorderButtons
+                            index={index}
+                            count={gallery.length}
+                            onMove={(delta) => moveGalleryImage(image.id, delta)}
+                          />
+                          <Button
+                            type="button"
+                            variant="danger"
+                            size="xs"
+                            icon="trash"
+                            className="h-7! px-2!"
+                            onClick={() => removeGalleryImage(image.id)}
+                            aria-label={`حذف تصویر ${toPersianDigits(index + 1)}`}
+                          >
+                            حذف
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="p-2.5">
+                      <Field
+                        label="متن زیر تصویر"
+                        htmlFor={`campGalleryCaption-${image.id}`}
+                        hint="خالی بگذارید تا متنی زیر تصویر نمایش داده نشود."
+                      >
+                        <Input
+                          id={`campGalleryCaption-${image.id}`}
+                          value={image.caption}
+                          onChange={(event) =>
+                            updateGalleryCaption(image.id, event.target.value)
+                          }
+                          placeholder="بدون متن"
+                          maxLength={300}
+                        />
+                      </Field>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-100 pt-4">
+            <p className="text-[0.625rem] text-ink-500">
+              {toPersianDigits(introBoxes.length)} باکس •{" "}
+              {toPersianDigits(gallery.length)} تصویر
+            </p>
+            <Button
+              type="submit"
+              icon="check"
+              size="md"
+              loading={galleryUploading}
+            >
+              ذخیره تنظیمات
+            </Button>
+          </div>
+        </Form>
+      </Card>
+
+      <Modal
+        open={galleryModalOpen}
+        onClose={() => {
+          if (galleryUploading) return;
+          setGalleryModalOpen(false);
+          setGalleryError(null);
+        }}
+        busy={galleryUploading}
+        title="افزودن تصویر به اسلایدر"
+        description={`تصاویر به نسبت ۱۶:۹ برش می‌خورند • ${toPersianDigits(galleryRemaining)} جای خالی`}
+        footer={
+          <>
+            <DangerHoverButton
+              type="button"
+              onClick={() => setGalleryModalOpen(false)}
+              disabled={galleryUploading}
+            >
+              انصراف
+            </DangerHoverButton>
+            <Button
+              type="button"
+              icon="plus"
+              loading={galleryUploading}
+              disabled={modalFiles.length === 0 || galleryRemaining === 0}
+              onClick={() => void submitGalleryUpload()}
+            >
+              افزودن تصاویر
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div
+            onDragOver={(event) => {
+              event.preventDefault();
+              if (!galleryUploading) setGalleryDragActive(true);
+            }}
+            onDragLeave={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                setGalleryDragActive(false);
+              }
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              setGalleryDragActive(false);
+              if (!galleryUploading) addModalFiles(event.dataTransfer.files);
+            }}
+            className={cn(
+              "rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors",
+              galleryDragActive
+                ? "border-brand-500 bg-brand-50"
+                : "border-ink-300 bg-ink-50/60",
+            )}
+          >
+            <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-brand-50 text-brand-700">
+              <Icon name="plus" className="h-4 w-4" />
+            </span>
+            <p className="mt-2 text-xs font-bold text-ink-800">
+              تصاویر را اینجا رها کنید
+            </p>
+            <p className="mt-0.5 text-[0.6875rem] text-ink-500">
+              PNG، JPEG یا WebP — حداکثر {toPersianDigits(galleryRemaining)} تصویر
+            </p>
+            <label className="mt-3 inline-flex cursor-pointer items-center justify-center rounded-[10px] border border-ink-300 bg-card px-3 py-2 text-[0.6875rem] font-bold text-ink-700 transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-cypress-600">
+              <input
+                id="campGalleryUpload"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                multiple
+                disabled={galleryUploading || galleryRemaining === 0}
+                onChange={(event) => {
+                  addModalFiles(event.target.files ?? []);
+                  event.target.value = "";
+                }}
+                className="sr-only"
+              />
+              <Icon name="plus" className="me-1.5 h-3.5 w-3.5" />
+              انتخاب تصویر
+            </label>
+          </div>
+
+          {modalFiles.length > 0 ? (
+            <ul className="space-y-1.5 rounded-xl border border-ink-200 bg-ink-50/60 p-2.5">
+              {modalFiles.map((file, index) => (
+                <li
+                  key={`${file.name}-${index}`}
+                  className="flex items-center gap-2 text-[0.6875rem] text-ink-700"
+                >
+                  <Icon name="check" className="h-3.5 w-3.5 shrink-0 text-success-600" />
+                  <span className="min-w-0 flex-1 truncate font-semibold">
+                    {file.name}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={galleryUploading}
+                    onClick={() =>
+                      setModalFiles((current) =>
+                        current.filter((_, at) => at !== index),
+                      )
+                    }
+                    aria-label={`حذف ${file.name}`}
+                    className="rounded p-1 text-ink-500 hover:text-danger-600 disabled:opacity-50"
+                  >
+                    <Icon name="x" className="h-3.5 w-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
+          <Field
+            label="توضیحات (اختیاری)"
+            htmlFor="campGalleryUploadCaption"
+            hint="برای تصاویر انتخاب‌شده در این آپلود ثبت می‌شود؛ بعداً می‌توانید توضیح هر تصویر را جداگانه ویرایش کنید."
+          >
+            <Input
+              id="campGalleryUploadCaption"
+              value={modalCaption}
+              onChange={(event) => setModalCaption(event.target.value)}
+              placeholder="مثلاً سالن مطالعه مرکزی"
+              maxLength={300}
+              disabled={galleryUploading}
+            />
+          </Field>
+
+          {galleryUploading ? (
+            <Progress
+              value={galleryProgress.done}
+              max={galleryProgress.total || 1}
+              label="در حال آماده‌سازی تصاویر…"
+              showValue
+              size="sm"
+            />
+          ) : null}
+          {galleryError ? (
+            <Toast
+              key={toastKey(galleryError)}
+              tone="error"
+              position="bottom-left"
+              autoHideMs={7000}
+            >
+              {galleryError}
+            </Toast>
+          ) : null}
+        </div>
+      </Modal>
 
       <Card className="mt-4 overflow-hidden">
         <CardHeader
@@ -736,9 +1637,13 @@ function CleanupSection({
         description={targetLabel}
         footer={
           <>
-            <Button type="button" variant="ghost" onClick={() => setConfirmOpen(false)} disabled={busy}>
+            <DangerHoverButton
+              type="button"
+              onClick={() => setConfirmOpen(false)}
+              disabled={busy}
+            >
               انصراف
-            </Button>
+            </DangerHoverButton>
             <Button
               type="button"
               variant="danger"

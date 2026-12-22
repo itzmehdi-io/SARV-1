@@ -46,7 +46,7 @@ const KpiChart = React.lazy(() =>
 );
 
 export function meta() {
-  return [{ title: "گالری کامپوننت‌ها | سامانه حضور و غیاب" }];
+  return [{ title: "گالری کامپوننت‌ها | سرو" }];
 }
 
 function Section({

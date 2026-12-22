@@ -90,7 +90,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export function meta() {
-  return [{ title: "رویدادهای مدیریتی | سامانه هوشمند حضور و غیاب" }];
+  return [{ title: "رویدادهای مدیریتی | سرو" }];
 }
 
 export default function AuditLog({ loaderData }: Route.ComponentProps) {

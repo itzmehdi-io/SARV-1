@@ -25,7 +25,6 @@ import {
   EmptyState,
   Field,
   Input,
-  LinkButton,
   Modal,
   PageHeader,
   Select,
@@ -36,6 +35,11 @@ import {
   buttonClass,
 } from "~/components/ui";
 import { Icon } from "~/components/icons";
+import {
+  DangerHoverButton,
+  FillButton,
+  RippleButton,
+} from "~/components/animations";
 import { MoneyInput } from "~/components/money-input";
 import { JalaliDatePicker } from "~/components/jalali-date-picker";
 import { formatToman } from "~/lib/format";
@@ -118,7 +122,7 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export function meta() {
-  return [{ title: "پرداخت‌ها | سامانه هوشمند حضور و غیاب" }];
+  return [{ title: "پرداخت‌ها | سرو" }];
 }
 
 export default function AdminPayments({ loaderData, actionData }: Route.ComponentProps) {
@@ -142,16 +146,15 @@ export default function AdminPayments({ loaderData, actionData }: Route.Componen
         title="مدیریت پرداخت‌ها"
         actions={
           <>
-            <LinkButton
-              to="/admin/reports?tab=payments"
-              variant="outline"
-              icon="download"
-            >
-              خروجی گزارش پرداخت
-            </LinkButton>
-            <Button type="button" icon="plus" onClick={() => setOpen(true)}>
+            <FillButton asChild variant="outline" size="md">
+              <Link to="/admin/reports?tab=payments">
+                <Icon name="download" className="h-4 w-4" />
+                خروجی گزارش پرداخت
+              </Link>
+            </FillButton>
+            <RippleButton type="button" icon="plus" onClick={() => setOpen(true)}>
               ثبت پرداخت
-            </Button>
+            </RippleButton>
           </>
         }
       />
@@ -165,8 +168,18 @@ export default function AdminPayments({ loaderData, actionData }: Route.Componen
       ) : null}
 
       <div className="mb-4 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
-        <Stat label="مجموع پرداخت‌ها" value={formatToman(sum)} icon="card" tone="green" />
-        <Stat label="تعداد رکورد" value={toPersianDigits(total)} icon="list" tone="sky" />
+        <Stat
+          label="مجموع پرداخت‌ها"
+          value={formatToman(sum)}
+          icon="card"
+          tone="green"
+        />
+        <Stat
+          label="تعداد رکورد"
+          value={toPersianDigits(total)}
+          icon="list"
+          tone="sky"
+        />
       </div>
 
       <Card className="mb-4 overflow-hidden">
@@ -226,7 +239,11 @@ export default function AdminPayments({ loaderData, actionData }: Route.Componen
             title="پرداختی ثبت نشده است"
             description="با دکمه «ثبت پرداخت» اولین پرداخت را ثبت کنید."
             icon="card"
-            action={<Button size="sm" icon="plus" onClick={() => setOpen(true)}>ثبت پرداخت</Button>}
+            action={
+              <RippleButton size="sm" icon="plus" onClick={() => setOpen(true)}>
+                ثبت پرداخت
+              </RippleButton>
+            }
           />
         ) : (
           <div className="overflow-x-auto">
@@ -366,12 +383,12 @@ function PaymentModal({
       description="مبلغ به تومان ثبت می‌شود."
       footer={
         <>
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <DangerHoverButton type="button" onClick={onClose}>
             انصراف
-          </Button>
-          <Button type="submit" form="payment-form" loading={busy} icon="check">
+          </DangerHoverButton>
+          <RippleButton type="submit" form="payment-form" loading={busy} icon="check">
             ثبت پرداخت
-          </Button>
+          </RippleButton>
         </>
       }
     >
@@ -541,12 +558,12 @@ function EditPaymentModal({
       description={`${row.firstName} ${row.lastName} — صندلی ${toPersianDigits(row.seatNo)}`}
       footer={
         <>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
+          <DangerHoverButton type="button" onClick={onClose} disabled={busy}>
             انصراف
-          </Button>
-          <Button type="submit" form={formId} loading={busy} icon="check">
+          </DangerHoverButton>
+          <RippleButton type="submit" form={formId} loading={busy} icon="check">
             ذخیره تغییرات
-          </Button>
+          </RippleButton>
         </>
       }
     >

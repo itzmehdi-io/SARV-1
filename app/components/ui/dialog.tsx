@@ -5,6 +5,7 @@ import {
   type ReactNode,
 } from "react";
 import { Icon, type IconName } from "../icons";
+import { DangerHoverButton } from "../animations/fill-button";
 import { Button } from "./button";
 import { cn } from "./cn";
 import { Portal, useScrollLock } from "./overlay";
@@ -260,14 +261,14 @@ export function ConfirmDialog({
       dismissible={!loading}
       footer={
         <>
-          <Button
+          <DangerHoverButton
             type="button"
             variant="outline"
             onClick={onClose}
             disabled={loading}
           >
             {cancelLabel}
-          </Button>
+          </DangerHoverButton>
           <Button
             type="button"
             variant={tone === "danger" ? "danger" : "primary"}

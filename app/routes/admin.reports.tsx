@@ -37,6 +37,7 @@ import {
 } from "~/components/ui/overlay";
 import { JalaliDatePicker } from "~/components/jalali-date-picker";
 import { ExportButton } from "~/components/export-button";
+import { useMorphPanelIn } from "~/components/animations/morph";
 import { formatMinutes, formatToman, formatHours } from "~/lib/format";
 
 type Tab = "daily" | "summary" | "detail" | "payments";
@@ -114,7 +115,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export function meta() {
-  return [{ title: "گزارش‌ها | سامانه هوشمند حضور و غیاب" }];
+  return [{ title: "گزارش‌ها | سرو" }];
 }
 
 export default function AdminReports({ loaderData }: Route.ComponentProps) {
@@ -163,6 +164,13 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
     align: "start",
     matchWidth: true,
     estimatedHeight: 196,
+  });
+  useMorphPanelIn({
+    open: menuOpen,
+    enabled: Boolean(menuPosition),
+    panelRef: menuRef,
+    triggerRef: menuTriggerRef,
+    fromRadius: 12,
   });
 
   useEffect(() => {
@@ -256,7 +264,7 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
                     setMenuOpen(false);
                   }
                 }}
-                className="fade-in z-dropdown max-h-[min(70dvh,20rem)] overflow-y-auto overscroll-contain rounded-xl border border-ink-200 bg-popover p-1.5 text-popover-foreground shadow-pop"
+                className="z-dropdown max-h-[min(70dvh,20rem)] overflow-y-auto overscroll-contain rounded-xl border border-ink-200 bg-popover p-1.5 text-popover-foreground shadow-pop"
               >
                 {(Object.keys(TAB_LABELS) as Tab[]).map((item) => {
                   const active = tab === item;
@@ -531,10 +539,25 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
       {tab === "payments" ? (
         <>
           <div className="mb-4 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:grid-cols-3">
-            <Stat label="مجموع پرداخت‌ها" value={formatToman(paymentTotals.sum)} icon="card" tone="green" />
-            <Stat label="تعداد پرداخت" value={toPersianDigits(paymentTotals.count)} icon="list" tone="sky" />
+            <Stat
+              label="مجموع پرداخت‌ها"
+              value={formatToman(paymentTotals.sum)}
+              icon="card"
+              tone="green"
+            />
+            <Stat
+              label="تعداد پرداخت"
+              value={toPersianDigits(paymentTotals.count)}
+              icon="list"
+              tone="sky"
+            />
             <div className="min-[360px]:col-span-2 sm:col-span-1">
-              <Stat label="اعضای پرداخت‌کننده" value={toPersianDigits(paymentTotals.members)} icon="users" tone="brand" />
+              <Stat
+                label="اعضای پرداخت‌کننده"
+                value={toPersianDigits(paymentTotals.members)}
+                icon="users"
+                tone="brand"
+              />
             </div>
           </div>
           <Card className="overflow-hidden">

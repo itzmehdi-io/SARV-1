@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Db, SqliteDb } from "./sqlite";
-import { encryptSecret } from "../password-vault";
+import { encryptSecret } from "../password-vault.ts";
 
 /**
  * Applies the project's plain-SQL migrations to any `Db` implementation.

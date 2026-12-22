@@ -23,4 +23,10 @@ export {
   Steps,
 } from "./ui/states";
 export { PageHeader } from "./ui/page-header";
+export { Carousel } from "./ui/carousel";
+export { Banner } from "./ui/banner";
+export type { BannerTone } from "./ui/banner";
+export { PasswordInput, passwordStrength } from "./ui/password-input";
+export { Progress } from "./ui/progress";
+export { ChatMessage, ChatThread } from "./ui/chat-message";
 export { Modal, ConfirmDialog, DestructiveDialog } from "./ui/dialog";

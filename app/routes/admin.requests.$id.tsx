@@ -36,6 +36,7 @@ import {
   toastKey,
 } from "~/components/ui";
 import { Icon } from "~/components/icons";
+import { DangerHoverButton } from "~/components/animations";
 import { JalaliDatePicker } from "~/components/jalali-date-picker";
 import { MoneyInput } from "~/components/money-input";
 import { formatToman, parseMoney } from "~/lib/format";
@@ -125,7 +126,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 export function meta() {
-  return [{ title: "بررسی درخواست ثبت نام | سامانه هوشمند حضور و غیاب" }];
+  return [{ title: "بررسی درخواست ثبت نام | سرو" }];
 }
 
 export default function AdminRequestDetail({
@@ -421,14 +422,13 @@ export default function AdminRequestDetail({
         busy={busy}
         footer={
           <>
-            <Button
+            <DangerHoverButton
               type="button"
-              variant="ghost"
               onClick={() => setApproveOpen(false)}
               disabled={busy}
             >
               انصراف
-            </Button>
+            </DangerHoverButton>
             <Button
               type="button"
               icon="check"

@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useJsonFetcher } from "~/lib/use-json";
 import type { ActionResult } from "~/shared/types";
-import { Button, Field, Input, Toast, toastKey } from "~/components/ui";
-import { Icon } from "~/components/icons";
+import { Button, Field, Input, PasswordInput, Toast, toastKey } from "~/components/ui";
 
 export function ChangePasswordForm({
   action,
@@ -12,7 +11,6 @@ export function ChangePasswordForm({
   onSuccess?: (message?: string) => void;
 }) {
   const { fetcher, submit } = useJsonFetcher<ActionResult>();
-  const [show, setShow] = useState(false);
   const busy = fetcher.state !== "idle";
   const result = fetcher.data;
   const fieldErrors = result && !result.ok ? result.fieldErrors : undefined;
@@ -72,27 +70,14 @@ export function ChangePasswordForm({
         htmlFor="newPassword"
         required
         error={fieldErrors?.newPassword}
-        hint="حداقل ۸ کاراکتر؛ ترکیبی از حروف و اعداد انتخاب کنید."
       >
-        <div className="relative">
-          <Input
-            id="newPassword"
-            name="newPassword"
-            type={show ? "text" : "password"}
-            autoComplete="new-password"
-            dir="ltr"
-            className="pl-10 text-left"
-            required
-          />
-          <button
-            type="button"
-            onClick={() => setShow((value) => !value)}
-            className="absolute left-2 top-2 rounded-lg p-1.5 text-ink-500 hover:bg-ink-100"
-            aria-label={show ? "پنهان کردن رمز" : "نمایش رمز"}
-          >
-            <Icon name={show ? "eye-off" : "eye"} className="h-4.5 w-4.5" />
-          </button>
-        </div>
+        <PasswordInput
+          id="newPassword"
+          name="newPassword"
+          autoComplete="new-password"
+          strength
+          required
+        />
       </Field>
 
       <Field
@@ -104,7 +89,7 @@ export function ChangePasswordForm({
         <Input
           id="confirmPassword"
           name="confirmPassword"
-          type={show ? "text" : "password"}
+          type="password"
           autoComplete="new-password"
           dir="ltr"
           className="text-left"

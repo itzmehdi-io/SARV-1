@@ -21,8 +21,9 @@ import {
 } from "~/.server/guards";
 import type { ActionResult } from "~/shared/types";
 import { AuthLayout } from "~/components/auth-layout";
-import { Alert, Button, Field, Input, Toast, toastKey } from "~/components/ui";
+import { Alert, Field, Input, Toast, toastKey } from "~/components/ui";
 import { Icon } from "~/components/icons";
+import { FillButton, RippleButton } from "~/components/animations";
 import { useJsonFetcher } from "~/lib/use-json";
 import { useState } from "react";
 
@@ -212,6 +213,10 @@ export async function action({ request }: Route.ActionArgs) {
   });
 }
 
+export function meta() {
+  return [{ title: "ورود به حساب | سرو" }];
+}
+
 export default function LoginPage({ loaderData }: Route.ComponentProps) {
   const { intent, next } = loaderData;
   const { fetcher, submit } = useJsonFetcher<ActionResult>();
@@ -323,20 +328,19 @@ export default function LoginPage({ loaderData }: Route.ComponentProps) {
           </div>
         </Field>
 
-        <Button type="submit" className="mt-2 w-full" size="lg" loading={busy}>
+        <RippleButton type="submit" className="mt-2 w-full" size="lg" loading={busy}>
           ورود به سامانه
-        </Button>
+        </RippleButton>
       </form>
 
       <div className="mt-6 flex items-center justify-center gap-2 border-t border-ink-100 pt-4 text-[0.6875rem]">
         <span className="font-medium text-ink-500">حساب کاربری ندارید؟ همین حالا ثبت نام کنید</span>
-        <Link
-          to="/register"
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-ink-300 bg-card px-3 text-xs font-semibold text-ink-700 transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800 dark:border-border dark:bg-secondary dark:text-foreground dark:hover:bg-accent"
-        >
-          <Icon name="user" className="h-3.5 w-3.5" />
-          ثبت نام
-        </Link>
+        <FillButton asChild variant="outline" size="sm">
+          <Link to="/register">
+            <Icon name="user" className="h-3.5 w-3.5" />
+            ثبت نام
+          </Link>
+        </FillButton>
       </div>
     </AuthLayout>
   );

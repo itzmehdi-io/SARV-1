@@ -4,6 +4,7 @@ import { formatJalali, localTimeString } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
 import type { ActionResult } from "~/shared/types";
 import { Button, Field, Modal, Toast, toastKey, cn } from "./ui";
+import { DangerHoverButton } from "./animations";
 import { Icon } from "./icons";
 import { TimeInput24 } from "./time-input-24";
 
@@ -158,9 +159,13 @@ export function QuickAttendanceModal({
       description={`${student.firstName} ${student.lastName} — ${formatJalali(date, "weekday")}`}
       footer={
         <>
-          <Button type="button" variant="ghost" onClick={safeClose} disabled={busy}>
+          <DangerHoverButton
+            type="button"
+            onClick={safeClose}
+            disabled={busy}
+          >
             انصراف
-          </Button>
+          </DangerHoverButton>
           <Button
             type="button"
             icon="check"
@@ -263,14 +268,13 @@ export function QuickAttendanceModal({
                     ariaLabel="ساعت خروج"
                   />
                   {!isExit ? (
-                    <Button
+                    <DangerHoverButton
                       type="button"
-                      variant="ghost"
                       size="xs"
                       onClick={() => setExitTime("")}
                     >
                       پاک کردن
-                    </Button>
+                    </DangerHoverButton>
                   ) : null}
                 </div>
               ) : (

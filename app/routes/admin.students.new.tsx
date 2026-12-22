@@ -72,7 +72,7 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export function meta() {
-  return [{ title: "افزودن عضو | سامانه هوشمند حضور و غیاب" }];
+  return [{ title: "افزودن عضو | سرو" }];
 }
 
 export default function NewStudent({ loaderData, actionData }: Route.ComponentProps) {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "./icons";
 import { cn } from "./ui/cn";
+import { TextSwap } from "./animations/text-swap";
 
 const STORAGE_KEY = "camp-theme";
 
@@ -81,8 +82,12 @@ export function ThemeMenuItem({ className }: { className?: string }) {
       )}
     >
       <Icon name={dark ? "sun" : "moon"} className="h-4 w-4 text-ink-500" />
-      <span className="min-w-0 flex-1 truncate text-start">
-        {dark ? "حالت روز" : "حالت شب"}
+      <span className="min-w-0 flex-1 text-start">
+        <TextSwap
+          value={dark ? "حالت روز" : "حالت شب"}
+          options={["حالت شب", "حالت روز"]}
+          align="start"
+        />
       </span>
       <span
         aria-hidden="true"

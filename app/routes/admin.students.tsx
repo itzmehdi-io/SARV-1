@@ -44,6 +44,8 @@ import {
   useFloatingPosition,
 } from "~/components/ui/overlay";
 import { Icon } from "~/components/icons";
+import { DangerHoverButton } from "~/components/animations";
+import { useMorphPanelIn } from "~/components/animations/morph";
 import { formatToman } from "~/lib/format";
 import { PhoneNumber } from "~/components/phone-number";
 const FileDropzone = lazy(() =>
@@ -207,7 +209,7 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export function meta() {
-  return [{ title: "مدیریت اعضا | سامانه هوشمند حضور و غیاب" }];
+  return [{ title: "مدیریت اعضا | سرو" }];
 }
 
 export default function AdminStudents({ loaderData }: Route.ComponentProps) {
@@ -542,9 +544,9 @@ function ImportStudentsModal({
       description="ابتدا فایل نمونه را دانلود کنید و پس از وارد کردن اطلاعات، فایل را در همین قسمت بارگذاری کنید."
       footer={
         <>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
+          <DangerHoverButton type="button" onClick={onClose} disabled={busy}>
             بستن
-          </Button>
+          </DangerHoverButton>
           <Button
             type="submit"
             form="import-students-form"
@@ -665,6 +667,12 @@ function RowActions({ id, active, name }: { id: string; active: boolean; name: s
     align: "end",
     minWidth: 192,
     estimatedHeight: 210,
+  });
+  useMorphPanelIn({
+    open: menuOpen,
+    enabled: Boolean(menuPosition),
+    panelRef: menuRef,
+    triggerRef: menuTriggerRef,
   });
 
   // Opening moves focus into the menu (WAI-ARIA menu button pattern).
@@ -795,7 +803,7 @@ function RowActions({ id, active, name }: { id: string; active: boolean; name: s
                 setMenuOpen(false);
               }
             }}
-            className="fade-in z-dropdown w-48 overflow-hidden rounded-xl border border-ink-200 bg-popover p-1.5 text-popover-foreground shadow-pop"
+            className="z-dropdown w-48 overflow-hidden rounded-xl border border-ink-200 bg-popover p-1.5 text-popover-foreground shadow-pop"
           >
             <Link
               role="menuitem"

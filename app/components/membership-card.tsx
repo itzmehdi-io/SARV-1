@@ -4,6 +4,7 @@ import { toPersianDigits } from "~/shared/persian";
 import { BrandMark, BrandTile } from "./brand-mark";
 import { Barcode } from "./barcode";
 import { cn } from "./ui";
+import { DEFAULT_ORG_NAME } from "~/shared/constants";
 
 export type MembershipCardData = {
   firstName: string;
@@ -16,9 +17,6 @@ export type MembershipCardData = {
   membershipEnd: string | null;
   token: string;
 };
-
-/** Issuing body printed above the record rows (top-left corner). */
-const ISSUER_NAME = "سازمان ملی پرورش استعداد های درخشان";
 
 /**
  * Human-readable card code printed under the barcode. It is the random card
@@ -48,12 +46,18 @@ export function MembershipCard({
   passUrl,
   className,
   blurName = false,
+  orgName = DEFAULT_ORG_NAME,
+  orgLogo = null,
 }: {
   student: MembershipCardData;
   passUrl: string;
   className?: string;
   /** Demo/preview cards blur the holder's name. */
   blurName?: boolean;
+  /** Issuing organisation printed in the card's left corner. */
+  orgName?: string;
+  /** Uploaded organisation logo (data URL); the star mark is the fallback. */
+  orgLogo?: string | null;
 }) {
   const validityEnd = student.membershipEnd
     ? formatJalali(student.membershipEnd, "numeric")
@@ -87,13 +91,19 @@ export function MembershipCard({
           </span>
         </div>
 
-        {/* ── Top-left: issuing-body mark + two-line name ──────────────── */}
+        {/* ── Top-left: issuing-body mark + organisation name ───────────── */}
         <div className="sarv-card__issuer">
-          <BrandMark className="sarv-card__issuer-mark" />
-          <span className="sarv-card__issuer-name" title={ISSUER_NAME}>
-            سازمان ملی پرورش
-            <br />
-            استعداد های درخشان
+          {orgLogo ? (
+            <img
+              src={orgLogo}
+              alt=""
+              className="sarv-card__issuer-mark sarv-card__issuer-logo"
+            />
+          ) : (
+            <BrandMark className="sarv-card__issuer-mark" />
+          )}
+          <span className="sarv-card__issuer-name" title={orgName}>
+            {orgName}
           </span>
         </div>
 

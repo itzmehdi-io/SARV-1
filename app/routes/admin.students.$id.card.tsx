@@ -5,6 +5,7 @@ import { requireAdmin } from "~/.server/guards";
 import { publicOrigin } from "~/.server/origin";
 import { getStudent } from "~/.server/services/students";
 import { ensureCardToken } from "~/.server/services/registrations";
+import { getSettings } from "~/.server/services/settings";
 import { Card } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { MembershipCard } from "~/components/membership-card";
@@ -14,8 +15,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const student = await getStudent(params.id);
   if (!student) throw new Response("عضو پیدا نشد", { status: 404 });
 
-  const token =
-    student.seatNo > 0 ? await ensureCardToken(student.id) : null;
+  const [token, settings] = await Promise.all([
+    student.seatNo > 0 ? ensureCardToken(student.id) : Promise.resolve(null),
+    getSettings(),
+  ]);
   const origin = publicOrigin(request);
 
   return {
@@ -23,11 +26,22 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     student: { ...student, passwordPlain: null },
     token,
     passUrl: token ? `${origin}/pass/${token}` : null,
+    orgName: settings.orgName,
+    orgLogo: settings.orgLogo,
   };
 }
 
-export function meta() {
-  return [{ title: "چاپ کارت عضویت | سامانه هوشمند حضور و غیاب" }];
+export function meta({ data }: Route.MetaArgs) {
+  const name = data?.student
+    ? `${data.student.firstName} ${data.student.lastName}`.trim()
+    : "";
+  return [
+    {
+      title: name
+        ? `سرو - چاپ کارت عضویت ${name}`
+        : "سرو - چاپ کارت عضویت",
+    },
+  ];
 }
 
 export default function AdminCardPrintPage({
@@ -35,9 +49,8 @@ export default function AdminCardPrintPage({
 }: Route.ComponentProps) {
   const { student, token, passUrl } = loaderData;
 
-  // Suggested PDF file name in the print dialog:
-  // کارت عضویت "نام عضو" - سامانه هوشمند حضور و غیاب
-  const printTitle = `کارت عضویت "${student.firstName} ${student.lastName}" - سامانه هوشمند حضور و غیاب`;
+  // Suggested PDF file name in the print dialog.
+  const printTitle = `سرو - چاپ کارت عضویت ${student.firstName} ${student.lastName}`;
   useEffect(() => {
     const previous = document.title;
     document.title = printTitle;
@@ -82,6 +95,8 @@ export default function AdminCardPrintPage({
                 token,
               }}
               passUrl={passUrl}
+              orgName={loaderData.orgName}
+              orgLogo={loaderData.orgLogo}
             />
             <div className="no-print mt-4 flex justify-center">
               <button

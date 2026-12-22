@@ -1,6 +1,7 @@
 import { Form, Link } from "react-router";
 import type { AppSettings } from "~/shared/types";
 import { SchoolInput } from "~/components/school-input";
+import { DangerHoverButton } from "~/components/animations";
 import {
   Alert,
   Button,
@@ -9,7 +10,6 @@ import {
   Field,
   Input,
   Select,
-  buttonClass,
 } from "~/components/ui";
 
 export type StudentFormValues = {
@@ -179,9 +179,9 @@ export function StudentForm({
       </div>
 
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <Link to="/admin/students" className={buttonClass({ variant: "ghost" })}>
-          انصراف
-        </Link>
+        <DangerHoverButton asChild>
+          <Link to="/admin/students">انصراف</Link>
+        </DangerHoverButton>
         <Button type="submit" loading={busy} icon="check">
           {mode === "create" ? "ثبت عضو" : "ذخیره تغییرات"}
         </Button>

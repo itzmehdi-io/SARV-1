@@ -84,17 +84,17 @@ export function useFloatingPosition({
   const update = useCallback(() => {
     const trigger = triggerRef.current;
     const floating = floatingRef.current;
-    if (!trigger) return;
+    // Wait until the portaled panel is actually in the DOM: measuring an
+    // estimated size would paint the menu in one spot and then jump to another.
+    if (!trigger || !floating) return;
 
     const rect = trigger.getBoundingClientRect();
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const margin = 8;
 
-    const width = floating
-      ? floating.offsetWidth
-      : (minWidth ?? rect.width);
-    const height = floating?.offsetHeight || estimatedHeight || 0;
+    const width = floating.offsetWidth || minWidth || rect.width;
+    const height = floating.offsetHeight || estimatedHeight || 0;
 
     const rtl = getComputedStyle(trigger).direction === "rtl";
     // "start" aligns the inline-start edges: right edge in RTL, left in LTR.
@@ -116,13 +116,23 @@ export function useFloatingPosition({
       top = Math.max(margin, vh - height - margin);
     }
 
-    setStyle({
+    const next: CSSProperties = {
       position: "fixed",
       top: Math.round(top),
       left: Math.round(left),
       ...(matchWidth ? { width: Math.round(rect.width) } : null),
       ...(minWidth ? { minWidth } : null),
-    });
+    };
+    // Avoid re-rendering when a scroll/resize did not change the final box.
+    setStyle((prev) =>
+      prev &&
+      prev.top === next.top &&
+      prev.left === next.left &&
+      prev.width === next.width &&
+      prev.minWidth === next.minWidth
+        ? prev
+        : next,
+    );
   }, [align, estimatedHeight, matchWidth, minWidth, offset, floatingRef, triggerRef]);
 
   useLayoutEffect(() => {
@@ -130,16 +140,26 @@ export function useFloatingPosition({
       setStyle(null);
       return;
     }
-    update();
-    // Second pass after the panel has rendered and can be measured.
-    const raf = window.requestAnimationFrame(update);
+    let raf = 0;
+    let attempts = 0;
+    let observer: ResizeObserver | undefined;
+    // The portal mounts its children in an effect, so check for the panel on
+    // the next frames, then observe it for content-driven size changes.
+    const attach = () => {
+      const floating = floatingRef.current;
+      if (!floating) {
+        if (attempts++ < 12) raf = window.requestAnimationFrame(attach);
+        return;
+      }
+      update();
+      if (typeof ResizeObserver !== "undefined") {
+        observer = new ResizeObserver(update);
+        observer.observe(floating);
+      }
+    };
+    attach();
     window.addEventListener("resize", update);
     window.addEventListener("scroll", update, true);
-    let observer: ResizeObserver | undefined;
-    if (typeof ResizeObserver !== "undefined" && floatingRef.current) {
-      observer = new ResizeObserver(update);
-      observer.observe(floatingRef.current);
-    }
     return () => {
       window.cancelAnimationFrame(raf);
       window.removeEventListener("resize", update);

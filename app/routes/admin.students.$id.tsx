@@ -53,6 +53,7 @@ import {
   cn,
 } from "~/components/ui";
 import { Icon } from "~/components/icons";
+import { DangerHoverButton } from "~/components/animations";
 import { JalaliDatePicker } from "~/components/jalali-date-picker";
 import { MoneyInput } from "~/components/money-input";
 import { StudentForm, type StudentFormValues } from "~/components/student-form";
@@ -222,7 +223,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 export function meta() {
-  return [{ title: "جزئیات عضو | سامانه هوشمند حضور و غیاب" }];
+  return [{ title: "جزئیات عضو | سرو" }];
 }
 
 export default function StudentDetail({ loaderData, actionData }: Route.ComponentProps) {
@@ -666,6 +667,8 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
                   token: cardToken,
                 }}
                 passUrl={passUrl}
+                orgName={settings.orgName}
+                orgLogo={settings.orgLogo}
               />
             </div>
             <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
@@ -841,14 +844,13 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
         description={`${student.firstName} ${student.lastName}`}
         footer={
           <>
-            <Button
+            <DangerHoverButton
               type="button"
-              variant="ghost"
               onClick={() => setConfirm(null)}
               disabled={accountBusy}
             >
               انصراف
-            </Button>
+            </DangerHoverButton>
             <Button
               type="button"
               variant={
@@ -994,9 +996,9 @@ function AddPaymentModal({
       description={name}
       footer={
         <>
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <DangerHoverButton type="button" onClick={onClose}>
             انصراف
-          </Button>
+          </DangerHoverButton>
           <Button
             type="submit"
             form="add-payment-form"
@@ -1076,14 +1078,13 @@ function MembershipModal({
       description={name}
       footer={
         <>
-          <Button
+          <DangerHoverButton
             type="button"
-            variant="ghost"
             onClick={onClose}
             disabled={busy}
           >
             انصراف
-          </Button>
+          </DangerHoverButton>
           <Button
             type="button"
             icon="check"

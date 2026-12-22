@@ -24,6 +24,7 @@ import {
   toastKey,
 } from "~/components/ui";
 import { Icon } from "~/components/icons";
+import { DangerHoverButton } from "~/components/animations";
 
 const LABELS: Array<{ value: MessageLabel; label: string; tone: "red" | "amber" | "green" }> = [
   { value: "urgent", label: "فوری", tone: "red" },
@@ -128,7 +129,7 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export function meta() {
-  return [{ title: "پیامها | سامانه هوشمند حضور و غیاب" }];
+  return [{ title: "پیامها | سرو" }];
 }
 
 export default function AdminMessages({ loaderData, actionData }: Route.ComponentProps) {
@@ -362,9 +363,9 @@ export default function AdminMessages({ loaderData, actionData }: Route.Componen
         wide
         footer={
           <>
-            <Button type="button" variant="ghost" onClick={() => setPickerOpen(false)}>
+            <DangerHoverButton type="button" onClick={() => setPickerOpen(false)}>
               انصراف
-            </Button>
+            </DangerHoverButton>
             <Button type="button" onClick={() => setPickerOpen(false)} icon="check">
               تأیید ({toPersianDigits(selectedIds.length)})
             </Button>
@@ -443,9 +444,12 @@ export default function AdminMessages({ loaderData, actionData }: Route.Componen
             : undefined
         }
         footer={
-          <Button type="button" variant="ghost" onClick={() => setRecipientsFor(null)}>
+          <DangerHoverButton
+            type="button"
+            onClick={() => setRecipientsFor(null)}
+          >
             بستن
-          </Button>
+          </DangerHoverButton>
         }
       >
         {recipientsFor && recipientsFor.userIds.length > 0 ? (

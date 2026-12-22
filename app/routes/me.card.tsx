@@ -1,4 +1,5 @@
 import type { Route } from "./+types/me.card";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { requireStudent } from "~/.server/guards";
 import { publicOrigin } from "~/.server/origin";
@@ -6,11 +7,15 @@ import { getSettings } from "~/.server/services/settings";
 import { getStudent } from "~/.server/services/students";
 import { ensureCardToken } from "~/.server/services/registrations";
 import { todayLocalDate } from "~/shared/date";
-import { membershipEndText, membershipStatusText } from "~/shared/membership";
+import {
+  membershipEndText,
+  membershipState,
+  membershipStatusText,
+} from "~/shared/membership";
 import { LinkButton, Card, PageHeader } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { MembershipCard } from "~/components/membership-card";
-import { CopyButton } from "~/components/dui/copy-button";
+import { FillButton, RippleButton, TextSwap } from "~/components/animations";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireStudent(request);
@@ -30,34 +35,71 @@ export async function loader({ request }: Route.LoaderArgs) {
     token,
     passUrl: token ? `${origin}/pass/${token}` : null,
     today: todayLocalDate(settings.timezone),
+    orgName: settings.orgName,
+    orgLogo: settings.orgLogo,
   };
 }
 
 export function meta() {
-  return [{ title: "کارت عضویت | سامانه هوشمند حضور و غیاب" }];
+  return [{ title: "کارت عضویت | سرو" }];
 }
 
 export default function MembershipCardPage({ loaderData }: Route.ComponentProps) {
-  const { student, token, passUrl, today } = loaderData;
+  const { student, token, passUrl, today, orgName, orgLogo } = loaderData;
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
+  const copyTimer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+    },
+    [],
+  );
+
+  async function copyPassUrl() {
+    try {
+      await navigator.clipboard.writeText(passUrl!);
+      setCopyState("copied");
+    } catch {
+      setCopyState("error");
+    }
+    if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+    copyTimer.current = window.setTimeout(() => setCopyState("idle"), 1800);
+  }
 
   if (!token || !passUrl || student.seatNo <= 0) {
+    const expired =
+      membershipState(student.membershipStart, student.membershipEnd, today)
+        .state === "expired";
     return (
       <div>
         <PageHeader title="کارت عضویت" />
         <Card className="p-6 text-center" data-tour-id="membership-card-page">
-          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-warning-50 text-warning-600">
-            <Icon name="ticket" className="h-6 w-6" />
+          <span
+            className={`mx-auto flex h-12 w-12 items-center justify-center rounded-2xl ${
+              expired
+                ? "bg-danger-50 text-danger-600"
+                : "bg-warning-50 text-warning-600"
+            }`}
+          >
+            <Icon name={expired ? "clock" : "ticket"} className="h-6 w-6" />
           </span>
           <p className="mt-3 text-sm font-bold text-ink-800">
-            کارت عضویت شما هنوز صادر نشده است
+            {expired
+              ? "اعتبار عضویت شما به پایان رسیده است"
+              : "کارت عضویت شما هنوز صادر نشده است"}
           </p>
           <p className="mx-auto mt-1 max-w-md text-[0.6875rem] leading-6 text-ink-500">
-            پس از تایید درخواست ثبت نام و تعیین صندلی توسط مدیر، کارت عضویت با
-            بارکد اختصاصی شما در این صفحه نمایش داده می‌شود.
+            {expired
+              ? "صندلی شما پس از پایان اعتبار آزاد شده است. برای تمدید عضویت و انتخاب صندلی جدید، درخواست تمدید ثبت کنید."
+              : "پس از تایید درخواست ثبت نام و تعیین صندلی توسط مدیر، کارت عضویت با بارکد اختصاصی شما در این صفحه نمایش داده می‌شود."}
           </p>
           <div className="mt-4 flex justify-center">
-            <LinkButton to="/me/membership" icon="ticket">
-              ثبت نام / تمدید عضویت
+            <LinkButton
+              to={expired ? "/apply" : "/me/membership"}
+              icon="ticket"
+            >
+              {expired ? "تمدید عضویت" : "ثبت نام / تمدید عضویت"}
             </LinkButton>
           </div>
         </Card>
@@ -88,6 +130,8 @@ export default function MembershipCardPage({ loaderData }: Route.ComponentProps)
             token,
           }}
           passUrl={passUrl}
+          orgName={orgName}
+          orgLogo={orgLogo}
         />
         <div className="no-print mt-4 flex justify-center">
           <button
@@ -123,24 +167,49 @@ export default function MembershipCardPage({ loaderData }: Route.ComponentProps)
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <LinkButton to="/me" variant="outline" size="sm" icon="home">
-            بازگشت به داشبورد
-          </LinkButton>
-          <CopyButton
-            value={passUrl}
-            label="کپی لینک ثبت سریع"
-            copiedLabel="کپی شد"
-            errorLabel="کپی نشد"
+        <div className="grid gap-2 sm:grid-cols-2">
+          <FillButton asChild variant="outline" size="sm" className="w-full">
+            <Link to="/me">
+              <Icon name="home" className="h-4 w-4" />
+              بازگشت به داشبورد
+            </Link>
+          </FillButton>
+          <RippleButton
+            type="button"
+            variant="primary"
             size="sm"
-          />
-          <Link
-            to={`/pass/${token}`}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-ink-300 bg-card px-3 text-xs font-bold text-ink-700 transition hover:border-brand-400 hover:text-brand-700"
+            icon={
+              copyState === "copied"
+                ? "check"
+                : copyState === "error"
+                  ? "x"
+                  : "clipboard"
+            }
+            className="w-full"
+            onClick={() => void copyPassUrl()}
           >
-            <Icon name="ticket" className="h-4 w-4" />
-            باز کردن صفحه ثبت سریع
-          </Link>
+            <TextSwap
+              value={
+                copyState === "copied"
+                  ? "کپی شد"
+                  : copyState === "error"
+                    ? "کپی نشد"
+                    : "کپی لینک ثبت سریع"
+              }
+              options={["کپی لینک ثبت سریع", "کپی شد", "کپی نشد"]}
+            />
+          </RippleButton>
+          <FillButton
+            asChild
+            variant="outline"
+            size="sm"
+            className="w-full sm:col-span-2"
+          >
+            <Link to={`/pass/${token}`}>
+              <Icon name="ticket" className="h-4 w-4" />
+              باز کردن صفحه ثبت سریع
+            </Link>
+          </FillButton>
         </div>
       </div>
     </div>

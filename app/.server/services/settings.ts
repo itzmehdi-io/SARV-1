@@ -2,6 +2,7 @@ import { env } from "~/.server/env";
 import {
   DEFAULT_CAMP_NAME,
   DEFAULT_GRADES,
+  DEFAULT_ORG_NAME,
   DEFAULT_TIMEZONE,
   WORK_DAYS,
   defaultWorkHours,
@@ -9,6 +10,15 @@ import {
 import type { AppSettings, WorkHours } from "~/shared/types";
 import { isHallId, type HallId } from "~/shared/seat-layout";
 import { isClockTime, normalizeClockTime } from "~/shared/time";
+import {
+  DEFAULT_CAMP_INTRO_BOXES,
+  type CampGalleryImage,
+  type CampIntroBox,
+} from "~/shared/camp-intro";
+import {
+  campGalleryImageSchema,
+  campIntroBoxSchema,
+} from "~/shared/schemas";
 
 type Cache = { value: AppSettings; at: number };
 let cache: Cache | null = null;
@@ -94,6 +104,40 @@ function parseDisabledHalls(value: string | undefined): HallId[] {
   return [];
 }
 
+function parseCampIntroBoxes(value: string | undefined): CampIntroBox[] {
+  if (!value) return DEFAULT_CAMP_INTRO_BOXES;
+  try {
+    const parsed = JSON.parse(value);
+    if (!Array.isArray(parsed)) return DEFAULT_CAMP_INTRO_BOXES;
+    const boxes: CampIntroBox[] = [];
+    for (const item of parsed) {
+      const result = campIntroBoxSchema.safeParse(item);
+      if (!result.success) return DEFAULT_CAMP_INTRO_BOXES;
+      boxes.push(result.data);
+    }
+    return boxes;
+  } catch {
+    return DEFAULT_CAMP_INTRO_BOXES;
+  }
+}
+
+function parseCampGallery(value: string | undefined): CampGalleryImage[] {
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(value);
+    if (!Array.isArray(parsed)) return [];
+    const images: CampGalleryImage[] = [];
+    for (const item of parsed) {
+      const result = campGalleryImageSchema.safeParse(item);
+      if (!result.success) return [];
+      images.push(result.data);
+    }
+    return images;
+  } catch {
+    return [];
+  }
+}
+
 export async function getSettings(force = false): Promise<AppSettings> {
   if (!force && cache && Date.now() - cache.at < TTL_MS) return cache.value;
   const generation = cacheGeneration;
@@ -116,6 +160,10 @@ export async function getSettings(force = false): Promise<AppSettings> {
     // Home-page blocks are visible unless the admin explicitly switched them off.
     showPublicAttendance: map.get("show_public_attendance") !== "false",
     showPublicSeats: map.get("show_public_seats") !== "false",
+    orgName: map.get("org_name")?.trim() || DEFAULT_ORG_NAME,
+    orgLogo: map.get("org_logo")?.trim() || null,
+    campIntroBoxes: parseCampIntroBoxes(map.get("camp_intro_boxes")),
+    campGallery: parseCampGallery(map.get("camp_gallery")),
   };
 
   // A read that started before a save must not repopulate the cache with
@@ -147,7 +195,9 @@ export async function setAttendanceApproval(
 }
 
 export async function saveSettings(
-  input: Omit<AppSettings, "grades"> & { grades: string[] },
+  input: Omit<AppSettings, "grades" | "campIntroBoxes" | "campGallery"> & {
+    grades: string[];
+  },
   updatedBy: string,
 ): Promise<void> {
   const now = new Date().toISOString();
@@ -162,6 +212,8 @@ export async function saveSettings(
     ["disabled_seat_halls", JSON.stringify(input.disabledSeatHalls)],
     ["show_public_attendance", String(input.showPublicAttendance)],
     ["show_public_seats", String(input.showPublicSeats)],
+    ["org_name", input.orgName],
+    ["org_logo", input.orgLogo ?? ""],
   ];
   await env.DB.batch(
     rows.map(([key, value]) =>
@@ -173,5 +225,27 @@ export async function saveSettings(
       ).bind(key, value, now, updatedBy),
     ),
   );
+  invalidateSettingsCache();
+}
+
+export async function saveCampIntro(
+  input: { boxes: CampIntroBox[]; gallery: CampGalleryImage[] },
+  updatedBy: string,
+): Promise<void> {
+  const now = new Date().toISOString();
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO settings (key, value, updated_at, updated_by)
+       VALUES ('camp_intro_boxes', ?, ?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value,
+         updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+    ).bind(JSON.stringify(input.boxes), now, updatedBy),
+    env.DB.prepare(
+      `INSERT INTO settings (key, value, updated_at, updated_by)
+       VALUES ('camp_gallery', ?, ?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value,
+         updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+    ).bind(JSON.stringify(input.gallery), now, updatedBy),
+  ]);
   invalidateSettingsCache();
 }

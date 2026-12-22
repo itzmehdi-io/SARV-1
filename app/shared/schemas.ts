@@ -7,6 +7,11 @@ import {
 } from "./constants";
 import { normalizeNationalId, toAsciiDigits } from "./persian";
 import {
+  CAMP_GALLERY_MAX_DATA_URL,
+  CAMP_GALLERY_MAX_IMAGES,
+  CAMP_INTRO_MAX_BOXES,
+} from "./camp-intro";
+import {
   CLOCK_TIME_MESSAGE,
   CLOCK_TIME_RE,
   clockToMinutes,
@@ -325,6 +330,51 @@ export const settingsSchema = z.object({
     .default([]),
   showPublicAttendance: z.boolean().default(true),
   showPublicSeats: z.boolean().default(true),
+  orgName: z
+    .string()
+    .trim()
+    .min(1, "نام سازمان الزامی است")
+    .max(120, "نام سازمان بیش از حد طولانی است"),
+  orgLogo: z.string().max(2_000_000).nullable(),
+});
+
+export const campIntroBoxSchema = z.object({
+  id: z.string().trim().min(1, "شناسه باکس معتبر نیست").max(64),
+  title: z
+    .string()
+    .trim()
+    .min(1, "عنوان باکس الزامی است")
+    .max(100, "عنوان باکس بیش از حد طولانی است"),
+  description: z
+    .string()
+    .trim()
+    .min(1, "توضیحات باکس الزامی است")
+    .max(600, "توضیحات باکس بیش از حد طولانی است"),
+});
+
+export const campGalleryImageSchema = z.object({
+  id: z.string().trim().min(1, "شناسه تصویر معتبر نیست").max(64),
+  src: z
+    .string()
+    .max(CAMP_GALLERY_MAX_DATA_URL, "حجم تصویر بیش از حد مجاز است")
+    .regex(
+      /^data:image\/(png|jpeg|webp);base64,/,
+      "فرمت تصویر باید PNG، JPEG یا WebP باشد",
+    ),
+  caption: z
+    .string()
+    .trim()
+    .max(300, "متن زیر تصویر بیش از حد طولانی است")
+    .default(""),
+});
+
+export const campIntroSchema = z.object({
+  boxes: z
+    .array(campIntroBoxSchema)
+    .max(CAMP_INTRO_MAX_BOXES, `حداکثر ${CAMP_INTRO_MAX_BOXES} باکس مجاز است`),
+  gallery: z
+    .array(campGalleryImageSchema)
+    .max(CAMP_GALLERY_MAX_IMAGES, `حداکثر ${CAMP_GALLERY_MAX_IMAGES} تصویر مجاز است`),
 });
 
 const adminUsernameField = z
@@ -385,3 +435,30 @@ export const adminUpdateSchema = z
       });
     }
   });
+
+export const supportTicketCreateSchema = z.object({
+  subject: z
+    .string()
+    .trim()
+    .min(3, "موضوع تیکت حداقل ۳ کاراکتر باشد")
+    .max(120, "موضوع تیکت بیش از حد طولانی است"),
+  body: z
+    .string()
+    .trim()
+    .min(5, "متن پیام حداقل ۵ کاراکتر باشد")
+    .max(2000, "متن پیام بیش از حد طولانی است"),
+});
+
+export const supportTicketReplySchema = z.object({
+  ticketId: z.string().min(1),
+  body: z
+    .string()
+    .trim()
+    .min(1, "پیام خالی است")
+    .max(2000, "متن پیام بیش از حد طولانی است"),
+});
+
+export const supportTicketStatusSchema = z.object({
+  ticketId: z.string().min(1),
+  status: z.enum(["open", "waiting", "done"]),
+});

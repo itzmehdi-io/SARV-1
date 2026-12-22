@@ -35,9 +35,11 @@ import {
   Modal,
   ConfirmDialog,
   PageHeader,
+  PasswordInput,
   Toast,
   toastKey,
 } from "~/components/ui";
+import { DangerHoverButton } from "~/components/animations";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireAdmin(request);
@@ -169,7 +171,7 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export function meta() {
-  return [{ title: "مدیران | سامانه هوشمند حضور و غیاب" }];
+  return [{ title: "مدیران | سرو" }];
 }
 
 export default function AdminAdmins({
@@ -294,15 +296,12 @@ export default function AdminAdmins({
               htmlFor="newPassword"
               required
               error={fieldErrors?.newPassword}
-              hint="ترکیبی از حروف و اعداد انتخاب کنید."
             >
-              <Input
+              <PasswordInput
                 id="newPassword"
                 name="newPassword"
-                type="password"
-                dir="ltr"
-                className="text-left"
                 autoComplete="new-password"
+                strength
                 required
               />
             </Field>
@@ -509,9 +508,9 @@ function CredentialsModal({
       }
       footer={
         <>
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <DangerHoverButton type="button" onClick={onClose}>
             انصراف
-          </Button>
+          </DangerHoverButton>
           <Button
             type="submit"
             form="admin-credentials-form"
@@ -581,13 +580,11 @@ function CredentialsModal({
               : "برای عدم تغییر رمز، این قسمت را خالی بگذارید."
           }
         >
-          <Input
+          <PasswordInput
             id="admin-password"
             name="password"
-            type="password"
-            dir="ltr"
-            className="text-left"
             autoComplete="new-password"
+            strength
             required={isCreate}
           />
         </Field>

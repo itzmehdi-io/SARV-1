@@ -1,4 +1,5 @@
 import type { HallId } from "./seat-layout";
+import type { CampGalleryImage, CampIntroBox } from "./camp-intro";
 
 export type PunchAction = "entry1" | "exit1" | "entry2" | "exit2";
 
@@ -57,6 +58,14 @@ export type AppSettings = {
   /** Whether the home page shows today's attendance list / the seat layout. */
   showPublicAttendance: boolean;
   showPublicSeats: boolean;
+  /** Issuing organisation printed in the membership card's left corner. */
+  orgName: string;
+  /** Uploaded organisation logo (data URL) for the membership card. */
+  orgLogo: string | null;
+  /** Editable boxes in the home page's camp introduction section. */
+  campIntroBoxes: CampIntroBox[];
+  /** Editable slider images (16:9) for the camp introduction section. */
+  campGallery: CampGalleryImage[];
 };
 
 export type StudentSessionUser = {
@@ -258,4 +267,31 @@ export type MembershipSnapshot = {
   start: string | null;
   end: string | null;
   cardToken: string | null;
+};
+
+/** open: awaiting an admin reply · waiting: awaiting the member · done: closed. */
+export type SupportTicketStatus = "open" | "waiting" | "done";
+export type SupportSenderRole = "student" | "admin";
+
+export type SupportTicketMessage = {
+  id: string;
+  senderRole: SupportSenderRole;
+  senderName: string;
+  body: string;
+  createdAt: string;
+};
+
+export type SupportTicket = {
+  id: string;
+  /** Human-readable ticket code, e.g. "1001" (rendered as TK-۱۰۰۱). */
+  code: string;
+  studentId: string;
+  studentName: string;
+  seatNo: number;
+  subject: string;
+  status: SupportTicketStatus;
+  createdAt: string;
+  updatedAt: string;
+  closedAt: string | null;
+  messages: SupportTicketMessage[];
 };

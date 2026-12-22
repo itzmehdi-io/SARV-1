@@ -25,7 +25,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export function meta() {
-  return [{ title: "پروفایل من | سامانه هوشمند حضور و غیاب" }];
+  return [{ title: "پروفایل من | سرو" }];
 }
 
 export default function StudentProfile({ loaderData }: Route.ComponentProps) {
@@ -61,11 +61,11 @@ export default function StudentProfile({ loaderData }: Route.ComponentProps) {
     <div>
       <PageHeader
         title="پروفایل من"
-        description="اطلاعات ثبت‌شده شما در سامانه کمپ"
         actions={<Badge tone="green" dot>عضو فعال</Badge>}
       />
 
-      <Card className="overflow-hidden" data-tour-id="profile-card">
+      <div className="grid gap-4 lg:grid-cols-2">
+      <Card className="h-full overflow-hidden" data-tour-id="profile-card">
         <CardHeader title="اطلاعات شخصی" icon="user" />
         <dl className="grid grid-cols-1 gap-px bg-ink-100 sm:grid-cols-2">
           {rows.map((row) => (
@@ -83,7 +83,7 @@ export default function StudentProfile({ loaderData }: Route.ComponentProps) {
         </dl>
       </Card>
 
-      <Card className="mt-4 overflow-hidden" data-tour-id="profile-security">
+      <Card className="flex h-full flex-col overflow-hidden" data-tour-id="profile-security">
         <CardHeader title="وضعیت حساب" icon="shield" />
         <div className="divide-y divide-ink-100">
           <div className="flex items-center justify-between gap-2 px-4 py-3">
@@ -116,20 +116,21 @@ export default function StudentProfile({ loaderData }: Route.ComponentProps) {
             </span>
           </div>
         </div>
-        <div className="border-t border-ink-100 p-3">
+        <div className="mt-auto border-t border-ink-100 p-3">
           <Button
             type="button"
             variant="outline"
             size="sm"
             className="w-full"
             icon="lock"
+            data-tour-id="profile-change-password"
             onClick={() => setPasswordOpen(true)}
           >
             تغییر رمز
           </Button>
         </div>
       </Card>
-
+      </div>
 
       <Modal
         open={passwordOpen}

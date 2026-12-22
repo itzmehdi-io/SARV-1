@@ -19,7 +19,6 @@ import { TimeInput24 } from "~/components/time-input-24";
 import {
   Alert,
   Badge,
-  Button,
   Card,
   CardHeader,
   Modal,
@@ -28,6 +27,7 @@ import {
   Toast,
 } from "~/components/ui";
 import { Icon } from "~/components/icons";
+import { DangerHoverButton, RippleButton } from "~/components/animations";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireStudent(request);
@@ -75,7 +75,7 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export function meta() {
-  return [{ title: "ثبت حضور | سامانه هوشمند حضور و غیاب" }];
+  return [{ title: "ثبت حضور | سرو" }];
 }
 
 type PunchResponse = ActionResult & {
@@ -322,7 +322,7 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
               </p>
             </div>
           </div>
-          <Button
+          <RippleButton
             type="button"
             onClick={() => entryAction && openPunch(entryAction)}
             disabled={!entryAction || dayClosed}
@@ -331,7 +331,7 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
             size="lg"
           >
             ثبت ورود
-          </Button>
+          </RippleButton>
         </div>
 
         <div className="rounded-2xl border border-ink-200 bg-card p-4 shadow-card">
@@ -348,7 +348,7 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
               </p>
             </div>
           </div>
-          <Button
+          <RippleButton
             type="button"
             onClick={() => exitAction && openPunch(exitAction)}
             disabled={!exitAction || dayClosed}
@@ -357,7 +357,7 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
             size="lg"
           >
             ثبت خروج
-          </Button>
+          </RippleButton>
         </div>
       </div>
 
@@ -398,15 +398,14 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
         description={`مرحله بعد: ${actionLabel} — ${formatJalali(today.date, "weekday")}`}
         footer={
           <>
-            <Button
+            <DangerHoverButton
               type="button"
-              variant="ghost"
               onClick={() => setModalAction(null)}
               disabled={sending}
             >
               انصراف
-            </Button>
-            <Button
+            </DangerHoverButton>
+            <RippleButton
               type="button"
               variant={modalAction?.startsWith("entry") ? "success" : "danger"}
               loading={sending}
@@ -414,7 +413,7 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
               onClick={submitPunch}
             >
               ثبت {actionLabel}
-            </Button>
+            </RippleButton>
           </>
         }
       >

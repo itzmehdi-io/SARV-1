@@ -757,8 +757,8 @@
 .sarv-card__issuer {
   position: absolute;
   top: calc(14 * var(--u));
-  left: calc(36 * var(--u));
-  width: calc(92 * var(--u));
+  left: calc(42 * var(--u));
+  width: calc(80 * var(--u));
   z-index: 2;
   display: flex;
   flex-direction: column;
@@ -771,6 +771,12 @@
   width: calc(38 * var(--u));
   height: calc(38 * var(--u));
   color: var(--card-navy);
+}
+
+/* Uploaded organisation logo replaces the star mark in the same slot. */
+.sarv-card__issuer-logo {
+  object-fit: contain;
+  border-radius: calc(4 * var(--u));
 }
 
 .sarv-card__issuer-name {
@@ -1799,9 +1805,180 @@
   }
 }
 
+/* ---------- Vibefarsi animations (adapted) ---------- */
+/* All entrance keyframes stay on opacity + transform only: animated `filter:
+   blur()` forces full repaints of large text blocks and was the main source of
+   jank on slower devices. */
+@keyframes digit-pop {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--pop-y, 1) * 6px));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ripple {
+  from {
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0.35;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(4);
+    opacity: 0;
+  }
+}
+
+@keyframes swap-out {
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--swap-y, 4px) * -1));
+  }
+}
+
+@keyframes swap-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--swap-y, 4px));
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes line-rise {
+  from {
+    transform: translateY(110%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes blur-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Separate from the app's short `.fade-in` entrance so the hero grid can
+   linger without changing existing page animations. */
+@keyframes hero-grid-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.6;
+  }
+}
+
+@keyframes glitch-a {
+  0%,
+  10%,
+  30%,
+  62%,
+  70%,
+  100% {
+    clip-path: inset(0 0 100% 0);
+    transform: translate(0, 0);
+  }
+  2% {
+    clip-path: inset(12% 0 62% 0);
+    transform: translate(-3px, -1px);
+  }
+  5% {
+    clip-path: inset(58% 0 18% 0);
+    transform: translate(3px, 1px);
+  }
+  8% {
+    clip-path: inset(32% 0 44% 0);
+    transform: translate(-2px, 0);
+  }
+  64% {
+    clip-path: inset(70% 0 6% 0);
+    transform: translate(4px, 0);
+  }
+  67% {
+    clip-path: inset(4% 0 78% 0);
+    transform: translate(-3px, 0);
+  }
+}
+
+@keyframes glitch-b {
+  0%,
+  14%,
+  40%,
+  82%,
+  90%,
+  100% {
+    clip-path: inset(0 0 100% 0);
+    transform: translate(0, 0);
+  }
+  3% {
+    clip-path: inset(66% 0 10% 0);
+    transform: translate(3px, 1px);
+  }
+  7% {
+    clip-path: inset(20% 0 55% 0);
+    transform: translate(-4px, 0);
+  }
+  11% {
+    clip-path: inset(45% 0 30% 0);
+    transform: translate(2px, -1px);
+  }
+  84% {
+    clip-path: inset(8% 0 70% 0);
+    transform: translate(-3px, 0);
+  }
+  87% {
+    clip-path: inset(50% 0 25% 0);
+    transform: translate(3px, 0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  [data-anim] {
+    animation: none !important;
+  }
+
+  /* Static copies would overlap or cover the base text/label. */
+  .glitch-layer,
+  .ripple-dot,
+  .text-swap-leaving {
+    display: none !important;
   }
 
   .fade-in,

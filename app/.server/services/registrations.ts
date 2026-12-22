@@ -12,6 +12,7 @@ import { localDateString } from "~/shared/date";
 import { logAudit } from "./audit";
 import { getStudent } from "./students";
 import { getSettings } from "./settings";
+import { releaseExpiredSeats } from "./membership-seats";
 import type { SqliteDb } from "../db/sqlite";
 
 export type RegistrationResult<T = void> =
@@ -87,6 +88,7 @@ function mapRequest(row: RequestRow): RegistrationRequestListItem {
 export async function getTakenSeats(
   excludeStudentId?: string,
 ): Promise<number[]> {
+  await releaseExpiredSeats();
   const active = await env.DB.prepare(
     `SELECT seat_no FROM students
      WHERE is_active = 1 AND seat_no > 0 ${excludeStudentId ? "AND id <> ?" : ""}`,
@@ -124,6 +126,7 @@ export async function isSeatFreeForApproval(
   seatNo: number,
   excludeStudentId: string,
 ): Promise<boolean> {
+  await releaseExpiredSeats();
   const holder = await env.DB.prepare(
     "SELECT id FROM students WHERE is_active = 1 AND seat_no = ? AND id <> ? LIMIT 1",
   )
@@ -304,6 +307,7 @@ export async function createRegistrationRequest(
   },
   ip?: string,
 ): Promise<RegistrationResult<{ id: string }>> {
+  await releaseExpiredSeats();
   const student = await getStudent(input.studentId);
   if (!student) return { ok: false, error: "عضو پیدا نشد." };
   if (!student.isActive) {
@@ -628,6 +632,7 @@ export async function approveRegistrationRequest(
   admin: AdminSessionUser,
   ip?: string,
 ): Promise<RegistrationResult<{ cardToken: string }>> {
+  await releaseExpiredSeats();
   const request = await getRegistrationRequest(id);
   if (!request) return { ok: false, error: "درخواست پیدا نشد." };
   if (request.status !== "pending") {

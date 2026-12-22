@@ -28,6 +28,7 @@ import {
   IconVideo,
 } from "@devigner-ui/icons";
 import { useReducedMotionPreference } from "devignerui/hooks";
+import { Progress } from "../ui/progress";
 import {
   EASE_OUT,
   SPRING_LAYOUT,
@@ -656,32 +657,17 @@ export function FileUpload({
               transition={move(SPRING_LAYOUT)}
               className="relative"
             >
-              <div
-                role="progressbar"
-                aria-label={m.progress(name)}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={percent}
-                className={cn(
-                  "mx-3.5 mb-3.5 h-1 overflow-hidden rounded-full bg-muted",
-                  classNames?.track,
+              <Progress
+                value={percent}
+                size="sm"
+                ariaLabel={m.progress(name)}
+                className="mx-3.5 mb-3.5"
+                trackClassName={classNames?.track}
+                fillClassName={cn(
+                  paused ? "bg-foreground/80" : "bg-brand-700",
+                  classNames?.fill,
                 )}
-              >
-                <div
-                  // Scaled, not sized: a transform skips layout each tick.
-                  style={{ transform: `scaleX(${fraction})` }}
-                  className={cn(
-                    // Square head: it meets the unfilled track edge to edge.
-                    "size-full origin-left transition-[background-color,opacity] duration-300 ease-out",
-                    // A comet: the tail fades into the track, the head is
-                    // solid. Paused, it turns flat and dark, a stopped meter.
-                    paused
-                      ? "bg-foreground/80"
-                      : "bg-linear-to-r from-primary/0 via-primary/50 to-primary",
-                    classNames?.fill,
-                  )}
-                />
-              </div>
+              />
             </motion.div>
           )}
         </AnimatePresence>

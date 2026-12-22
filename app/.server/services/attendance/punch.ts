@@ -66,6 +66,15 @@ export async function punchStudent(
     };
   }
 
+  if (membership.membership_end && date > membership.membership_end) {
+    return {
+      ok: false,
+      error: "اعتبار عضویت شما به پایان رسیده است. برای تمدید از بخش «ثبت نام / تمدید عضویت» اقدام کنید.",
+      state: before,
+      date,
+    };
+  }
+
   if (membership.seat_no <= 0) {
     return {
       ok: false,
@@ -79,15 +88,6 @@ export async function punchStudent(
     return {
       ok: false,
       error: "اعتبار عضویت شما تعیین نشده است. برای پیگیری با مدیر کمپ تماس بگیرید.",
-      state: before,
-      date,
-    };
-  }
-
-  if (membership.membership_end && date > membership.membership_end) {
-    return {
-      ok: false,
-      error: "اعتبار عضویت شما به پایان رسیده است. برای تمدید از بخش «ثبت نام / تمدید عضویت» اقدام کنید.",
       state: before,
       date,
     };

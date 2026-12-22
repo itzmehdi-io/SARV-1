@@ -1,11 +1,14 @@
 import type { Route } from "./+types/me.payments";
+import { Link } from "react-router";
 import { requireStudent } from "~/.server/guards";
 import { getStudentPayments } from "~/.server/services/payments";
 import { getSettings } from "~/.server/services/settings";
 import { formatJalali, todayLocalDate } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
-import { Badge, Card, CardHeader, EmptyState, LinkButton, PageHeader, Stat } from "~/components/ui";
 import { formatToman } from "~/lib/format";
+import { Badge, Card, CardHeader, EmptyState, LinkButton, PageHeader, Stat } from "~/components/ui";
+import { FillButton } from "~/components/animations";
+import { Icon } from "~/components/icons";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireStudent(request);
@@ -18,7 +21,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export function meta() {
-  return [{ title: "پرداخت‌ها | سامانه هوشمند حضور و غیاب" }];
+  return [{ title: "پرداخت‌ها | سرو" }];
 }
 
 export default function StudentPayments({ loaderData }: Route.ComponentProps) {
@@ -42,10 +45,25 @@ export default function StudentPayments({ loaderData }: Route.ComponentProps) {
       />
 
       <div className="mb-4 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:grid-cols-3">
-        <Stat label="مجموع پرداخت‌ها" value={formatToman(total)} icon="card" tone="green" />
-        <Stat label="تعداد پرداخت" value={toPersianDigits(payments.length)} icon="list" tone="sky" />
+        <Stat
+          label="مجموع پرداخت‌ها"
+          value={formatToman(total)}
+          icon="card"
+          tone="green"
+        />
+        <Stat
+          label="تعداد پرداخت"
+          value={toPersianDigits(payments.length)}
+          icon="list"
+          tone="sky"
+        />
         <div className="min-[360px]:col-span-2 sm:col-span-1">
-          <Stat label="سال جاری" value={formatToman(thisYear)} icon="calendar" tone="brand" />
+          <Stat
+            label="سال جاری"
+            value={formatToman(thisYear)}
+            icon="calendar"
+            tone="brand"
+          />
         </div>
       </div>
 
@@ -61,9 +79,12 @@ export default function StudentPayments({ loaderData }: Route.ComponentProps) {
                 <LinkButton to="/me/membership?newPayment=1" size="sm" icon="plus">
                   ثبت پرداخت جدید
                 </LinkButton>
-                <LinkButton to="/me/membership" size="sm" variant="outline" icon="ticket">
-                  وضعیت عضویت من
-                </LinkButton>
+                <FillButton asChild variant="outline" size="sm">
+                  <Link to="/me/membership">
+                    <Icon name="ticket" className="h-4 w-4" />
+                    وضعیت عضویت من
+                  </Link>
+                </FillButton>
               </div>
             }
           />
@@ -72,7 +93,9 @@ export default function StudentPayments({ loaderData }: Route.ComponentProps) {
             {payments.map((payment) => (
               <li key={payment.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5 sm:px-5">
                 <div>
-                  <p className="text-sm font-extrabold text-ink-900">{formatToman(payment.amount)}</p>
+                  <p className="text-sm font-extrabold text-ink-900">
+                    {formatToman(payment.amount)}
+                  </p>
                   <p className="mt-0.5 text-[0.6875rem] text-ink-500">{formatJalali(payment.paidOn, "weekday")}</p>
                   {payment.note ? (
                     <p className="mt-1 text-[0.6875rem] leading-5 text-ink-500">{payment.note}</p>

@@ -1,4 +1,5 @@
 import { useNavigation } from "react-router";
+import { FillButton } from "./animations/fill-button";
 import { cn } from "./ui/cn";
 import { Icon } from "./icons";
 
@@ -7,7 +8,8 @@ import { Icon } from "./icons";
  * menu, post-registration screens) ends the session the same way.
  *
  * The form works without JavaScript as well; the navigation state only adds a
- * disabled/busy look while the request is in flight.
+ * disabled/busy look while the request is in flight. The button uses the
+ * FillButton animation with a red flood on hover/focus.
  */
 export function LogoutButton({
   className,
@@ -29,7 +31,7 @@ export function LogoutButton({
   // item), so the default button chrome is not layered underneath it.
   const classes =
     buttonClassName ??
-    "inline-flex h-9 items-center gap-1.5 rounded-lg border border-ink-200 bg-card px-2 text-[0.6875rem] font-semibold text-ink-600 transition hover:border-danger-200 hover:bg-danger-50 hover:text-danger-700 disabled:opacity-60 sm:px-2.5";
+    "inline-flex h-9 min-h-11 items-center gap-1.5 rounded-[10px] border border-ink-300 bg-card px-2.5 text-[0.6875rem] font-semibold text-ink-700 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cypress-600 disabled:pointer-events-none disabled:opacity-60 sm:min-h-0 sm:px-3";
 
   return (
     <form
@@ -38,12 +40,18 @@ export function LogoutButton({
       className={cn("shrink-0", className)}
       data-tour-id="header-logout"
     >
-      <button
+      <FillButton
         type="submit"
+        unstyled
         disabled={busy}
         aria-label={label}
         title={label}
-        className={classes}
+        className={cn(
+          "relative isolate overflow-hidden disabled:pointer-events-none disabled:opacity-60",
+          classes,
+        )}
+        fillClassName="bg-danger-600"
+        activeTextClassName="text-white"
       >
         <Icon name="logout" className="h-4 w-4 shrink-0" />
         {showLabel ? (
@@ -51,7 +59,7 @@ export function LogoutButton({
             {label}
           </span>
         ) : null}
-      </button>
+      </FillButton>
     </form>
   );
 }

@@ -26,6 +26,7 @@ import {
   useFloatingPosition,
 } from "~/components/ui/overlay";
 import { Icon } from "~/components/icons";
+import { useMorphPanelIn } from "~/components/animations/morph";
 
 const FILTERS: Array<{ value: RegistrationRequestStatus | "all"; label: string }> =
   [
@@ -70,7 +71,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export function meta() {
-  return [{ title: "درخواست‌های ثبت نام | سامانه هوشمند حضور و غیاب" }];
+  return [{ title: "درخواست‌های ثبت نام | سرو" }];
 }
 
 export default function AdminRequests({ loaderData }: Route.ComponentProps) {
@@ -96,6 +97,13 @@ export default function AdminRequests({ loaderData }: Route.ComponentProps) {
     align: "start",
     matchWidth: true,
     estimatedHeight: 248,
+  });
+  useMorphPanelIn({
+    open: menuOpen,
+    enabled: Boolean(menuPosition),
+    panelRef: menuRef,
+    triggerRef: menuTriggerRef,
+    fromRadius: 12,
   });
 
   useEffect(() => {
@@ -192,7 +200,7 @@ export default function AdminRequests({ loaderData }: Route.ComponentProps) {
                     setMenuOpen(false);
                   }
                 }}
-                className="fade-in z-dropdown max-h-[min(70dvh,20rem)] overflow-y-auto overscroll-contain rounded-xl border border-ink-200 bg-popover p-1.5 text-popover-foreground shadow-pop"
+                className="z-dropdown max-h-[min(70dvh,20rem)] overflow-y-auto overscroll-contain rounded-xl border border-ink-200 bg-popover p-1.5 text-popover-foreground shadow-pop"
               >
                 {FILTERS.map((filter) => {
                   const active = status === filter.value;

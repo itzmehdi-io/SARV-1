@@ -36,6 +36,7 @@ import {
   Modal,
   PageHeader,
   Select,
+  Spinner,
   Stat,
   TableSkeleton,
   Toast,
@@ -49,6 +50,8 @@ import {
   useFloatingPosition,
 } from "~/components/ui/overlay";
 import { Icon } from "~/components/icons";
+import { DangerHoverButton } from "~/components/animations";
+import { useMorphPanelIn } from "~/components/animations/morph";
 import { JalaliDatePicker } from "~/components/jalali-date-picker";
 import { TimeInput24 } from "~/components/time-input-24";
 import { isRowNavigationClick } from "~/lib/row-click";
@@ -228,7 +231,7 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export function meta() {
-  return [{ title: "مدیریت حضور | سامانه هوشمند حضور و غیاب" }];
+  return [{ title: "مدیریت حضور | سرو" }];
 }
 
 export default function AdminAttendance({ loaderData, actionData }: Route.ComponentProps) {
@@ -693,16 +696,18 @@ function PendingPunchRow({
         description={formatJalali(date, "weekday")}
         footer={
           <>
-            <Button
+            <DangerHoverButton
               type="button"
-              variant="ghost"
-              icon="x"
               disabled={busy && submitting !== "reject"}
-              loading={busy && submitting === "reject"}
               onClick={() => submit("reject")}
             >
+              {busy && submitting === "reject" ? (
+                <Spinner className="h-4 w-4" />
+              ) : (
+                <Icon name="x" className="h-4 w-4" />
+              )}
               رد
-            </Button>
+            </DangerHoverButton>
             <Button
               type="button"
               variant="success"
@@ -796,6 +801,12 @@ function RowMenu({
     align: "end",
     minWidth: 192,
     estimatedHeight: 160,
+  });
+  useMorphPanelIn({
+    open: menuOpen,
+    enabled: Boolean(menuPosition),
+    panelRef: menuRef,
+    triggerRef: menuTriggerRef,
   });
 
   useEffect(() => {
@@ -922,7 +933,7 @@ function RowMenu({
                 setMenuOpen(false);
               }
             }}
-            className="fade-in z-dropdown w-48 overflow-hidden rounded-xl border border-ink-200 bg-popover p-1.5 text-popover-foreground shadow-pop"
+            className="z-dropdown w-48 overflow-hidden rounded-xl border border-ink-200 bg-popover p-1.5 text-popover-foreground shadow-pop"
           >
             {!row.exitAt ? (
               <button
@@ -983,9 +994,9 @@ function RowMenu({
         description={`${row.firstName} ${row.lastName}`}
         footer={
           <>
-            <Button type="button" variant="ghost" onClick={() => setEditOpen(false)}>
+            <DangerHoverButton type="button" onClick={() => setEditOpen(false)}>
               انصراف
-            </Button>
+            </DangerHoverButton>
             <Button
               type="button"
               loading={busy}
@@ -1020,14 +1031,13 @@ function RowMenu({
                   onChange={setExitTime}
                   ariaLabel="ساعت خروج"
                 />
-                <Button
+                <DangerHoverButton
                   type="button"
-                  variant="ghost"
                   size="xs"
                   onClick={() => setExitTime("")}
                 >
                   پاک کردن
-                </Button>
+                </DangerHoverButton>
               </div>
             ) : (
               <Button
@@ -1056,9 +1066,9 @@ function RowMenu({
         description={`${row.firstName} ${row.lastName}`}
         footer={
           <>
-            <Button type="button" variant="ghost" onClick={() => setDeleteOpen(false)}>
+            <DangerHoverButton type="button" onClick={() => setDeleteOpen(false)}>
               انصراف
-            </Button>
+            </DangerHoverButton>
             <Button
               type="button"
               variant="danger"
@@ -1132,9 +1142,9 @@ function CreateAttendanceModal({
       title="ثبت حضور"
       footer={
         <>
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <DangerHoverButton type="button" onClick={onClose}>
             انصراف
-          </Button>
+          </DangerHoverButton>
           <Button type="submit" form="attendance-form" loading={busy} icon="check">
             ثبت
           </Button>
@@ -1196,14 +1206,13 @@ function CreateAttendanceModal({
                   onChange={setExitTime}
                   ariaLabel="ساعت خروج"
                 />
-                <Button
+                <DangerHoverButton
                   type="button"
-                  variant="ghost"
                   size="xs"
                   onClick={() => setExitTime("")}
                 >
                   پاک کردن
-                </Button>
+                </DangerHoverButton>
               </div>
             ) : (
               <Button
@@ -1302,9 +1311,9 @@ function ExitAttendanceModal({
       description={`${row.firstName} ${row.lastName} — ${formatJalali(date, "weekday")}`}
       footer={
         <>
-          <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
+          <DangerHoverButton type="button" onClick={onClose} disabled={busy}>
             انصراف
-          </Button>
+          </DangerHoverButton>
           <Button
             type="button"
             icon="check"

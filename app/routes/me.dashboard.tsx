@@ -7,6 +7,7 @@ import { getTodayForStudent, getStudentHistory } from "~/.server/services/attend
 import { getStudentPayments } from "~/.server/services/payments";
 import { getStudent } from "~/.server/services/students";
 import { ensureCardToken } from "~/.server/services/registrations";
+import { getSettings } from "~/.server/services/settings";
 import { formatJalali, formatDurationFa } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
 import {
@@ -23,13 +24,14 @@ import { nextActionLabel } from "~/shared/attendance";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireStudent(request);
-  const [today, history, payments, student, cardToken] =
+  const [today, history, payments, student, cardToken, settings] =
     await Promise.all([
       getTodayForStudent(user.studentId),
       getStudentHistory(user.studentId, { pageSize: 5 }),
       getStudentPayments(user.studentId),
       getStudent(user.studentId),
       user.seatNo > 0 ? ensureCardToken(user.studentId) : Promise.resolve(null),
+      getSettings(),
     ]);
   const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0);
   const origin = publicOrigin(request);
@@ -43,11 +45,13 @@ export async function loader({ request }: Route.LoaderArgs) {
     student: student ? { ...student, passwordPlain: null } : student,
     cardToken,
     passUrl: cardToken ? `${origin}/pass/${cardToken}` : null,
+    orgName: settings.orgName,
+    orgLogo: settings.orgLogo,
   };
 }
 
 export function meta() {
-  return [{ title: "داشبورد من | سامانه هوشمند حضور و غیاب" }];
+  return [{ title: "داشبورد من | سرو" }];
 }
 
 export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
@@ -61,6 +65,8 @@ export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
     student,
     cardToken,
     passUrl,
+    orgName,
+    orgLogo,
   } = loaderData;
   const { state, timeZone } = today;
   const [params, setParams] = useSearchParams();
@@ -205,6 +211,8 @@ export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
                     token: cardToken,
                   }}
                   passUrl={passUrl}
+                  orgName={orgName}
+                  orgLogo={orgLogo}
                 />
               </div>
               <div className="mt-4 flex justify-center">

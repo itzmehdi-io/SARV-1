@@ -4,6 +4,9 @@ export const SITE_NAME = "سامانه هوشمند حضور و غیاب";
 
 export const DEFAULT_CAMP_NAME = SITE_NAME;
 
+/** Fallback issuing body printed on the membership card. */
+export const DEFAULT_ORG_NAME = "سازمان ملی پرورش استعداد های درخشان";
+
 export const DEFAULT_TIMEZONE = "Asia/Tehran";
 
 export const WORK_DAYS = [

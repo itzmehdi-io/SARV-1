@@ -19,6 +19,7 @@ export default [
     route("card", "routes/me.card.tsx"),
     route("profile", "routes/me.profile.tsx"),
     route("password", "routes/me.password.tsx"),
+    route("support", "routes/me.support.tsx"),
   ]),
 
   route("admin", "routes/admin.tsx", [
@@ -38,6 +39,7 @@ export default [
     route("seats/print", "routes/admin.seats.print.tsx"),
     route("reports", "routes/admin.reports.tsx"),
     route("messages", "routes/admin.messages.tsx"),
+    route("support", "routes/admin.support.tsx"),
     route("settings", "routes/admin.settings.tsx"),
     route("admins", "routes/admin.admins.tsx"),
     route("audit", "routes/admin.audit.tsx"),

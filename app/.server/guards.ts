@@ -8,6 +8,7 @@ import type {
 import { getSessionUser } from "./session";
 import { consumeBurstLimit } from "./realtime/rate-limit";
 import { isAllowedOrigin } from "./origin";
+import { releaseExpiredSeats } from "./services/membership-seats";
 
 export type FieldErrors = Record<string, string>;
 
@@ -34,6 +35,7 @@ export function zodFieldErrors(error: z.ZodError): FieldErrors {
 export async function requireStudent(
   request: Request,
 ): Promise<StudentSessionUser> {
+  await releaseExpiredSeats();
   const user = await getSessionUser(request);
   if (!user) {
     const url = new URL(request.url);
@@ -50,6 +52,7 @@ export async function requireStudent(
 export async function requireAdmin(
   request: Request,
 ): Promise<AdminSessionUser> {
+  await releaseExpiredSeats();
   const user = await getSessionUser(request);
   if (!user) {
     const url = new URL(request.url);
@@ -63,6 +66,7 @@ export async function requireAdmin(
 export async function requireApiStudent(
   request: Request,
 ): Promise<StudentSessionUser> {
+  await releaseExpiredSeats();
   const user = await getSessionUser(request);
   if (!user) {
     throw new Response(
@@ -88,6 +92,7 @@ export async function requireApiStudent(
 export async function requireApiAdmin(
   request: Request,
 ): Promise<AdminSessionUser> {
+  await releaseExpiredSeats();
   const user = await getSessionUser(request);
   if (!user || user.role !== "admin") {
     throw new Response(

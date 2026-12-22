@@ -18,6 +18,7 @@ import {
   useDismissable,
   useFloatingPosition,
 } from "./ui/overlay";
+import { useMorphPanelIn } from "./animations/morph";
 
 const WEEKDAY_SHORT = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
 
@@ -132,6 +133,13 @@ export function JalaliDatePicker({
     minWidth: 304,
     estimatedHeight: 356,
   });
+  // Same entrance as the header dropdown and the row action menus.
+  useMorphPanelIn({
+    open,
+    enabled: Boolean(position),
+    panelRef: popoverRef,
+    triggerRef,
+  });
 
   const days = useMemo(() => {
     const length = jalaaliMonthLength(view.jy, view.jm);
@@ -233,7 +241,7 @@ export function JalaliDatePicker({
             tabIndex={-1}
             onKeyDown={onPopoverKeyDown}
             style={position ?? { position: "fixed", top: -9999, left: -9999 }}
-            className="fade-in z-popover w-[304px] max-w-[calc(100vw-16px)] rounded-xl border border-ink-200 bg-popover p-3 text-popover-foreground shadow-pop outline-none"
+            className="z-popover w-[304px] max-w-[calc(100vw-16px)] rounded-xl border border-ink-200 bg-popover p-3 text-popover-foreground shadow-pop outline-none"
           >
             <div className="mb-2 flex items-center justify-between gap-1">
               <button

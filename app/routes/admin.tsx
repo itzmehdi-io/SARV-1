@@ -5,6 +5,7 @@ import { publicOrigin } from "~/.server/origin";
 import { getSettings } from "~/.server/services/settings";
 import { getPendingRequestCount } from "~/.server/services/registrations";
 import { getPendingPunchCount } from "~/.server/services/attendance";
+import { countOpenTickets } from "~/.server/services/support-tickets";
 import { todayLocalDate } from "~/shared/date";
 import { defaultMembershipEnd } from "~/shared/membership";
 import { PortalShell, type NavItem } from "~/components/shell";
@@ -20,9 +21,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireAdmin(request);
   const settings = await getSettings();
   const date = todayLocalDate(settings.timezone);
-  const [pendingRequests, pendingPunches] = await Promise.all([
+  const [pendingRequests, pendingPunches, openTickets] = await Promise.all([
     getPendingRequestCount(),
     getPendingPunchCount(date),
+    countOpenTickets(),
   ]);
   // Sample membership card shown on the admin guide's card slide: the real
   // redesigned card, filled with demo holder data.
@@ -47,6 +49,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     date,
     pendingRequests,
     pendingPunches,
+    openTickets,
     sampleCard,
   };
 }
@@ -60,17 +63,19 @@ const NAV: NavItem[] = [
   { to: "/admin/payments", label: "پرداخت‌ها", icon: "card" },
   { to: "/admin/reports", label: "گزارش‌ها", icon: "clipboard" },
   { to: "/admin/messages", label: "پیام ها", icon: "message" },
+  { to: "/admin/support", label: "تیکت پشتیبانی", icon: "inbox", badgeTone: "amber" },
   { to: "/admin/settings", label: "تنظیمات", icon: "settings" },
   { to: "/admin/admins", label: "مدیران", icon: "shield" },
 ];
 
 export default function AdminLayout({ loaderData }: Route.ComponentProps) {
-  const { user, campName, date, pendingRequests, pendingPunches, sampleCard } = loaderData;
+  const { user, campName, date, pendingRequests, pendingPunches, openTickets, sampleCard } = loaderData;
   // The audit trail (`/log`) is intentionally not listed in any navigation:
   // only the primary admin can open it by entering the URL directly.
   const nav = NAV.map((item) => {
     if (item.to === "/admin/requests") return { ...item, badge: pendingRequests };
     if (item.to === "/admin/attendance") return { ...item, badge: pendingPunches };
+    if (item.to === "/admin/support") return { ...item, badge: openTickets };
     return item;
   });
   return (

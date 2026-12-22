@@ -1,0 +1,504 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useFetcher } from "react-router";
+import type {
+  ActionResult,
+  SupportTicket,
+  SupportTicketStatus,
+} from "~/shared/types";
+import { formatJalali } from "~/shared/date";
+import { toPersianDigits } from "~/shared/persian";
+import {
+  Badge,
+  Button,
+  Card,
+  ChatMessage,
+  ChatThread,
+  EmptyState,
+  Field,
+  Input,
+  Modal,
+  Textarea,
+  Toast,
+  toastKey,
+  cn,
+} from "~/components/ui";
+import { Icon } from "~/components/icons";
+import { DangerHoverButton } from "~/components/animations";
+
+const STATUS_META: Record<
+  "student" | "admin",
+  Record<
+    SupportTicketStatus,
+    { label: string; tone: "brand" | "amber" | "green" | "slate" }
+  >
+> = {
+  student: {
+    open: { label: "در انتظار پاسخ", tone: "brand" },
+    waiting: { label: "پاسخ داده شد", tone: "amber" },
+    done: { label: "بسته‌شده", tone: "slate" },
+  },
+  admin: {
+    open: { label: "تیکت باز", tone: "brand" },
+    waiting: { label: "در انتظار عضو", tone: "amber" },
+    done: { label: "بسته‌شده", tone: "slate" },
+  },
+};
+
+const dayPart = (iso: string) => iso.slice(0, 10);
+
+/**
+ * صندوق تیکت پشتیبانی (adapted from vibefarsi.ir/templates/support).
+ * Three columns on desktop: ticket list, conversation thread and (for admins)
+ * the case-status panel. Members can open new tickets; admins reply and close.
+ */
+export function SupportDesk({
+  tickets,
+  role,
+  viewerName,
+}: {
+  tickets: SupportTicket[];
+  role: "student" | "admin";
+  viewerName: string;
+}) {
+  const fetcher = useFetcher<ActionResult>();
+  const busy = fetcher.state !== "idle";
+  const [query, setQuery] = useState("");
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const [newOpen, setNewOpen] = useState(false);
+  const [newSubject, setNewSubject] = useState("");
+  const [newBody, setNewBody] = useState("");
+  const handled = useRef<ActionResult | null>(null);
+  const viewerRole = role === "admin" ? "admin" : "student";
+
+  useEffect(() => {
+    const data = fetcher.data;
+    if (!data || data === handled.current) return;
+    handled.current = data;
+    if (data.ok) {
+      setDraft("");
+      if (newOpen) {
+        setNewOpen(false);
+        setNewSubject("");
+        setNewBody("");
+        setActiveId(null);
+      }
+    }
+  }, [fetcher.data, newOpen]);
+
+  const filtered = tickets.filter((ticket) => {
+    const q = query.trim();
+    if (!q) return true;
+    return (
+      ticket.subject.includes(q) ||
+      ticket.studentName.includes(q) ||
+      toPersianDigits(ticket.code).includes(q) ||
+      `TK-${toPersianDigits(ticket.code)}`.includes(q)
+    );
+  });
+  const active =
+    tickets.find((ticket) => ticket.id === activeId) ?? filtered[0] ?? null;
+  const openCount = tickets.filter((ticket) => ticket.status !== "done").length;
+  const meta = STATUS_META[viewerRole];
+
+  function sendReply(ticketId: string) {
+    if (!draft.trim() || busy) return;
+    fetcher.submit(
+      { intent: "reply", ticketId, body: draft.trim() },
+      { method: "post", encType: "application/json" },
+    );
+  }
+
+  function setStatus(ticketId: string, status: SupportTicketStatus) {
+    if (busy) return;
+    fetcher.submit(
+      { intent: "status", ticketId, status },
+      { method: "post", encType: "application/json" },
+    );
+  }
+
+  const stageIndex =
+    active?.status === "done" ? 2 : active?.status === "waiting" ? 1 : 0;
+
+  return (
+    <div>
+      {fetcher.data && !fetcher.data.ok ? (
+        <Toast
+          key={toastKey(fetcher.data)}
+          tone="error"
+          position="bottom-left"
+          autoHideMs={7000}
+        >
+          {fetcher.data.error}
+        </Toast>
+      ) : null}
+
+      <Card className="overflow-hidden" data-tour-id="support-desk">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 px-4 py-4 sm:px-5">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+              <Icon name="message" className="h-[1.125rem] w-[1.125rem]" />
+            </span>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-extrabold text-ink-900">
+                  تیکت پشتیبانی
+                </h2>
+                <Badge tone="brand">{toPersianDigits(openCount)} باز</Badge>
+              </div>
+              <p className="mt-0.5 text-[0.6875rem] text-ink-500">
+                {role === "admin"
+                  ? ""
+                  : "سوال یا مشکلی دارید؟ به پشتیبانی تیکت بفرستید."}
+              </p>
+            </div>
+          </div>
+          {role === "student" ? (
+            <Button
+              type="button"
+              icon="plus"
+              size="sm"
+              onClick={() => {
+                setNewOpen(true);
+                setNewSubject("");
+                setNewBody("");
+              }}
+            >
+              تیکت جدید
+            </Button>
+          ) : null}
+        </div>
+
+        <div
+          className={cn(
+            "grid min-h-[30rem] lg:grid-cols-[19rem_1fr]",
+            role === "admin" && "lg:grid-cols-[19rem_1fr_15rem]",
+          )}
+        >
+          {/* Ticket list */}
+          <aside className="flex min-w-0 flex-col border-b border-ink-100 lg:border-b-0 lg:border-e">
+            <div className="p-3">
+              <Input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="جست‌وجوی تیکت…"
+                aria-label="جست‌وجوی تیکت"
+                className="py-2 text-xs"
+              />
+            </div>
+            {filtered.length === 0 ? (
+              <div className="p-3">
+                <EmptyState
+                  icon="message"
+                  title="تیکتی پیدا نشد"
+                  description={
+                    tickets.length === 0
+                      ? "هنوز تیکتی ثبت نشده است."
+                      : "عبارت دیگری امتحان کنید."
+                  }
+                />
+              </div>
+            ) : (
+              <ul className="max-h-[28rem] divide-y divide-ink-100 overflow-y-auto">
+                {filtered.map((ticket) => {
+                  const selected = active?.id === ticket.id;
+                  return (
+                    <li key={ticket.id}>
+                      <button
+                        type="button"
+                        onClick={() => setActiveId(ticket.id)}
+                        className={cn(
+                          "flex w-full flex-col gap-1 px-4 py-3 text-start transition-colors hover:bg-ink-50",
+                          selected && "bg-brand-50/70",
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            dir="ltr"
+                            className="font-mono text-[0.625rem] font-bold text-ink-500"
+                          >
+                            TK-{toPersianDigits(ticket.code)}
+                          </span>
+                          <Badge tone={meta[ticket.status].tone}>
+                            {meta[ticket.status].label}
+                          </Badge>
+                        </div>
+                        <p className="line-clamp-1 text-xs font-bold text-ink-900">
+                          {ticket.subject}
+                        </p>
+                        <p className="truncate text-[0.625rem] text-ink-500">
+                          {role === "admin" ? ticket.studentName : "شما"} ·{" "}
+                          {formatJalali(dayPart(ticket.updatedAt))}
+                        </p>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </aside>
+
+          {/* Conversation */}
+          {active ? (
+            <section className="flex min-w-0 flex-col">
+              <div className="border-b border-ink-100 px-4 py-3.5 sm:px-5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-sm font-extrabold text-ink-900">
+                    {active.subject}
+                  </h3>
+                  <Badge tone={meta[active.status].tone}>
+                    {meta[active.status].label}
+                  </Badge>
+                </div>
+                <p className="mt-1 text-[0.6875rem] text-ink-500">
+                  {active.studentName}
+                  {active.seatNo > 0
+                    ? ` — صندلی ${toPersianDigits(active.seatNo)}`
+                    : ""}{" "}
+                  · آخرین به‌روزرسانی{" "}
+                  {formatJalali(dayPart(active.updatedAt), "weekday")}
+                </p>
+              </div>
+
+              <ChatThread className="max-h-[26rem] flex-1 p-4 sm:p-5">
+                {active.messages.map((message) => {
+                  const isOwn =
+                    (viewerRole === "admin" &&
+                      message.senderRole === "admin") ||
+                    (viewerRole === "student" &&
+                      message.senderRole === "student");
+                  return (
+                    <ChatMessage
+                      key={message.id}
+                      role={isOwn ? "user" : "assistant"}
+                      name={message.senderName}
+                      time={new Date(message.createdAt)}
+                    >
+                      {message.body}
+                    </ChatMessage>
+                  );
+                })}
+              </ChatThread>
+
+              {active.status === "done" ? (
+                <div className="border-t border-ink-100 bg-ink-50 px-4 py-3 text-center text-[0.6875rem] font-semibold text-ink-500">
+                  این تیکت بسته شده است.
+                  {role === "admin" ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setStatus(active.id, "open")}
+                      className="ms-2 font-bold text-brand-700 hover:underline disabled:opacity-50"
+                    >
+                      بازگشایی
+                    </button>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="border-t border-ink-100 p-4">
+                  <Textarea
+                    value={draft}
+                    onChange={(event) => setDraft(event.target.value)}
+                    placeholder="پاسخ‌تان را بنویسید…"
+                    rows={3}
+                    maxLength={2000}
+                    aria-label="متن پاسخ"
+                  />
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <span className="text-[0.625rem] text-ink-500">
+                      {toPersianDigits(draft.length)} / ۲۰۰۰
+                    </span>
+                    <Button
+                      type="button"
+                      icon="message"
+                      size="sm"
+                      disabled={!draft.trim() || busy}
+                      onClick={() => sendReply(active.id)}
+                    >
+                      ارسال پاسخ
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </section>
+          ) : (
+            <section className="flex items-center justify-center p-6">
+              <EmptyState
+                icon="message"
+                title="تیکتی انتخاب نشده است"
+                description="از فهرست سمت راست یک تیکت را انتخاب کنید."
+              />
+            </section>
+          )}
+
+          {/* Status timeline (admin only) */}
+          {role === "admin" && active ? (
+            <aside className="border-t border-ink-100 p-4 lg:border-t-0 lg:border-s">
+              <h3 className="mb-4 text-xs font-extrabold text-ink-800">
+                وضعیت پرونده
+              </h3>
+              <ol className="space-y-4" aria-label="مراحل تیکت">
+                {[
+                  {
+                    title: "ثبت تیکت",
+                    description: `توسط ${active.studentName}`,
+                    reached: true,
+                  },
+                  {
+                    title: "پاسخ پشتیبان",
+                    description: active.messages.some(
+                      (m) => m.senderRole === "admin",
+                    )
+                      ? "ارسال شد"
+                      : "در انتظار بررسی",
+                    reached: stageIndex >= 1,
+                  },
+                  {
+                    title: "بستن پرونده",
+                    description: active.closedAt
+                      ? formatJalali(dayPart(active.closedAt))
+                      : "هنوز بسته نشده",
+                    reached: stageIndex >= 2,
+                  },
+                ].map((step, index) => (
+                  <li key={step.title} className="flex items-start gap-2.5">
+                    <span
+                      className={cn(
+                        "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[0.625rem] font-bold ring-1 ring-inset",
+                        step.reached
+                          ? "bg-cypress-600 text-white ring-cypress-600"
+                          : "bg-ink-50 text-ink-500 ring-ink-200",
+                      )}
+                    >
+                      {step.reached ? (
+                        <Icon name="check" className="h-3.5 w-3.5" />
+                      ) : (
+                        toPersianDigits(index + 1)
+                      )}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-ink-800">
+                        {step.title}
+                      </p>
+                      <p className="mt-0.5 text-[0.625rem] leading-4 text-ink-500">
+                        {step.description}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+
+              <dl className="mt-6 space-y-2.5 border-t border-ink-100 pt-4 text-xs">
+                <div className="flex justify-between gap-2">
+                  <dt className="text-ink-500">کد تیکت</dt>
+                  <dd className="font-bold text-ink-800" dir="ltr">
+                    TK-{toPersianDigits(active.code)}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-ink-500">عضو</dt>
+                  <dd className="truncate font-bold text-ink-800">
+                    {active.studentName}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-ink-500">تاریخ ثبت</dt>
+                  <dd className="font-bold text-ink-800">
+                    {formatJalali(dayPart(active.createdAt))}
+                  </dd>
+                </div>
+              </dl>
+
+              {active.status !== "done" ? (
+                <DangerHoverButton
+                  type="button"
+                  size="sm"
+                  className="mt-5 w-full text-danger-600"
+                  disabled={busy}
+                  onClick={() => setStatus(active.id, "done")}
+                >
+                  <Icon name="check-circle" className="h-4 w-4" />
+                  بستن تیکت
+                </DangerHoverButton>
+              ) : null}
+            </aside>
+          ) : null}
+        </div>
+      </Card>
+
+      {role === "student" ? (
+        <Modal
+          open={newOpen}
+          onClose={() => {
+            if (busy) return;
+            setNewOpen(false);
+          }}
+          busy={busy}
+          title="تیکت پشتیبانی جدید"
+          description="پیام شما مستقیماً به پنل مدیریت ارسال می‌شود."
+          footer={
+            <>
+              <DangerHoverButton
+                type="button"
+                onClick={() => setNewOpen(false)}
+                disabled={busy}
+              >
+                انصراف
+              </DangerHoverButton>
+              <Button
+                type="button"
+                icon="plus"
+                size="sm"
+                loading={busy}
+                disabled={!newSubject.trim() || !newBody.trim()}
+                onClick={() => {
+                  if (!newSubject.trim() || !newBody.trim() || busy) return;
+                  fetcher.submit(
+                    {
+                      intent: "create",
+                      subject: newSubject.trim(),
+                      body: newBody.trim(),
+                    },
+                    { method: "post", encType: "application/json" },
+                  );
+                }}
+              >
+                ارسال تیکت
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <Field label="موضوع" htmlFor="ticket-subject" required>
+              <Input
+                id="ticket-subject"
+                value={newSubject}
+                onChange={(event) => setNewSubject(event.target.value)}
+                placeholder="مثلاً مشکل در ثبت ورود"
+                maxLength={120}
+                required
+              />
+            </Field>
+            <Field label="توضیحات" htmlFor="ticket-body" required>
+              <Textarea
+                id="ticket-body"
+                value={newBody}
+                onChange={(event) => setNewBody(event.target.value)}
+                placeholder="مشکل خود را با جزئیات بنویسید…"
+                rows={5}
+                maxLength={2000}
+                required
+              />
+            </Field>
+            <p className="text-[0.625rem] text-ink-500">
+              ارسال‌کننده: {viewerName}
+            </p>
+          </div>
+        </Modal>
+      ) : null}
+    </div>
+  );
+}

@@ -65,7 +65,7 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export function meta() {
-  return [{ title: "تغییر رمز | سامانه هوشمند حضور و غیاب" }];
+  return [{ title: "تغییر رمز | سرو" }];
 }
 
 export default function ChangePassword({ loaderData }: Route.ComponentProps) {

@@ -92,7 +92,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export function meta() {
-  return [{ title: "داشبورد مدیریت | سامانه هوشمند حضور و غیاب" }];
+  return [{ title: "داشبورد مدیریت | سرو" }];
 }
 
 export default function AdminDashboard({ loaderData }: Route.ComponentProps) {

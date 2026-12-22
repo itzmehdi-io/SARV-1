@@ -2,7 +2,6 @@ import type { Route } from "./+types/register";
 import { useEffect, useState } from "react";
 import { Link, redirect } from "react-router";
 import { registerSchema } from "~/shared/schemas";
-import { DEFAULT_CAMP_NAME } from "~/shared/constants";
 import { toPersianDigits } from "~/shared/persian";
 import { selfRegisterStudent } from "~/.server/services/students";
 import { getSettings } from "~/.server/services/settings";
@@ -86,7 +85,7 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export function meta() {
-  return [{ title: `ثبت نام عضو جدید | ${DEFAULT_CAMP_NAME}` }];
+  return [{ title: `ثبت نام عضو جدید | سرو` }];
 }
 
 export default function RegisterPage({ loaderData }: Route.ComponentProps) {

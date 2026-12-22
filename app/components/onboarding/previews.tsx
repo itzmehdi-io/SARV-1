@@ -74,8 +74,7 @@ function TimelinePreview() {
         <span className="text-[0.6875rem] font-bold text-white">وضعیت حضور امروز</span>
         <span className="flex items-center gap-1 rounded-full bg-success-400/20 px-2 py-0.5 text-[0.5625rem] font-bold text-success-200">
           <span className="live-dot h-1.5 w-1.5 rounded-full bg-success-300" />
-        شنبه 22 آذر
-        </span>
+        شنبه</span>
       </div>
       <div className="space-y-2.5">
         <Row icon="check" label="ورود اول" value="۰۷:۵۸" tone="green" active />

@@ -1,4 +1,5 @@
 import type { Route } from "./+types/home";
+import type { CSSProperties } from "react";
 import { Link } from "react-router";
 import { formatJalali } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
@@ -8,6 +9,8 @@ import { getPublicPayload } from "~/.server/services/attendance";
 import { getSettings } from "~/.server/services/settings";
 import { getPublicSeatMap } from "~/.server/services/seat-map";
 import { getSessionUser } from "~/.server/session";
+import { releaseExpiredSeats } from "~/.server/services/membership-seats";
+import { membershipState } from "~/shared/membership";
 import { SITE_NAME } from "~/shared/constants";
 import { useLiveAttendance } from "~/hooks/use-live-attendance";
 import { PublicAttendanceTable } from "~/components/attendance";
@@ -17,12 +20,18 @@ import { BrandLogo } from "~/components/shell";
 import { BrandMark } from "~/components/brand-mark";
 import { UserMenu } from "~/components/user-menu";
 import { Icon, type IconName } from "~/components/icons";
-import { Badge, buttonClass, Card, cn } from "~/components/ui";
+import { Badge, buttonClass, Card, Carousel, cn } from "~/components/ui";
 import { MessageBanners } from "~/components/message-banners";
 import { AnimatedNumber } from "~/components/animated-number";
-import { FlipButton } from "~/components/dui/flip-button";
+import {
+  FillButton,
+  HeroIntro,
+  TextSwap,
+} from "~/components/animations";
+import { campIntroBoxWidthClass } from "~/shared/camp-intro";
 
 export async function loader({ request }: Route.LoaderArgs) {
+  await releaseExpiredSeats();
   const { listActiveMessages } = await import("~/.server/services/messages");
   const [payload, user, messages, settings] = await Promise.all([
     getPublicPayload(),
@@ -40,6 +49,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     showSeats: settings.showPublicSeats,
     messages,
     campName: settings.campName,
+    campIntroBoxes: settings.campIntroBoxes,
+    campGallery: settings.campGallery,
     user: user
       ? {
           role: user.role,
@@ -48,6 +59,13 @@ export async function loader({ request }: Route.LoaderArgs) {
               ? user.displayName
               : `${user.firstName} ${user.lastName}`,
           seatNo: user.role === "student" ? user.seatNo : null,
+          membershipExpired:
+            user.role === "student" &&
+            membershipState(
+              user.membershipStart,
+              user.membershipEnd,
+              payload.date,
+            ).state === "expired",
         }
       : null,
   };
@@ -58,7 +76,7 @@ export function headers() {
 }
 
 export function meta() {
-  return [{ title: SITE_NAME }];
+  return [{ title: "سرو | سامانه هوشمند حضور و غیاب" }];
 }
 
 function HomeSectionHeader({
@@ -95,8 +113,26 @@ function HomeSectionHeader({
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { rows, date, timeZone, user, seatMap, messages, showAttendance, showSeats, campName } = loaderData;
+  const {
+    rows,
+    date,
+    timeZone,
+    user,
+    seatMap,
+    messages,
+    showAttendance,
+    showSeats,
+    campName,
+    campIntroBoxes,
+    campGallery,
+  } = loaderData;
   const live = useLiveAttendance({ date, timeZone, rows });
+  const galleryItems = campGallery.map((image) => ({
+    id: image.id,
+    src: image.src,
+    title: image.caption.trim() || undefined,
+    alt: image.caption.trim() || "تصویر کمپ مطالعاتی",
+  }));
 
   const seats = new Map<number, SeatCell>();
   const occupied = new Set(seatMap.occupied);
@@ -133,10 +169,20 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       : live.status === "connecting"
         ? { label: "در حال اتصال", tone: "amber" as const, dot: "bg-warning-300" }
         : { label: "اتصال مجدد…", tone: "slate" as const, dot: "bg-navy-200" };
+  const statusOptions = [
+    "به‌روزرسانی زنده",
+    "در حال اتصال",
+    "اتصال مجدد…",
+  ];
 
   const activeHalls = SEAT_HALLS.filter(
     (hall) => (hallCounts[hall.id] ?? 0) > 0,
   ).length;
+  const heroStats = [
+    { label: "نفر در سالن ها حاضر هستند", value: presentNow },
+    { label: "صندلی فعال", value: seatMap.occupied.length },
+    { label: "سالن فعال", value: activeHalls },
+  ];
 
   return (
     <div className="flex min-h-screen flex-col bg-ink-100">
@@ -159,7 +205,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                     ? "پنل مدیریت"
                     : user.seatNo && user.seatNo > 0
                       ? `صندلی ${toPersianDigits(user.seatNo)}`
-                      : "در انتظار تایید"
+                      : user.membershipExpired
+                        ? "اعتبار تمام شده"
+                        : "در انتظار تایید"
                 }
               />
             ) : (
@@ -204,70 +252,198 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             className="sarv-stars pointer-events-none absolute inset-0 opacity-[0.05]"
           />
 
-          <div className="stagger-in relative px-5 py-8 sm:px-10 sm:py-10">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-navy-800 px-3 py-1.5 text-[0.6875rem] font-semibold text-navy-100">
-                <span
-                  className={cn("live-dot h-1.5 w-1.5 rounded-full", statusMeta.dot)}
-                />
-                {statusMeta.label}
-              </span>
-              <span className="inline-flex items-center gap-2 text-xs font-semibold text-navy-100">
-                <Icon name="calendar" className="h-4 w-4 text-cypress-soft" />
-                {formatJalali(live.date, "weekday")}
-              </span>
-            </div>
-
-            <div className="relative mt-8 text-center">
-              <p className="text-[4rem] font-black leading-none tracking-tight text-white tabular sm:text-[5.5rem]">
-                <AnimatedNumber value={live.rows.length} />
-              </p>
-              <p className="mt-4 text-sm font-medium text-navy-100">
-                نفر امروز در کمپ مطالعاتی حاضر بودند
-              </p>
-            </div>
-
-            <div className="relative mt-8 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-3">
-              <FlipButton
-                asChild
-                variant="ghost"
-                size="md"
-                iconLeft={<Icon name="clock" />}
-                className="h-11! w-full! gap-2! rounded-[10px]! bg-white! px-3! text-sm! font-bold! text-[#0b2d5b]! hover:bg-navy-50! sm:w-44! sm:px-5!"
-              >
-                <Link to={studentHref("entry")}>ثبت ورود</Link>
-              </FlipButton>
-
-              <FlipButton
-                asChild
-                variant="ghost"
-                size="md"
-                iconLeft={<Icon name="logout" />}
-                className="h-11! w-full! gap-2! rounded-[10px]! border! border-white/25! bg-transparent! px-3! text-sm! font-semibold! text-white! hover:bg-white/10! sm:w-44! sm:px-5!"
-              >
-                <Link to={studentHref("exit")}>ثبت خروج</Link>
-              </FlipButton>
-            </div>
-
-            <div className="relative mx-auto mt-8 grid max-w-xl grid-cols-3 gap-2 sm:gap-3">
-              {[
-                { label: "نفر در سالن ها حاضر هستند", value: presentNow },
-                { label: "صندلی فعال", value: seatMap.occupied.length },
-                { label: "سالن فعال", value: activeHalls },
-              ].map((item) => (
-                <div
-                  key={item.label}
-                  className="rounded-xl border border-white/10 bg-navy-800 px-2 py-3 text-center"
-                >
-                  <p className="text-lg font-bold tabular text-white sm:text-2xl">
-                    {toPersianDigits(item.value)}
-                  </p>
-                  <p className="mt-1 text-[0.6875rem] leading-4 text-navy-200">
-                    {item.label}
-                  </p>
+          {/* Mobile hero: the same sequence in a shorter, lighter run with no
+              pointer spotlight. */}
+          <div className="lg:hidden">
+            <HeroIntro
+              compact
+              spotlight={false}
+              className="px-5! py-8! sm:px-10! sm:py-10!"
+              eyebrowClassName="mb-0! w-full"
+              eyebrow={
+                <div className="flex w-full flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-navy-800 px-3 py-1.5 text-[0.6875rem] font-semibold text-navy-100">
+                    <span
+                      className={cn(
+                        "live-dot h-1.5 w-1.5 rounded-full",
+                        statusMeta.dot,
+                      )}
+                    />
+                    <TextSwap
+                      value={statusMeta.label}
+                      options={statusOptions}
+                      align="start"
+                    />
+                  </span>
+                  <span className="inline-flex items-center gap-2 text-xs font-semibold text-navy-100">
+                    <Icon
+                      name="calendar"
+                      className="h-4 w-4 text-cypress-soft"
+                    />
+                    {formatJalali(live.date, "weekday")}
+                  </span>
                 </div>
-              ))}
-            </div>
+              }
+              title={[
+                <span
+                  key="count"
+                  className="inline-flex items-baseline justify-center tabular"
+                >
+                  <AnimatedNumber value={live.rows.length} />
+                </span>,
+              ]}
+              titleClassName="mt-8! text-[4rem]! leading-none! sm:text-[5.5rem]!"
+              description="نفر امروز در کمپ مطالعاتی حاضر بودند"
+              descriptionClassName="mt-4! text-sm! font-medium! leading-6! text-navy-100"
+              actions={
+                <>
+                  <FillButton
+                    asChild
+                    variant="ghost"
+                    size="md"
+                    className="h-11! w-full! gap-2! rounded-[10px]! bg-white! px-3! text-sm! font-bold! text-[#0b2d5b]! hover:bg-white! hover:text-[#0b2d5b]! sm:w-44! sm:px-5!"
+                    fillClassName="bg-brand-700!"
+                    activeTextClassName="text-white!"
+                  >
+                    <Link to={studentHref("entry")} className="gap-2">
+                      <Icon name="clock" className="h-4 w-4" />
+                      ثبت ورود
+                    </Link>
+                  </FillButton>
+                  <FillButton
+                    asChild
+                    variant="ghost"
+                    size="md"
+                    className="h-11! w-full! gap-2! rounded-[10px]! border! border-white/25! bg-transparent! px-3! text-sm! font-semibold! text-white! hover:bg-transparent! hover:text-white! sm:w-44! sm:px-5!"
+                    fillClassName="bg-white!"
+                    activeTextClassName="text-[#0b2d5b]"
+                  >
+                    <Link to={studentHref("exit")} className="gap-2">
+                      <Icon name="logout" className="h-4 w-4" />
+                      ثبت خروج
+                    </Link>
+                  </FillButton>
+                </>
+              }
+              actionsClassName="mt-8! grid! w-full! grid-cols-2! gap-2! sm:flex! sm:flex-wrap! sm:items-center! sm:justify-center! sm:gap-3!"
+              footer={
+                <div className="relative mx-auto grid max-w-xl grid-cols-3 gap-2 sm:gap-3">
+                  {heroStats.map((item) => (
+                    <div
+                      key={item.label}
+                      className="rounded-xl border border-white/10 bg-navy-800 px-2 py-3 text-center"
+                    >
+                      <p className="text-lg font-bold tabular text-white sm:text-2xl">
+                        {toPersianDigits(item.value)}
+                      </p>
+                      <p className="mt-1 text-[0.6875rem] leading-4 text-navy-200">
+                        {item.label}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              }
+              style={
+                {
+                  "--hero-grid-color": "rgba(255,255,255,0.06)",
+                } as CSSProperties
+              }
+            />
+          </div>
+
+          {/* Desktop hero: assembles in sequence with a pointer spotlight. */}
+          <div className="hidden lg:block">
+            <HeroIntro
+              className="px-10! py-12!"
+              eyebrow={
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-navy-800 px-3 py-1.5 text-[0.6875rem] font-semibold text-navy-100">
+                    <span
+                      className={cn(
+                        "live-dot h-1.5 w-1.5 rounded-full",
+                        statusMeta.dot,
+                      )}
+                    />
+                    <TextSwap
+                      value={statusMeta.label}
+                      options={statusOptions}
+                      align="start"
+                    />
+                  </span>
+                  <span className="inline-flex items-center gap-2 text-xs font-semibold text-navy-100">
+                    <Icon
+                      name="calendar"
+                      className="h-4 w-4 text-cypress-soft"
+                    />
+                    {formatJalali(live.date, "weekday")}
+                  </span>
+                </div>
+              }
+              title={[
+                <span
+                  key="count"
+                  className="inline-flex items-baseline justify-center"
+                >
+                  <AnimatedNumber value={live.rows.length} />
+                </span>,
+              ]}
+              titleClassName="text-[5.5rem]! leading-none!"
+              description="نفر امروز در کمپ مطالعاتی حاضر بودند"
+              descriptionClassName="text-navy-100"
+              actions={
+                <>
+                  <FillButton
+                    asChild
+                    variant="ghost"
+                    size="md"
+                    className="h-11! w-44! gap-2! rounded-[10px]! bg-white! px-5! text-sm! font-bold! text-[#0b2d5b]! hover:bg-white! hover:text-[#0b2d5b]!"
+                    fillClassName="bg-brand-700!"
+                    activeTextClassName="text-white!"
+                  >
+                    <Link to={studentHref("entry")} className="gap-2">
+                      <Icon name="clock" className="h-4 w-4" />
+                      ثبت ورود
+                    </Link>
+                  </FillButton>
+                  <FillButton
+                    asChild
+                    variant="ghost"
+                    size="md"
+                    className="h-11! w-44! rounded-[10px]! border! border-white/25! bg-transparent! px-5! text-sm! font-semibold! text-white! hover:bg-transparent! hover:text-white!"
+                    fillClassName="bg-white!"
+                    activeTextClassName="text-[#0b2d5b]"
+                  >
+                    <Link to={studentHref("exit")} className="gap-2">
+                      <Icon name="logout" className="h-4 w-4" />
+                      ثبت خروج
+                    </Link>
+                  </FillButton>
+                </>
+              }
+              footer={
+                <div className="relative mx-auto grid max-w-xl grid-cols-3 gap-3">
+                  {heroStats.map((item) => (
+                    <div
+                      key={item.label}
+                      className="rounded-xl border border-white/10 bg-navy-800 px-2 py-3 text-center"
+                    >
+                      <p className="text-2xl font-bold tabular text-white">
+                        {toPersianDigits(item.value)}
+                      </p>
+                      <p className="mt-1 text-[0.6875rem] leading-4 text-navy-200">
+                        {item.label}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              }
+              style={
+                {
+                  "--hero-grid-color": "rgba(255,255,255,0.07)",
+                  "--hero-spot-color": "rgba(255,255,255,0.16)",
+                } as CSSProperties
+              }
+            />
           </div>
         </section>
 
@@ -322,57 +498,75 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         ) : null}
 
         {/* ── Camp introduction ─────────────────────────────────────────── */}
-        <Card className="mt-5 overflow-hidden">
-          <HomeSectionHeader
-            title="معرفی کمپ مطالعاتی"
-            description="آشنایی با امکانات و فضای کمپ"
-            icon="spark"
-          />
-          <div className="grid gap-3 p-4 sm:p-6 lg:grid-cols-3">
-            {[
-              {
-                icon: "clock" as const,
-                title: "حضور هوشمند",
-                text: "ثبت سریع ورود و خروج با کارت و پیگیری زنده وضعیت.",
-              },
-              {
-                icon: "seat" as const,
-                title: "چهار سالن مطالعه",
-                text: "نقشهٔ دقیق صندلی‌ها و انتخاب صندلی دلخواه.",
-              },
-              {
-                icon: "card" as const,
-                title: "کارت عضویت",
-                text: "کارت چاپی با بارکد دائمی برای کنترل اعتبار.",
-              },
-            ].map((item) => (
+        {campIntroBoxes.length > 0 || galleryItems.length > 0 ? (
+          <Card className="mt-5 overflow-hidden">
+            <HomeSectionHeader
+              title="معرفی کمپ مطالعاتی"
+              description="آشنایی با امکانات و فضای کمپ"
+              icon="spark"
+            />
+            {campIntroBoxes.length > 0 ? (
+              <div className="flex flex-wrap gap-3 p-4 sm:p-6">
+                {campIntroBoxes.map((box) => (
+                  <div
+                    key={box.id}
+                    className={cn(
+                      "rounded-xl border border-ink-200 bg-card p-4 transition-colors hover:border-brand-200 hover:bg-brand-50/40",
+                      campIntroBoxWidthClass(box),
+                    )}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-cypress-50 text-cypress-700 ring-1 ring-inset ring-cypress-100">
+                        <Icon name="check" className="h-3 w-3" />
+                      </span>
+                      <p className="min-w-0 text-[0.8125rem] font-bold leading-6 text-ink-900">
+                        {box.title}
+                      </p>
+                    </div>
+                    <p className="mt-2 text-xs leading-6 text-ink-500">
+                      {box.description}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            {galleryItems.length > 0 ? (
               <div
-                key={item.title}
-                className="rounded-xl border border-ink-200 bg-card p-4 transition-colors hover:border-brand-200 hover:bg-brand-50/40"
+                className={cn(
+                  "p-4 sm:p-6",
+                  campIntroBoxes.length > 0 && "border-t border-ink-100",
+                )}
               >
-                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-cypress-50 text-cypress-700">
-                  <Icon name={item.icon} className="h-[1.125rem] w-[1.125rem]" />
-                </span>
-                <p className="mt-3 text-[0.8125rem] font-bold text-ink-900">
-                  {item.title}
-                </p>
-                <p className="mt-1 text-xs leading-6 text-ink-500">{item.text}</p>
+                <Carousel
+                  ariaLabel="تصاویر کمپ مطالعاتی"
+                  className="mx-auto max-w-3xl"
+                >
+                  {galleryItems.map((image) => (
+                    <figure
+                      key={image.id}
+                      className="overflow-hidden rounded-xl border border-ink-200 bg-card shadow-card"
+                    >
+                      <div className="aspect-video bg-ink-100">
+                        <img
+                          src={image.src}
+                          alt={image.alt}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                      {image.title ? (
+                        <figcaption className="px-4 py-3 text-center text-xs leading-6 text-ink-600">
+                          {image.title}
+                        </figcaption>
+                      ) : null}
+                    </figure>
+                  ))}
+                </Carousel>
               </div>
-            ))}
-          </div>
-          <div className="border-t border-ink-100 p-4 sm:p-6">
-            <div className="flex min-h-32 items-center justify-center rounded-xl border border-dashed border-ink-300 bg-ink-50 px-4 text-center">
-              <div className="flex flex-col items-center gap-2">
-                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-card text-cypress-600 ring-1 ring-ink-200">
-                  <Icon name="spark" className="h-4 w-4" />
-                </span>
-                <p className="text-xs leading-6 text-ink-500">
-                  تصاویر کمپ و توضیحات کامل‌تر به‌زودی در این بخش اضافه می‌شود.
-                </p>
-              </div>
-            </div>
-          </div>
-        </Card>
+            ) : null}
+          </Card>
+        ) : null}
 
       </main>
     </div>
