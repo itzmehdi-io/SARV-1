@@ -136,7 +136,7 @@ export function SupportDesk({
       ) : null}
 
       <Card className="overflow-hidden" data-tour-id="support-desk">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 px-4 py-4 sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-300 px-4 py-4 sm:px-5">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
               <Icon name="message" className="h-[1.125rem] w-[1.125rem]" />
@@ -178,7 +178,7 @@ export function SupportDesk({
           )}
         >
           {/* Ticket list */}
-          <aside className="flex min-w-0 flex-col border-b border-ink-100 lg:border-b-0 lg:border-e">
+          <aside className="flex min-w-0 flex-col border-b border-ink-300 lg:border-b-0 lg:border-e">
             <div className="p-3">
               <Input
                 type="search"

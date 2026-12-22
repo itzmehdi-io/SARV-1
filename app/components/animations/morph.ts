@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useLayoutEffect, useRef, type RefObject } from "react";
 
 /**
  * Lightweight entrance for a portaled floating menu: a short translate + fade
@@ -96,7 +96,7 @@ export function useMorphPanelIn({
 }) {
   const animationRef = useRef<Animation | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open || !enabled) {
       animationRef.current?.cancel();
       animationRef.current = null;
@@ -104,16 +104,17 @@ export function useMorphPanelIn({
     }
 
     let disposed = false;
-    const raf = window.requestAnimationFrame(() => {
-      if (disposed) return;
-      const animation = morphPanelIn(panelRef.current, triggerRef.current, {
-        fromRadius,
-        toRadius,
-        duration,
-        easing,
-      });
-      animationRef.current = animation;
-      if (!animation) return;
+    // Start before paint so the first visible frame is already the animation's
+    // starting transform; running this from an effect/rAF painted the panel in
+    // its final spot first and then made it jump back toward the trigger.
+    const animation = morphPanelIn(panelRef.current, triggerRef.current, {
+      fromRadius,
+      toRadius,
+      duration,
+      easing,
+    });
+    animationRef.current = animation;
+    if (animation) {
       animation.finished
         .then(() => {
           // Clear the `fill: both` hold once the end frame equals the panel's
@@ -123,11 +124,10 @@ export function useMorphPanelIn({
         .catch(() => {
           // Cancelled because the menu closed early.
         });
-    });
+    }
 
     return () => {
       disposed = true;
-      window.cancelAnimationFrame(raf);
       animationRef.current?.cancel();
       animationRef.current = null;
     };

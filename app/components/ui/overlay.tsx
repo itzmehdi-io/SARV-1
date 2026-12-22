@@ -36,7 +36,13 @@ export function Portal({
   /** Optional host element (e.g. a per-corner toast column). */
   container?: HTMLElement | null;
 }) {
-  const [host, setHost] = useState<HTMLElement | null>(container ?? null);
+  // Resolve the portal host synchronously on the client. A menu only mounts
+  // after it is opened, so the initial render can already place it in the
+  // overlay root; waiting for an effect painted the panel offscreen first and
+  // delayed its measured position by a frame.
+  const [host, setHost] = useState<HTMLElement | null>(() =>
+    container ?? (typeof document !== "undefined" ? getOverlayRoot() : null),
+  );
 
   useEffect(() => {
     if (container) {

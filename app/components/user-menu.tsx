@@ -62,7 +62,10 @@ export function UserMenu({
     triggerRef,
     floatingRef: menuRef,
     offset: 8,
-    align: "start",
+    // The account button sits at the inline-end (left in RTL) of the header;
+    // align the menu's start edge to it so the panel opens directly beneath
+    // the button instead of being clamped across the viewport edge.
+    align: "end",
     minWidth: 248,
     estimatedHeight: 280,
   });
