@@ -146,12 +146,12 @@ export function SupportDesk({
                 <h2 className="text-sm font-extrabold text-ink-900">
                   تیکت پشتیبانی
                 </h2>
-                <Badge tone="brand">{toPersianDigits(openCount)} باز</Badge>
+                <Badge tone="brand">{toPersianDigits(openCount)} تیکت باز </Badge>
               </div>
               <p className="mt-0.5 text-[0.6875rem] text-ink-500">
                 {role === "admin"
                   ? ""
-                  : "سوال یا مشکلی دارید؟ به پشتیبانی تیکت بفرستید."}
+                  : ""}
               </p>
             </div>
           </div>
@@ -438,7 +438,6 @@ export function SupportDesk({
           }}
           busy={busy}
           title="تیکت پشتیبانی جدید"
-          description="پیام شما مستقیماً به پنل مدیریت ارسال می‌شود."
           footer={
             <>
               <DangerHoverButton

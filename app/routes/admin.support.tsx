@@ -88,7 +88,7 @@ export default function AdminSupport({ loaderData }: Route.ComponentProps) {
     <div>
       <PageHeader
         title="تیکت پشتیبانی"
-        description="پیام‌های اعضا، پاسخ و وضعیت پیگیری هر تیکت."
+        description="از این قسمت میتوانید به تیکت های ارسالی توسط اعضا رسیدگی کنید."
       />
       <SupportDesk tickets={tickets} role="admin" viewerName="پشتیبان" />
     </div>
