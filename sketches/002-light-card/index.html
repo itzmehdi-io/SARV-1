@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B · روشن و آرام</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@100..900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Vazirmatn", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #eef1f6; color: #0f172a; min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; gap: 18px;
+    padding: 28px 16px 48px; -webkit-font-smoothing: antialiased;
+  }
+  h1 { font-size: 17px; font-weight: 800; }
+  h1 span { color: #0F766E; }
+  .bar { display: flex; gap: 8px; }
+  .bar button {
+    font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+    padding: 9px 18px; border-radius: 999px; border: 1px solid #d3dae5;
+    background: #fff; color: #64748b; transition: .15s;
+  }
+  .bar button.on { background: #0F766E; border-color: #0F766E; color: #fff; }
+
+  .phone {
+    width: 390px; height: 780px; border-radius: 44px; overflow: hidden;
+    background: #0f172a; border: 9px solid #fff;
+    box-shadow: 0 34px 70px -28px rgba(15,23,42,.55), 0 0 0 1px #dfe5ee;
+    position: relative; display: flex; flex-direction: column;
+  }
+  .statusbar {
+    height: 30px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 22px; font-size: 11px; font-weight: 700; color: #94a3b8;
+  }
+
+  /* light header */
+  .top {
+    display: flex; align-items: center; gap: 10px; padding: 11px 15px;
+    background: #fff; border-bottom: 1px solid #e8edf4;
+  }
+  .brandmark {
+    width: 30px; height: 30px; border-radius: 9px; background: #0F766E;
+    color: #fff; font-size: 14px; font-weight: 900;
+    display: grid; place-items: center;
+  }
+  .top .title { font-size: 15px; font-weight: 800; color: #0f172a; }
+  .top .who { margin-inline-start: auto; font-size: 11.5px; color: #64748b; font-weight: 600; }
+  .top .out {
+    font-family: inherit; font-size: 12px; font-weight: 700; color: #64748b;
+    background: #f1f5f9; border: 1px solid #e2e8f0; padding: 6px 12px;
+    border-radius: 9px; cursor: pointer;
+  }
+  .top .out:hover { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
+
+  /* camera */
+  .cam {
+    flex: 1; position: relative; overflow: hidden;
+    background: radial-gradient(130% 90% at 50% 40%, #334155 0%, #1e293b 60%, #0f172a 100%);
+  }
+  .cam::after {
+    content:""; position:absolute; inset:0;
+    background-image: repeating-linear-gradient(0deg, rgba(255,255,255,.02) 0 1px, transparent 1px 3px);
+  }
+  .card-shape {
+    position: absolute; top: 44%; left: 50%; transform: translate(-50%,-50%) rotate(-4deg);
+    width: 214px; height: 134px; border-radius: 14px; z-index: 2;
+    background: linear-gradient(145deg, #f8fafc, #e2e8f0);
+    box-shadow: 0 24px 50px -18px rgba(0,0,0,.7);
+    padding: 14px; display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .card-shape .chip { width: 34px; height: 24px; border-radius: 5px; background: linear-gradient(135deg,#fbbf24,#d97706); }
+  .card-shape .ln { height: 7px; border-radius: 4px; background: #cbd5e1; }
+  .card-shape .ln.w1 { width: 68%; } .card-shape .ln.w2 { width: 44%; }
+  .card-shape .num { font-size: 13px; font-weight: 800; color: #0f172a; letter-spacing: 2px; direction: ltr; }
+
+  .hint {
+    position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); z-index: 3;
+    background: rgba(255,255,255,.94); color: #334155; font-size: 12.5px; font-weight: 700;
+    padding: 10px 18px; border-radius: 999px; white-space: nowrap;
+    box-shadow: 0 10px 26px -12px rgba(0,0,0,.6);
+  }
+
+  /* floating card panel */
+  .sheet {
+    position: absolute; left: 14px; right: 14px; bottom: 16px; z-index: 5;
+    background: #fff; border-radius: 24px; padding: 18px;
+    box-shadow: 0 34px 60px -24px rgba(2,6,23,.75);
+    transform: translateY(140%); opacity: 0; transition: .34s cubic-bezier(.2,.9,.3,1);
+  }
+  .phone.show .sheet { transform: translateY(0); opacity: 1; }
+  .row1 { display: flex; align-items: center; gap: 10px; }
+  .avatar {
+    width: 46px; height: 46px; border-radius: 14px; background: #e6f4f1;
+    color: #0F766E; font-size: 17px; font-weight: 900; display: grid; place-items: center;
+  }
+  .status {
+    margin-inline-start: auto; display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11.5px; font-weight: 800; padding: 5px 11px; border-radius: 999px;
+    background: #fff7ed; color: #b45309; border: 1px solid #fed7aa;
+  }
+  .status.ok { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+  .status .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .name { font-size: 22px; font-weight: 900; margin-top: 14px; color: #0f172a; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 14px; }
+  .cell { background: #f8fafc; border: 1px solid #eef2f7; border-radius: 13px; padding: 10px 12px; }
+  .cell span { display: block; font-size: 10.5px; color: #94a3b8; font-weight: 700; }
+  .cell b { font-size: 14.5px; color: #0f172a; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .msg {
+    display: none; margin-top: 13px; font-size: 13px; font-weight: 700; color: #047857;
+    background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 13px; padding: 11px 13px;
+  }
+  .phone.done .msg { display: block; }
+  .acts { display: flex; gap: 10px; margin-top: 16px; }
+  .acts button { font-family: inherit; font-size: 16px; font-weight: 800; cursor: pointer; height: 54px; border-radius: 16px; border: 0; transition: .15s; }
+  .punch { flex: 1; background: #0F766E; color: #fff; box-shadow: 0 12px 26px -14px #0F766E; }
+  .punch:hover { background: #0d6b64; }
+  .ghost { width: 92px; background: #f1f5f9; color: #64748b; }
+  .ghost:hover { background: #e2e8f0; color: #334155; }
+</style>
+</head>
+<body>
+
+<h1>نمونه <span>B</span> — روشن و آرام · محتوامحور</h1>
+
+<div class="bar">
+  <button id="bScan" class="on" onclick="setState(false)">حالت اسکن</button>
+  <button id="bRes" onclick="setState(true)">حالت نتیجه</button>
+</div>
+
+<div class="phone" id="phone">
+  <div class="statusbar" style="background:#fff"><span>۹:۴۱</span><span>▮▮▮ ۸۷٪</span></div>
+
+  <div class="top">
+    <div class="brandmark">س</div>
+    <div class="title">اسکنر سرو</div>
+    <div class="who">محمدرضا کریمی</div>
+    <button class="out">خروج</button>
+  </div>
+
+  <div class="cam">
+    <div class="card-shape">
+      <div class="chip"></div>
+      <div class="ln w1"></div>
+      <div class="ln w2"></div>
+      <div class="num">1234 5678 00</div>
+    </div>
+    <div class="hint">کارت عضویت را مقابل دوربین بگیرید</div>
+  </div>
+
+  <div class="sheet">
+    <div class="row1">
+      <div class="avatar">ع</div>
+      <div>
+        <div style="font-size:11px;color:#94a3b8;font-weight:700">عضو فعال</div>
+        <div style="font-size:12.5px;color:#475569;font-weight:700">ورود: محمدرضا کریمی</div>
+      </div>
+      <div class="status" id="st"><span class="dot"></span><span id="stt">در انتظار تایید</span></div>
+    </div>
+
+    <div class="name">علی احمدی</div>
+
+    <div class="grid">
+      <div class="cell"><span>صندلی</span><b>۱</b></div>
+      <div class="cell"><span>کد ملی</span><b>۱۲۳۴۵۶۷۸۰۰</b></div>
+      <div class="cell" style="grid-column:span 2"><span>اعتبار عضویت تا</span><b>۱۴۰۵/۱۰/۳۰</b></div>
+    </div>
+
+    <div class="msg" id="msg">✓ ورود عضو ثبت شد</div>
+
+    <div class="acts">
+      <button class="punch" id="pb" onclick="doPunch()">ثبت ورود</button>
+      <button class="ghost" onclick="setState(false)">بستن</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const phone = document.getElementById('phone');
+  function setState(on) {
+    phone.classList.toggle('show', on);
+    document.getElementById('bScan').classList.toggle('on', !on);
+    document.getElementById('bRes').classList.toggle('on', on);
+    if (!on) phone.classList.remove('done');
+  }
+  function doPunch() {
+    phone.classList.add('done');
+    document.getElementById('st').classList.add('ok');
+    document.getElementById('stt').textContent = 'تکمیل شده';
+    document.getElementById('msg').textContent = '✓ ورود عضو ثبت شد';
+    document.getElementById('pb').textContent = 'ثبت خروج';
+    document.getElementById('pb').style.background = '#1b765c';
+  }
+</script>
+</body>
+</html>

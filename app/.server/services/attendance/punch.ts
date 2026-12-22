@@ -127,8 +127,9 @@ export async function punchStudent(
   const currentTime = localTimeString(now, settings.timezone);
   const manual = Boolean(timeInput);
   const chosenTime = manual ? timeInput! : currentTime;
+  const isEntry = action.startsWith("entry");
 
-  if (action.startsWith("entry") && chosenTime === "24:00") {
+  if (isEntry && chosenTime === "24:00") {
     return {
       ok: false,
       error: "ساعت ورود نمی‌تواند ۲۴:۰۰ باشد.",
@@ -153,10 +154,18 @@ export async function punchStudent(
   // window. This applies to manual corrections as well; an admin at the desk
   // (byAdmin) is the only one exempt.
   if (!options.byAdmin) {
-    if (manual && !isWithinWorkHours(workDay, chosenTime)) {
+    const endMinutes = clockToMinutes(workDay.end);
+    // An entry at closing cannot be auto-closed: its exit must be later.
+    if (
+      manual &&
+      (!isWithinWorkHours(workDay, chosenTime) ||
+        (isEntry && clockToMinutes(chosenTime) === endMinutes))
+    ) {
       return {
         ok: false,
-        error: `زمان ثبت باید داخل بازه ساعت کاری امروز (${workDay.start} تا ${workDay.end}) باشد.`,
+        error: isEntry
+          ? `زمان ورود باید در بازه ساعت کاری امروز و پیش از پایان آن (${workDay.start} تا ${workDay.end}) باشد.`
+          : `زمان ثبت باید داخل بازه ساعت کاری امروز (${workDay.start} تا ${workDay.end}) باشد.`,
         state: before,
         date,
       };
@@ -171,7 +180,7 @@ export async function punchStudent(
           date,
         };
       }
-      if (nowMinutes > clockToMinutes(workDay.end)) {
+      if (nowMinutes > endMinutes || (isEntry && nowMinutes === endMinutes)) {
         return {
           ok: false,
           error: "ساعت کاری امروز به اتمام رسیده است.",

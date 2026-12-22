@@ -1,12 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Design tokens for اسکنر سرو — mirrors the site's SARV palette (bluer). -->
 <resources>
-    <color name="brand">#0F766E</color>
-    <color name="brand_dark">#115E59</color>
-    <color name="ink">#0B1220</color>
+    <!-- Brand / blue ramp -->
+    <color name="navy">#0B2D5B</color>
+    <color name="brand_600">#1C3F74</color>
+    <color name="brand_500">#33558C</color>
+    <color name="brand_50">#EEF2F8</color>
+
+    <!-- Surfaces -->
+    <color name="ivory">#F8FAF7</color>
     <color name="surface">#FFFFFF</color>
     <color name="surface_dim">#F1F5F9</color>
+    <color name="ink">#08101C</color>
+
+    <!-- Text -->
     <color name="muted">#64748B</color>
-    <color name="danger">#B91C1C</color>
-    <color name="success">#15803D</color>
-    <color name="panel_scrim">#CC0B1220</color>
+
+    <!-- Accent, only on dark surfaces: header rule, viewfinder corners, laser -->
+    <color name="mint">#7FD3B4</color>
+
+    <!-- Semantic status -->
+    <color name="success">#0F5D46</color>
+    <color name="success_tint">#E6F4EF</color>
+    <color name="danger">#B91C18</color>
+    <color name="danger_tint">#FDECEC</color>
+    <color name="amber">#B45309</color>
+    <color name="amber_tint">#FFFBEB</color>
+
+    <!-- Lines -->
+    <color name="border">#CBD5E1</color>
+    <color name="divider">#D6E0EE</color>
+
+    <!-- Scrim behind the result sheet -->
+    <color name="panel_scrim">#8C0B2D5B</color>
 </resources>

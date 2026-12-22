@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Kept for compatibility: status chips now use chip_*.xml. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/brand_dark" />
-    <corners android:radius="999dp" />
+    <solid android:color="@color/brand_600" />
+    <corners android:radius="10dp" />
 </shape>
