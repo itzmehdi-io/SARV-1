@@ -29,8 +29,6 @@ export async function action({ request }: Route.ActionArgs) {
   const admin = await requireAdmin(request);
   const guard = mutationGuard(request);
   if (guard) return guard;
-  const limited = await adminMutationLimit(admin);
-  if (limited) return limited;
 
   const ip = clientIp(request);
   const body = await readJson(request);
@@ -39,6 +37,24 @@ export async function action({ request }: Route.ActionArgs) {
     typeof (body as { intent?: unknown }).intent === "string"
       ? (body as { intent: string }).intent
       : "";
+
+  // Opening a ticket clears its unread badge. It is a lightweight read marker,
+  // so it bypasses the burst limit that guards admin replies and status edits.
+  if (intent === "read") {
+    const ticketId =
+      typeof (body as { ticketId?: unknown }).ticketId === "string"
+        ? (body as { ticketId: string }).ticketId
+        : "";
+    if (!ticketId) return fail("تیکت مشخص نشده است.");
+    const { markTicketAsRead } = await import(
+      "~/.server/services/support-tickets"
+    );
+    const marked = await markTicketAsRead({ ticketId, admin });
+    return marked ? ok() : fail("تیکت پیدا نشد.");
+  }
+
+  const limited = await adminMutationLimit(admin);
+  if (limited) return limited;
 
   if (intent === "reply") {
     const parsed = supportTicketReplySchema.safeParse(body);

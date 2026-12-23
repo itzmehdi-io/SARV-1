@@ -69,7 +69,6 @@ export type FloatingAlign = "start" | "end";
 export function useFloatingPosition({
   open,
   triggerRef,
-  anchorRef,
   floatingRef,
   offset = 8,
   align = "start",
@@ -79,11 +78,6 @@ export function useFloatingPosition({
 }: {
   open: boolean;
   triggerRef: RefObject<HTMLElement | null>;
-  /**
-   * Optional inner element used for horizontal alignment (e.g. the visible
-   * name in the account button). Falls back to the trigger when hidden.
-   */
-  anchorRef?: RefObject<HTMLElement | null>;
   floatingRef: RefObject<HTMLElement | null>;
   offset?: number;
   align?: FloatingAlign;
@@ -102,11 +96,6 @@ export function useFloatingPosition({
     if (!trigger || !floating) return;
 
     const rect = trigger.getBoundingClientRect();
-    const anchorCandidate = anchorRef?.current?.getBoundingClientRect();
-    const anchor =
-      anchorCandidate && anchorCandidate.width > 0 && anchorCandidate.height > 0
-        ? anchorCandidate
-        : rect;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const margin = 8;
@@ -119,9 +108,9 @@ export function useFloatingPosition({
     const startAligned = align === "start";
     let left: number;
     if (startAligned) {
-      left = rtl ? anchor.right - width : anchor.left;
+      left = rtl ? rect.right - width : rect.left;
     } else {
-      left = rtl ? anchor.left : anchor.right - width;
+      left = rtl ? rect.left : rect.right - width;
     }
     left = Math.min(
       Math.max(margin, left),
@@ -156,7 +145,6 @@ export function useFloatingPosition({
     );
   }, [
     align,
-    anchorRef,
     estimatedHeight,
     matchWidth,
     minWidth,

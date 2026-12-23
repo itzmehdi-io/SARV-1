@@ -48,12 +48,7 @@ export const TIMEZONE_OPTIONS = [
 /** Offered as a suggestion in school fields, but any other value is allowed. */
 export const SUGGESTED_SCHOOL = "دبیرستان استعداد های درخشان شهید دستغیب 1";
 
-export const DEFAULT_GRADES = [
-  "دهم",
-  "یازدهم",
-  "دوازدهم",
-  "فارغ‌التحصیل",
-];
+export const DEFAULT_GRADES = ["دهم", "یازدهم", "دوازدهم", "فارغ‌التحصیل"];
 
 export const MAX_SEAT_NUMBER = 9999;
 
@@ -94,6 +89,9 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   "admin.update": "ویرایش مدیر",
   "admin.password": "تغییر رمز مدیر",
   "admin.delete": "حذف مدیر",
+  "support_ticket.create": "ثبت تیکت پشتیبانی",
+  "support_ticket.reply": "پاسخ به تیکت پشتیبانی",
+  "support_ticket.status": "تغییر وضعیت تیکت پشتیبانی",
 };
 
 /** Quick membership ranges offered in the admin approval calendar. */

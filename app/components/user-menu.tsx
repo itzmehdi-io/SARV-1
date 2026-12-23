@@ -5,7 +5,6 @@ import { Icon } from "./icons";
 import { LogoutButton } from "./logout-button";
 import { ThemeMenuItem } from "./theme-toggle";
 import { Portal, useDismissable, useFloatingPosition } from "./ui/overlay";
-import { useMorphPanelIn } from "./animations/morph";
 
 /**
  * Profile dropdown shown instead of separate "my panel" and "logout" buttons.
@@ -32,7 +31,6 @@ export function UserMenu({
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const nameRef = useRef<HTMLSpanElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const triggerId = useId();
@@ -61,22 +59,13 @@ export function UserMenu({
   const position = useFloatingPosition({
     open,
     triggerRef,
-    anchorRef: nameRef,
     floatingRef: menuRef,
     offset: 8,
-    // Align the menu's inline-end (left in RTL) edge with the visible name
-    // inside the account button, not with the whole pill/chevron.
+    // Align the menu's inline-end (left in RTL) edge with the account button,
+    // so the dropdown lines up with the left edge of the name box.
     align: "end",
     minWidth: 248,
     estimatedHeight: 280,
-  });
-
-  // Shared dropdown entrance — the same one every floating menu uses.
-  useMorphPanelIn({
-    open,
-    enabled: Boolean(position),
-    panelRef: menuRef,
-    triggerRef,
   });
 
   // Navigating away must not leave an open menu behind.
@@ -156,9 +145,7 @@ export function UserMenu({
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-brand-700 text-[0.6875rem] font-bold text-white">
           {initials}
         </span>
-        <span ref={nameRef} className="hidden truncate min-[400px]:block">
-          {name}
-        </span>
+        <span className="hidden truncate min-[400px]:block">{name}</span>
         <Icon
           name="chevron-down"
           className={cn(
@@ -180,7 +167,7 @@ export function UserMenu({
             dir="rtl"
             onKeyDown={onMenuKeyDown}
             style={position ?? { position: "fixed", top: -9999, left: -9999 }}
-            className="z-dropdown max-h-[min(70dvh,26rem)] w-64 overflow-y-auto overscroll-contain rounded-xl border border-ink-200 bg-popover p-1.5 text-popover-foreground shadow-pop"
+            className="fade-in z-dropdown max-h-[min(70dvh,26rem)] w-64 overflow-y-auto overscroll-contain rounded-xl border border-ink-200 bg-popover p-1.5 text-popover-foreground shadow-pop"
           >
             <div className="flex items-center gap-2.5 rounded-lg bg-ink-50 px-2.5 py-2">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-700 text-xs font-bold text-white">

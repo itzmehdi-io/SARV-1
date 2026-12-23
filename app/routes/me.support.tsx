@@ -32,6 +32,28 @@ export async function action({ request }: Route.ActionArgs) {
   const guard = mutationGuard(request);
   if (guard) return guard;
 
+  const body = await readJson(request);
+  if (!body) return fail("درخواست نامعتبر است.");
+  const intent =
+    typeof (body as { intent?: unknown }).intent === "string"
+      ? (body as { intent: string }).intent
+      : "";
+
+  // Opening a ticket clears its unread badge; it is a read marker, not a
+  // message, so it does not count against the posting rate limit.
+  if (intent === "read") {
+    const ticketId =
+      typeof (body as { ticketId?: unknown }).ticketId === "string"
+        ? (body as { ticketId: string }).ticketId
+        : "";
+    if (!ticketId) return fail("تیکت مشخص نشده است.");
+    const { markTicketAsRead } = await import(
+      "~/.server/services/support-tickets"
+    );
+    const marked = await markTicketAsRead({ ticketId, student: user });
+    return marked ? ok() : fail("تیکت پیدا نشد.");
+  }
+
   const ip = clientIp(request);
   const limit = await consumeRateLimit(
     `support-ticket:${user.studentId}:${ip}`,
@@ -43,13 +65,6 @@ export async function action({ request }: Route.ActionArgs) {
       "تعداد پیام‌های اخیر شما زیاد است. چند دقیقه بعد دوباره تلاش کنید.",
     );
   }
-
-  const body = await readJson(request);
-  if (!body) return fail("درخواست نامعتبر است.");
-  const intent =
-    typeof (body as { intent?: unknown }).intent === "string"
-      ? (body as { intent: string }).intent
-      : "";
 
   if (intent === "create") {
     const parsed = supportTicketCreateSchema.safeParse(body);

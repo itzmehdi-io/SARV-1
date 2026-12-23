@@ -1,7 +1,16 @@
 import type { Route } from "./+types/me.membership";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useFetcher, useRevalidator, useSearchParams } from "react-router";
-import { requireStudent, mutationGuard, zodFieldErrors } from "~/.server/guards";
+import {
+  Link,
+  useFetcher,
+  useRevalidator,
+  useSearchParams,
+} from "react-router";
+import {
+  requireStudent,
+  mutationGuard,
+  zodFieldErrors,
+} from "~/.server/guards";
 import { getSettings } from "~/.server/services/settings";
 import {
   cancelRegistrationRequest,
@@ -11,15 +20,17 @@ import {
   listRegistrationRequests,
 } from "~/.server/services/registrations";
 import { parseReceiptFile } from "~/.server/services/receipts";
+import { listTicketsForStudent } from "~/.server/services/support-tickets";
 import { clientIp } from "~/.server/session";
 import { consumeRateLimit } from "~/.server/realtime/rate-limit";
 import { registrationRequestSchema } from "~/shared/schemas";
 import { todayLocalDate, formatJalali } from "~/shared/date";
-import { membershipEndDateText, membershipEndText, membershipState } from "~/shared/membership";
 import {
-  REQUEST_KIND_LABEL,
-  REQUEST_STATUS_META,
-} from "~/shared/registration";
+  membershipEndDateText,
+  membershipEndText,
+  membershipState,
+} from "~/shared/membership";
+import { REQUEST_KIND_LABEL, REQUEST_STATUS_META } from "~/shared/registration";
 import { toPersianDigits } from "~/shared/persian";
 import { SEAT_HALLS, SEAT_SLOTS, hallForSeat } from "~/shared/seat-layout";
 import { MAX_RECEIPT_BYTES, MAX_SEAT_NUMBER } from "~/shared/constants";
@@ -51,6 +62,7 @@ import { Icon } from "~/components/icons";
 import { LogoutButton } from "~/components/logout-button";
 import { type SeatCell } from "~/components/seat-map";
 import { SeatBoard } from "~/components/seat-board";
+import { SupportWidget } from "~/components/support-widget";
 
 /**
  * Members may only request real seats in the three study halls. Olympiad seats
@@ -70,10 +82,11 @@ const SEAT_NOT_ALLOWED_MESSAGE = "شما مجاز به انتخاب این صن�
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireStudent(request);
   const settings = await getSettings();
-  const [membership, takenSeats, requests] = await Promise.all([
+  const [membership, takenSeats, requests, supportTickets] = await Promise.all([
     getMembership(user.studentId),
     getTakenSeats(user.studentId),
     listRegistrationRequests({ studentId: user.studentId }),
+    listTicketsForStudent(user.studentId),
   ]);
   const today = todayLocalDate(settings.timezone);
   return {
@@ -81,6 +94,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     membership,
     takenSeats,
     requests,
+    supportTickets,
     pending: requests.find((row) => row.status === "pending") ?? null,
     today,
     timezone: settings.timezone,
@@ -188,10 +202,7 @@ async function compressImage(
     const bitmap = await createImageBitmap(file);
     onProgress?.(30);
     const maxSide = 1600;
-    const scale = Math.min(
-      1,
-      maxSide / Math.max(bitmap.width, bitmap.height),
-    );
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(bitmap.width * scale));
     canvas.height = Math.max(1, Math.round(bitmap.height * scale));
@@ -220,8 +231,19 @@ export function MembershipPage({
   loaderData: Route.ComponentProps["loaderData"];
   standalone?: boolean;
 }) {
-  const { membership, takenSeats, requests, pending, today, disabledHalls, welcome, newPayment, reapply, user } =
-    loaderData;
+  const {
+    membership,
+    takenSeats,
+    requests,
+    supportTickets,
+    pending,
+    today,
+    disabledHalls,
+    welcome,
+    newPayment,
+    reapply,
+    user,
+  } = loaderData;
   const fetcher = useFetcher<ActionResult>();
   const cancelFetcher = useFetcher<ActionResult>();
   const revalidator = useRevalidator();
@@ -268,7 +290,7 @@ export function MembershipPage({
     }
     if (changed) setSearchParams(next, { replace: true });
   }, [newPayment, welcome, searchParams, setSearchParams]);
-  const [reviewOpen, setReviewOpen] = useState(false);
+  const [step, setStep] = useState<0 | 1>(0);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [submitted, setSubmitted] = useState<{
@@ -288,7 +310,7 @@ export function MembershipPage({
   const busy = fetcher.state !== "idle";
   const data = fetcher.data;
   const hallName = seatNo
-    ? SEAT_HALLS.find((hall) => hall.id === hallForSeat(seatNo))?.name ?? null
+    ? (SEAT_HALLS.find((hall) => hall.id === hallForSeat(seatNo))?.name ?? null)
     : null;
 
   function refreshStatus() {
@@ -348,6 +370,7 @@ export function MembershipPage({
     if (result.ok) {
       setCancelError(null);
       setSubmitted(null);
+      setStep(0);
       setSuccess({
         id: ++toastSeq.current,
         text: result.message ?? "درخواست شما لغو شد.",
@@ -365,7 +388,6 @@ export function MembershipPage({
   useEffect(() => {
     if (!data || data === handled.current) return;
     handled.current = data;
-    setReviewOpen(false);
     if (data.ok) {
       fileJob.current += 1;
       setCompressing(false);
@@ -379,8 +401,13 @@ export function MembershipPage({
       setPreview(null);
       setClientError(null);
       setCancelError(null);
+      setStep(0);
       if (fileInputRef.current) fileInputRef.current.value = "";
       void revalidator.revalidate();
+    } else if (data.fieldErrors?.seatNo) {
+      // The seat became unavailable on the server; send the member back to
+      // the selection step so the error is visible next to the seat field.
+      setStep(0);
     }
   }, [data, seatNo, hallName, revalidator]);
 
@@ -498,42 +525,57 @@ export function MembershipPage({
     );
   }
 
-  function submitRequest(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy || compressing) return;
-    setClientError(null);
+  function seatSelectionError(): string | null {
     if (!seatNo || seatNo < 1) {
-      setClientError("شماره صندلی را انتخاب یا وارد کنید.");
-      return;
+      return "شماره صندلی را انتخاب یا وارد کنید.";
     }
-    if (!isAllowedSeat(seatNo)) {
-      setClientError(SEAT_NOT_ALLOWED_MESSAGE);
-      return;
-    }
+    if (!isAllowedSeat(seatNo)) return SEAT_NOT_ALLOWED_MESSAGE;
     const seatHall = hallForSeat(seatNo);
     if (
       seatHall &&
       disabledHalls.includes(seatHall) &&
       seatNo !== membership?.seatNo
     ) {
-      setClientError(DISABLED_HALL_MESSAGE);
-      return;
+      return DISABLED_HALL_MESSAGE;
     }
     if (taken.has(seatNo)) {
-      setClientError("این صندلی رزرو شده است. صندلی دیگری انتخاب کنید.");
-      return;
+      return "این صندلی رزرو شده است. صندلی دیگری انتخاب کنید.";
     }
-    if (!file) {
-      setClientError("تصویر رسید پرداخت را انتخاب کنید.");
-      return;
-    }
-    setReviewOpen(true);
+    return null;
   }
 
-  function sendRequest() {
-    if (!file || !seatNo || busy) return;
-    if (!isAllowedSeat(seatNo) || isDisabledHallSeat(seatNo)) {
-      setReviewOpen(false);
+  function showStep(next: 0 | 1) {
+    setClientError(null);
+    setStep(next);
+    window.requestAnimationFrame(() => {
+      document
+        .getElementById("membership-form-card")
+        ?.scrollIntoView({ block: "start" });
+    });
+  }
+
+  function nextStep(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setClientError(null);
+    const issue = seatSelectionError();
+    if (issue) {
+      setClientError(issue);
+      return;
+    }
+    showStep(1);
+  }
+
+  function submitRequest(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || compressing) return;
+    setClientError(null);
+    const issue = seatSelectionError();
+    if (issue) {
+      setClientError(issue);
+      return;
+    }
+    if (!file || !seatNo) {
+      setClientError("تصویر رسید پرداخت را انتخاب کنید.");
       return;
     }
     const form = new FormData();
@@ -566,10 +608,7 @@ export function MembershipPage({
 
   const historyCard = (
     <Card className="overflow-hidden">
-      <CardHeader
-        title="سوابق درخواست‌ها"
-        icon="list"
-      />
+      <CardHeader title="سوابق درخواست‌ها" icon="list" />
       {requests.length === 0 ? (
         <EmptyState
           title="درخواستی ثبت نشده است"
@@ -607,14 +646,10 @@ export function MembershipPage({
             می‌شود.
           </Alert>
         ) : hasRejected ? (
-          <Alert
-            tone="error"
-            title="درخواست شما رد شده است."
-            className="mb-4"
-          >
+          <Alert tone="error" title="درخواست شما رد شده است." className="mb-4">
             <p>
-              برای ثبت درخواست جدید، روی «ثبت درخواست مجدد» بزنید. سابقه
-              درخواست قبلی در بخش «سوابق درخواست‌ها» باقی می‌ماند.
+              برای ثبت درخواست جدید، روی «ثبت درخواست مجدد» بزنید. سابقه درخواست
+              قبلی در بخش «سوابق درخواست‌ها» باقی می‌ماند.
             </p>
             <Link
               to="/apply?reapply=1#membership-form-card"
@@ -630,14 +665,11 @@ export function MembershipPage({
             title="اعتبار عضویت شما به پایان رسیده است."
             className="mb-4"
           >
-            برای تمدید عضویت خود، صندلی مورد نظر را انتخاب کرده و سپس رسید پرداخت را بارگذاری نمایید.
+            برای تمدید عضویت خود، صندلی مورد نظر را انتخاب کرده و سپس رسید
+            پرداخت را بارگذاری نمایید.
           </Alert>
         ) : (
-          <Alert
-            tone="info"
-            title="یک قدم تا فعال‌شدن عضویت"
-            className="mb-4"
-          >
+          <Alert tone="info" title="یک قدم تا فعال‌شدن عضویت" className="mb-4">
             صندلی خود را انتخاب کنید و تصویر رسید پرداخت را بارگذاری کنید. پس از
             تایید مدیر وارد پنل عضو می‌شوید.
           </Alert>
@@ -667,10 +699,10 @@ export function MembershipPage({
         }
       />
 
-      {standalone ? (
+      {standalone && (pending || submitted || formVisible) ? (
         <Steps
-          steps={["ساخت حساب", "انتخاب صندلی و بارگذاری رسید پرداخت", "تایید مدیر"]}
-          current={pending ? 2 : 1}
+          steps={["انتخاب صندلی", "بارگذاری رسید پرداخت", "تایید مدیر"]}
+          current={pending || submitted ? 2 : step}
           className="mb-4 rounded-xl border border-ink-200 bg-card px-3 py-2.5"
         />
       ) : null}
@@ -683,8 +715,8 @@ export function MembershipPage({
           onDismiss={() => setShowWelcome(false)}
         >
           حساب شما ساخته شد. نام کاربری و رمز عبور پیش‌فرض شما کد ملی‌تان است؛
-          برای امنیت بیشتر از بخش «پروفایل» رمز را عوض کنید. حالا صندلی و
-          رسید پرداخت را ثبت کنید.
+          برای امنیت بیشتر از بخش «پروفایل» رمز را عوض کنید. حالا صندلی و رسید
+          پرداخت را ثبت کنید.
         </Alert>
       ) : null}
 
@@ -700,7 +732,11 @@ export function MembershipPage({
       ) : null}
 
       {success ? (
-        <Toast key={`membership-success-${success.id}`} tone="success" position="bottom-left">
+        <Toast
+          key={`membership-success-${success.id}`}
+          tone="success"
+          position="bottom-left"
+        >
           {success.text}
         </Toast>
       ) : null}
@@ -708,7 +744,12 @@ export function MembershipPage({
       {error &&
       error !== DISABLED_HALL_MESSAGE &&
       error !== SEAT_NOT_ALLOWED_MESSAGE ? (
-        <Toast key={errorToastKey ?? error} tone="error" position="bottom-left" autoHideMs={7000}>
+        <Toast
+          key={errorToastKey ?? error}
+          tone="error"
+          position="bottom-left"
+          autoHideMs={7000}
+        >
           {error}
         </Toast>
       ) : null}
@@ -751,13 +792,18 @@ export function MembershipPage({
             title="درخواست ثبت شد"
             description="درخواست شما در صف بررسی مدیر قرار گرفت."
             icon="check-circle"
-            action={<Badge tone="green" dot>ثبت شده</Badge>}
+            action={
+              <Badge tone="green" dot>
+                ثبت شده
+              </Badge>
+            }
           />
           <div className="space-y-4 p-4 sm:p-5">
             <div className="flex items-start gap-2.5 rounded-xl border border-success-200 bg-success-50 px-3.5 py-3 text-xs leading-6 text-success-800">
               <Icon name="check-circle" className="mt-0.5 h-4 w-4 shrink-0" />
               <p>
-                صندلی {toPersianDigits(submitted.seatNo)} — {submitted.hall ?? "سالن نامشخص"} برای بررسی به مدیر ارسال شد.
+                صندلی {toPersianDigits(submitted.seatNo)} —{" "}
+                {submitted.hall ?? "سالن نامشخص"} برای بررسی به مدیر ارسال شد.
               </p>
             </div>
             <MembershipTimeline />
@@ -780,7 +826,11 @@ export function MembershipPage({
             title="درخواست در انتظار بررسی"
             description="پس از بررسی مدیر، نتیجه در همین صفحه نمایش داده می‌شود."
             icon="clock"
-            action={<Badge tone="amber" dot>در انتظار</Badge>}
+            action={
+              <Badge tone="amber" dot>
+                در انتظار
+              </Badge>
+            }
           />
           <div className="space-y-4 p-4 sm:p-5">
             <MembershipTimeline />
@@ -806,7 +856,8 @@ export function MembershipPage({
                 لغو درخواست
               </DangerHoverButton>
             </div>
-          </div>        </Card>
+          </div>{" "}
+        </Card>
       ) : formVisible ? (
         <div className="mb-4 space-y-4">
           <Card
@@ -814,270 +865,278 @@ export function MembershipPage({
             className="overflow-hidden"
             data-tour-id="membership-main"
           >
-          <CardHeader
-            title="انتخاب صندلی و ارسال رسید"
-            icon="seat"
-          />
-          <form
-            id="membership-form"
-            onSubmit={submitRequest}
-            className="space-y-4 p-4 sm:p-5"
-          >
-            <div
-              className="rounded-xl border border-ink-200 bg-card p-3 sm:p-4"
-              data-tour-id="membership-seats"
-            >
-              <SeatBoard
-                seats={seats}
-                selected={seatNo}
-                hiddenHalls={["olympiad"]}
-                disabledHalls={disabledHalls}
-                fluid
-                onSelect={(value) => {
-                  setSeatNo((current) => (current === value ? null : value));
-                  setClientError(null);
-                }}
-                legend={[
-                  { tone: "empty", label: "آماده انتخاب" },
-                  { tone: "reserved", label: "رزرو شده" },
-                  { tone: "selected", label: "انتخاب شما" },
-                ]}
-              />
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field
-                label="شماره صندلی"
-                htmlFor="seatNo"
-                required
-                error={
-                  (data && !data.ok ? data.fieldErrors?.seatNo : undefined) ??
-                  (selectedSeatInvalid ||
-                  clientError === SEAT_NOT_ALLOWED_MESSAGE
-                    ? SEAT_NOT_ALLOWED_MESSAGE
-                    : selectedSeatDisabled ||
-                        clientError === DISABLED_HALL_MESSAGE
-                      ? DISABLED_HALL_MESSAGE
-                      : undefined)
-                }
-              >
-                <Input
-                  id="seatNo"
-                  name="seatNo"
-                  type="number"
-                  min={1}
-                  max={MAX_SEAT_NUMBER}
-                  dir="ltr"
-                  className="text-left tabular"
-                  value={seatNo ?? ""}
-                  onChange={(event) => {
-                    const value = Number(event.target.value);
-                    setSeatNo(Number.isFinite(value) && value > 0 ? value : null);
-                    setClientError(null);
-                  }}
-                  required
-                />
-              </Field>
-
-              <Field label="توضیحات (اختیاری)" htmlFor="note">
-                <Input
-                  id="note"
-                  name="note"
-                  value={note}
-                  onChange={(event) => setNote(event.target.value)}
-                  placeholder="مثلا : پرداخت شهریه دی ماه"
-                  maxLength={300}
-                />
-              </Field>
-            </div>
-
-            <div data-tour-id="membership-receipt">
-              <Field
-                label="تصویر رسید پرداخت"
-                htmlFor="receipt"
-                required
-                error={
-                  clientError?.includes("تصویر") || clientError?.includes("حجم")
-                    ? clientError
-                    : data && !data.ok
-                      ? data.fieldErrors?.receipt
-                      : undefined
-                }
-                hint="JPG، PNG یا WebP — حداکثر ۱ مگابایت (تصویرهای بزرگ در مرورگر فشرده می‌شوند)"
-              >
-                <div
-                  onDragOver={(event) => {
-                    event.preventDefault();
-                    if (!compressing && !busy) setDragging(true);
-                  }}
-                  onDragLeave={() => setDragging(false)}
-                  onDrop={onDrop}
-                  className={`rounded-xl border border-dashed p-2 transition ${
-                    dragging
-                      ? "border-brand-500 bg-brand-50"
-                      : "border-ink-300 bg-ink-50/60"
-                  }`}
-                >
-                  <input
-                    ref={fileInputRef}
-                    id="receipt"
-                    name="receipt"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={onFileChange}
-                    className="sr-only"
-                  />
-                  {!preview ? (
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={compressing || busy}
-                      className="flex w-full flex-col items-center gap-1.5 rounded-lg px-3 py-4 text-center transition-colors hover:bg-ink-50 disabled:opacity-60"
-                    >
-                      <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-100 text-brand-700">
-                        <Icon name="clipboard" className="h-4.5 w-4.5" />
-                      </span>
-                      <span className="text-xs font-bold text-ink-700">
-                        انتخاب تصویر رسید
-                      </span>
-                      <span className="text-[0.625rem] text-ink-500">
-                        برای انتخاب کلیک کنید یا فایل را اینجا رها کنید.
-                      </span>
-                    </button>
-                  ) : null}
-                </div>
-              </Field>
-            </div>
-
-            {compressing ? (
-              <Progress
-                value={compressionProgress}
-                label="در حال فشرده‌سازی تصویر…"
-                showValue
-                size="sm"
-                className="mt-2"
-              />
-            ) : null}
-
-            {preview ? (
-              <div className="flex items-start gap-3 rounded-xl border border-ink-200 bg-card p-2.5">
-                <img
-                  src={preview}
-                  alt="پیش‌نمایش رسید پرداخت"
-                  className="h-24 w-24 rounded-lg object-cover ring-1 ring-ink-200"
-                />
-                <div className="min-w-0 text-[0.6875rem] text-ink-600">
-                  <p className="truncate font-bold text-ink-800">{file?.name}</p>
-                  <p className="mt-1 tabular">
-                    {toPersianDigits(Math.ceil((file?.size ?? 0) / 1024))} کیلوبایت
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-3">
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={compressing || busy}
-                      className="text-[0.625rem] font-bold text-brand-700 hover:underline disabled:opacity-50"
-                    >
-                      جایگزینی رسید
-                    </button>
-                    <button
-                      type="button"
-                      onClick={clearFile}
-                      disabled={compressing || busy}
-                      className="text-[0.625rem] font-bold text-danger-600 hover:underline disabled:opacity-50"
-                    >
-                      حذف رسید
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ) : null}
-
-          </form>
-        </Card>
-
-        <Card className="overflow-hidden">
-          <CardHeader title="خلاصه درخواست" icon="clipboard" />
-          <div className="space-y-3 p-4 sm:p-5">
-            <InfoItem
-              label="صندلی انتخابی"
-              value={seatNo ? toPersianDigits(seatNo) : "انتخاب نشده"}
-            />
-            <InfoItem label="سالن" value={hallName ?? "—"} />
-            <InfoItem
-              label="رسید پرداخت"
-              value={file ? "پیوست شده" : "پیوست نشده"}
-            />
-            <Button
-              type="submit"
-              form="membership-form"
-              size="lg"
-              className="w-full"
-              loading={busy || compressing}
-              disabled={
-                compressing ||
-                !file ||
-                !seatNo ||
-                selectedSeatDisabled ||
-                selectedSeatInvalid
+            <CardHeader
+              title={step === 0 ? "انتخاب صندلی" : "بارگذاری رسید پرداخت"}
+              description={
+                step === 0
+                  ? "صندلی مورد نظر را از نقشه سالن انتخاب کنید یا شماره آن را وارد کنید."
+                  : "تصویر رسید پرداخت را بارگذاری کنید و درخواست را برای بررسی ارسال نمایید."
               }
-              icon="check"
+              icon={step === 0 ? "seat" : "clipboard"}
+              action={
+                <Badge tone="brand">
+                  {step === 0 ? "مرحله ۱ از ۳" : "مرحله ۲ از ۳"}
+                </Badge>
+              }
+            />
+            <form
+              id="membership-form"
+              onSubmit={step === 0 ? nextStep : submitRequest}
+              className="space-y-4 p-4 sm:p-5"
             >
-              ارسال درخواست برای بررسی
-            </Button>
-          </div>
-        </Card>
-      </div>
-    ) : null}
+              {step === 0 ? (
+                <>
+                  <div
+                    className="rounded-xl border border-ink-200 bg-card p-3 sm:p-4"
+                    data-tour-id="membership-seats"
+                  >
+                    <SeatBoard
+                      seats={seats}
+                      selected={seatNo}
+                      hiddenHalls={["olympiad"]}
+                      disabledHalls={disabledHalls}
+                      fluid
+                      onSelect={(value) => {
+                        setSeatNo((current) =>
+                          current === value ? null : value,
+                        );
+                        setClientError(null);
+                      }}
+                      legend={[
+                        { tone: "empty", label: "آماده انتخاب" },
+                        { tone: "reserved", label: "رزرو شده" },
+                        { tone: "selected", label: "انتخاب شما" },
+                      ]}
+                    />
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field
+                      label="شماره صندلی"
+                      htmlFor="seatNo"
+                      required
+                      error={
+                        (data && !data.ok
+                          ? data.fieldErrors?.seatNo
+                          : undefined) ??
+                        (selectedSeatInvalid ||
+                        clientError === SEAT_NOT_ALLOWED_MESSAGE
+                          ? SEAT_NOT_ALLOWED_MESSAGE
+                          : selectedSeatDisabled ||
+                              clientError === DISABLED_HALL_MESSAGE
+                            ? DISABLED_HALL_MESSAGE
+                            : undefined)
+                      }
+                    >
+                      <Input
+                        id="seatNo"
+                        name="seatNo"
+                        type="number"
+                        min={1}
+                        max={MAX_SEAT_NUMBER}
+                        dir="ltr"
+                        className="text-left tabular"
+                        value={seatNo ?? ""}
+                        onChange={(event) => {
+                          const value = Number(event.target.value);
+                          setSeatNo(
+                            Number.isFinite(value) && value > 0 ? value : null,
+                          );
+                          setClientError(null);
+                        }}
+                        required
+                      />
+                    </Field>
+
+                    <Field label="توضیحات (اختیاری)" htmlFor="note">
+                      <Input
+                        id="note"
+                        name="note"
+                        value={note}
+                        onChange={(event) => setNote(event.target.value)}
+                        placeholder="مثلا : پرداخت شهریه دی ماه"
+                        maxLength={300}
+                      />
+                    </Field>
+                  </div>
+
+                  <div className="flex justify-end border-t border-ink-100 pt-4">
+                    <Button
+                      type="submit"
+                      size="lg"
+                      icon="chevron-left"
+                      disabled={
+                        !seatNo || selectedSeatDisabled || selectedSeatInvalid
+                      }
+                    >
+                      ادامه و بارگذاری رسید پرداخت
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <InfoItem
+                      label="صندلی انتخابی"
+                      value={seatNo ? toPersianDigits(seatNo) : "انتخاب نشده"}
+                    />
+                    <InfoItem label="سالن" value={hallName ?? "—"} />
+                  </div>
+                  {note ? (
+                    <p className="rounded-xl bg-ink-50 px-3 py-2 text-[0.6875rem] leading-5 text-ink-600">
+                      توضیحات شما: {note}
+                    </p>
+                  ) : null}
+
+                  <div data-tour-id="membership-receipt">
+                    <Field
+                      label="تصویر رسید پرداخت"
+                      htmlFor="receipt"
+                      required
+                      error={
+                        clientError?.includes("تصویر") ||
+                        clientError?.includes("حجم")
+                          ? clientError
+                          : data && !data.ok
+                            ? data.fieldErrors?.receipt
+                            : undefined
+                      }
+                      hint="JPG، PNG یا WebP — حداکثر ۱ مگابایت (تصویرهای بزرگ در مرورگر فشرده می‌شوند)"
+                    >
+                      <div
+                        onDragOver={(event) => {
+                          event.preventDefault();
+                          if (!compressing && !busy) setDragging(true);
+                        }}
+                        onDragLeave={() => setDragging(false)}
+                        onDrop={onDrop}
+                        className={`rounded-xl border border-dashed p-2 transition ${
+                          dragging
+                            ? "border-brand-500 bg-brand-50"
+                            : "border-ink-300 bg-ink-50/60"
+                        }`}
+                      >
+                        <input
+                          ref={fileInputRef}
+                          id="receipt"
+                          name="receipt"
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={onFileChange}
+                          className="sr-only"
+                        />
+                        {!preview ? (
+                          <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={compressing || busy}
+                            className="flex w-full flex-col items-center gap-1.5 rounded-lg px-3 py-4 text-center transition-colors hover:bg-ink-50 disabled:opacity-60"
+                          >
+                            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-100 text-brand-700">
+                              <Icon name="clipboard" className="h-4.5 w-4.5" />
+                            </span>
+                            <span className="text-xs font-bold text-ink-700">
+                              انتخاب تصویر رسید
+                            </span>
+                            <span className="text-[0.625rem] text-ink-500">
+                              برای انتخاب کلیک کنید یا فایل را اینجا رها کنید.
+                            </span>
+                          </button>
+                        ) : null}
+                      </div>
+                    </Field>
+                  </div>
+
+                  {compressing ? (
+                    <Progress
+                      value={compressionProgress}
+                      label="در حال فشرده‌سازی تصویر…"
+                      showValue
+                      size="sm"
+                      className="mt-2"
+                    />
+                  ) : null}
+
+                  {preview ? (
+                    <div className="flex items-start gap-3 rounded-xl border border-ink-200 bg-card p-2.5">
+                      <img
+                        src={preview}
+                        alt="پیش‌نمایش رسید پرداخت"
+                        className="h-24 w-24 rounded-lg object-cover ring-1 ring-ink-200"
+                      />
+                      <div className="min-w-0 text-[0.6875rem] text-ink-600">
+                        <p className="truncate font-bold text-ink-800">
+                          {file?.name}
+                        </p>
+                        <p className="mt-1 tabular">
+                          {toPersianDigits(Math.ceil((file?.size ?? 0) / 1024))}{" "}
+                          کیلوبایت
+                        </p>
+                        <div className="mt-2 flex flex-wrap gap-3">
+                          <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={compressing || busy}
+                            className="text-[0.625rem] font-bold text-brand-700 hover:underline disabled:opacity-50"
+                          >
+                            جایگزینی رسید
+                          </button>
+                          <button
+                            type="button"
+                            onClick={clearFile}
+                            disabled={compressing || busy}
+                            className="text-[0.625rem] font-bold text-danger-600 hover:underline disabled:opacity-50"
+                          >
+                            حذف رسید
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  <p className="rounded-xl border border-warning-200 bg-warning-50 px-3 py-2.5 text-[0.6875rem] leading-6 text-warning-800">
+                    پس از ارسال، درخواست در وضعیت «در انتظار بررسی» قرار می‌گیرد
+                    و تا تایید مدیر، عضویت فعال و صندلی قابل استفاده نمی‌شود.
+                  </p>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-100 pt-4">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      icon="arrow-right"
+                      disabled={busy || compressing}
+                      onClick={() => showStep(0)}
+                    >
+                      بازگشت به انتخاب صندلی
+                    </Button>
+                    <Button
+                      type="submit"
+                      size="lg"
+                      loading={busy || compressing}
+                      disabled={
+                        compressing ||
+                        !file ||
+                        !seatNo ||
+                        selectedSeatDisabled ||
+                        selectedSeatInvalid
+                      }
+                      icon="check"
+                    >
+                      ارسال درخواست برای بررسی
+                    </Button>
+                  </div>
+                </>
+              )}
+            </form>
+          </Card>
+        </div>
+      ) : null}
 
       {standalone && requests.length > 0 ? (
         <div className="mb-4">{historyCard}</div>
       ) : null}
 
       {!standalone ? historyCard : null}
-
-      <ConfirmDialog
-        open={reviewOpen}
-        onClose={() => {
-          if (!busy) setReviewOpen(false);
-        }}
-        title="بازبینی درخواست"
-        description="پیش از ارسال، صندلی و رسید پرداخت را یک بار بررسی کنید."
-        confirmLabel="ارسال برای بررسی"
-        onConfirm={sendRequest}
-        loading={busy}
-      >
-        <div className="space-y-3">
-          <div className="grid gap-2 sm:grid-cols-2">
-            <InfoItem
-              label="صندلی درخواستی"
-              value={seatNo ? toPersianDigits(seatNo) : "—"}
-            />
-            <InfoItem label="سالن" value={hallName ?? "—"} />
-          </div>
-          {note ? (
-            <p className="rounded-xl bg-ink-50 px-3 py-2 text-[0.6875rem] leading-5 text-ink-600">
-              توضیحات شما: {note}
-            </p>
-          ) : null}
-          {preview ? (
-            <div className="flex items-center gap-3 rounded-xl border border-ink-200 bg-card p-2.5">
-              <img
-                src={preview}
-                alt="پیش‌نمایش رسید پرداخت"
-                className="h-16 w-16 rounded-lg object-cover ring-1 ring-ink-200"
-              />
-              <p className="text-[0.6875rem] leading-5 text-ink-600">
-                تصویر رسید پرداخت پیوست شده است.
-              </p>
-            </div>
-          ) : null}
-          <p className="rounded-xl border border-warning-200 bg-warning-50 px-3 py-2.5 text-[0.6875rem] leading-6 text-warning-800">
-            پس از ارسال، درخواست در وضعیت «در انتظار بررسی» قرار می‌گیرد و تا
-            تایید مدیر، عضویت فعال و صندلی قابل استفاده نمی‌شود.
-          </p>
-        </div>
-      </ConfirmDialog>
 
       <ConfirmDialog
         open={cancelOpen}
@@ -1139,6 +1198,7 @@ export function MembershipPage({
     >
       {content}
       {mobileLogout}
+      <SupportWidget tickets={supportTickets} action="/apply" />
     </AuthLayout>
   ) : (
     content
@@ -1208,18 +1268,25 @@ function MembershipTimeline() {
     <ol className="space-y-3">
       {steps.map((step, index) => (
         <li key={step.label} className="flex items-start gap-3">
-          <span className={cn(
-            "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[0.625rem] font-bold ring-1 ring-inset",
-            step.state === "done"
-              ? "bg-success-700 text-white ring-success-700"
-              : step.state === "current"
-                ? "bg-warning-100 text-warning-800 ring-warning-300"
-                : "bg-ink-50 text-ink-500 ring-ink-200",
-          )}>
+          <span
+            className={cn(
+              "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[0.625rem] font-bold ring-1 ring-inset",
+              step.state === "done"
+                ? "bg-success-700 text-white ring-success-700"
+                : step.state === "current"
+                  ? "bg-warning-100 text-warning-800 ring-warning-300"
+                  : "bg-ink-50 text-ink-500 ring-ink-200",
+            )}
+          >
             <span aria-hidden="true">{index + 1}</span>
           </span>
           <div className="min-w-0">
-            <p className={cn("text-xs font-bold", step.state === "upcoming" ? "text-ink-500" : "text-ink-800")}>
+            <p
+              className={cn(
+                "text-xs font-bold",
+                step.state === "upcoming" ? "text-ink-500" : "text-ink-800",
+              )}
+            >
               {step.label}
             </p>
             <p className="mt-0.5 text-[0.6875rem] leading-5 text-ink-500">

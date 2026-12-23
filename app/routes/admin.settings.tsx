@@ -3,11 +3,18 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ChangeEvent,
 } from "react";
 import { Form, useFetcher, useRevalidator } from "react-router";
-import { requireAdmin, mutationGuard, adminMutationLimit, fail, zodFieldErrors } from "~/.server/guards";
+import {
+  requireAdmin,
+  mutationGuard,
+  adminMutationLimit,
+  fail,
+  zodFieldErrors,
+} from "~/.server/guards";
 import {
   getSettings,
   saveCampIntro,
@@ -27,6 +34,13 @@ import { campIntroSchema, settingsSchema } from "~/shared/schemas";
 import { TIMEZONE_OPTIONS, WORK_DAYS } from "~/shared/constants";
 import { SEAT_HALLS, isHallId, type HallId } from "~/shared/seat-layout";
 import { toPersianDigits } from "~/shared/persian";
+import {
+  ORG_LOGO_ACCEPTED_TYPES,
+  ORG_LOGO_INPUT_MAX_BYTES,
+  ORG_LOGO_MAX_DATA_URL,
+  ORG_LOGO_MAX_DIMENSION,
+  isOrgLogoDataUrl,
+} from "~/shared/org-logo";
 import {
   CAMP_GALLERY_ASPECT,
   CAMP_GALLERY_MAX_DATA_URL,
@@ -199,6 +213,103 @@ async function fileToSixteenNineDataUrl(file: File): Promise<string> {
   }
 }
 
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") resolve(reader.result);
+      else reject(new Error("reader"));
+    };
+    reader.onerror = () => reject(new Error("reader-error"));
+    reader.readAsDataURL(file);
+  });
+}
+
+/**
+ * Resizes and compresses an uploaded organisation logo before it is posted
+ * with the settings form. Small SVGs keep their vector source; raster images
+ * are downscaled to a sensible logo size and encoded as WebP (falling back to
+ * PNG) until the data URL fits under the settings budget.
+ */
+async function fileToOrgLogoDataUrl(
+  file: File,
+  onProgress?: (value: number) => void,
+): Promise<string> {
+  if (!(ORG_LOGO_ACCEPTED_TYPES as readonly string[]).includes(file.type)) {
+    throw new Error("image-type");
+  }
+  if (file.size > ORG_LOGO_INPUT_MAX_BYTES) {
+    throw new Error("image-too-large");
+  }
+  if (file.type === "image/svg+xml") {
+    const raw = await readFileAsDataUrl(file);
+    if (isOrgLogoDataUrl(raw)) {
+      onProgress?.(100);
+      return raw;
+    }
+  }
+
+  onProgress?.(20);
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const element = new Image();
+      element.onload = () => resolve(element);
+      element.onerror = () => reject(new Error("image-load"));
+      element.src = objectUrl;
+    });
+    const sourceWidth = image.naturalWidth || image.width;
+    const sourceHeight = image.naturalHeight || image.height;
+    if (!sourceWidth || !sourceHeight) throw new Error("image-size");
+    onProgress?.(55);
+
+    const scale = Math.min(
+      1,
+      ORG_LOGO_MAX_DIMENSION / Math.max(sourceWidth, sourceHeight),
+    );
+    const baseWidth = Math.max(1, Math.round(sourceWidth * scale));
+    const baseHeight = Math.max(1, Math.round(sourceHeight * scale));
+
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("canvas");
+
+    let supportsWebp = false;
+    for (const factor of [1, 0.8, 0.65, 0.5, 0.4, 0.3, 0.2]) {
+      const width = Math.max(1, Math.round(baseWidth * factor));
+      const height = Math.max(1, Math.round(baseHeight * factor));
+      canvas.width = width;
+      canvas.height = height;
+      context.clearRect(0, 0, width, height);
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = "high";
+      context.drawImage(image, 0, 0, width, height);
+      onProgress?.(75);
+
+      if (!supportsWebp) {
+        supportsWebp = canvas
+          .toDataURL("image/webp", 0.8)
+          .startsWith("data:image/webp");
+      }
+      const qualities = supportsWebp
+        ? [0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.32]
+        : [1];
+      for (const quality of qualities) {
+        const candidate = supportsWebp
+          ? canvas.toDataURL("image/webp", quality)
+          : canvas.toDataURL("image/png");
+        if (candidate.length <= ORG_LOGO_MAX_DATA_URL) {
+          onProgress?.(100);
+          return candidate;
+        }
+      }
+    }
+    throw new Error("image-too-large");
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export async function loader({ request }: Route.LoaderArgs) {
   const admin = await requireAdmin(request);
   const [settings, students, counts] = await Promise.all([
@@ -224,16 +335,15 @@ export async function action({ request }: Route.ActionArgs) {
       return fail("حذف دسته‌ای داده‌ها فقط توسط مدیر اصلی امکان‌پذیر است.");
     }
     const kindRaw = String(form.get("kind") ?? "");
-    if (kindRaw !== "payments" && kindRaw !== "attendance" && kindRaw !== "students") {
+    if (
+      kindRaw !== "payments" &&
+      kindRaw !== "attendance" &&
+      kindRaw !== "students"
+    ) {
       return fail("دسته داده انتخاب‌شده معتبر نیست.");
     }
     const studentId = String(form.get("studentId") ?? "") || null;
-    const result = await purgeData(
-      kindRaw as PurgeKind,
-      studentId,
-      admin,
-      ip,
-    );
+    const result = await purgeData(kindRaw as PurgeKind, studentId, admin, ip);
     return result.ok
       ? {
           ok: true as const,
@@ -302,25 +412,37 @@ export async function action({ request }: Route.ActionArgs) {
     ]),
   );
 
-  // Organisation logo: a new upload wins, the checkbox drops the current one,
-  // and otherwise the previously stored data URL is kept as-is.
+  // Organisation logo: a new compressed upload wins, the remove action drops
+  // the current one, and otherwise the previously stored data URL is kept.
   let orgLogo: string | null = null;
   const logoFile = form.get("orgLogo");
+  const logoData = String(form.get("orgLogoData") ?? "").trim();
   if (String(form.get("removeOrgLogo") ?? "") === "on") {
     orgLogo = null;
-  } else if (logoFile instanceof File && logoFile.size > 0) {
-    if (!logoFile.type.startsWith("image/")) {
-      return fail("لوگو باید یک تصویر باشد (PNG، JPEG، SVG یا WebP).");
+  } else if (logoData) {
+    if (!isOrgLogoDataUrl(logoData)) {
+      return fail("فرمت لوگوی سازمان معتبر نیست.");
     }
-    if (logoFile.size > 500_000) {
-      return fail("حجم لوگو نباید بیش از ۵۰۰ کیلوبایت باشد.");
+    if (logoData.length > ORG_LOGO_MAX_DATA_URL) {
+      return fail("حجم لوگو پس از فشرده‌سازی نباید بیش از ۵۰۰ کیلوبایت باشد.");
+    }
+    orgLogo = logoData;
+  } else if (logoFile instanceof File && logoFile.size > 0) {
+    if (
+      !(ORG_LOGO_ACCEPTED_TYPES as readonly string[]).includes(logoFile.type)
+    ) {
+      return fail("لوگو باید یک تصویر باشد (PNG، JPEG، SVG یا WebP).");
     }
     const bytes = new Uint8Array(await logoFile.arrayBuffer());
     let binary = "";
     for (let i = 0; i < bytes.length; i += 0x8000) {
       binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
     }
-    orgLogo = `data:${logoFile.type};base64,${btoa(binary)}`;
+    const rawDataUrl = `data:${logoFile.type};base64,${btoa(binary)}`;
+    if (!isOrgLogoDataUrl(rawDataUrl)) {
+      return fail("حجم لوگو پس از فشرده‌سازی نباید بیش از ۵۰۰ کیلوبایت باشد.");
+    }
+    orgLogo = rawDataUrl;
   } else {
     const existing = String(form.get("orgLogoExisting") ?? "").trim();
     orgLogo = existing || null;
@@ -330,7 +452,8 @@ export async function action({ request }: Route.ActionArgs) {
     campName: form.get("campName"),
     timezone: form.get("timezone"),
     grades,
-    requireAttendanceApproval: String(form.get("requireAttendanceApproval")) === "true",
+    requireAttendanceApproval:
+      String(form.get("requireAttendanceApproval")) === "true",
     studentSessionDays: form.get("studentSessionDays"),
     adminSessionHours: form.get("adminSessionHours"),
     workHours,
@@ -376,12 +499,16 @@ export function meta() {
   return [{ title: "تنظیمات | سرو" }];
 }
 
-export default function AdminSettings({ loaderData, actionData }: Route.ComponentProps) {
+export default function AdminSettings({
+  loaderData,
+  actionData,
+}: Route.ComponentProps) {
   const { settings, students, counts, isPrimary } = loaderData;
-  const [workDraft, setWorkDraft] = useState<Record<string, { start: string; end: string }>>(
-    () => draftFromWorkHours(settings.workHours),
-  );
-  const fieldErrors = actionData && !actionData.ok ? actionData.fieldErrors : undefined;
+  const [workDraft, setWorkDraft] = useState<
+    Record<string, { start: string; end: string }>
+  >(() => draftFromWorkHours(settings.workHours));
+  const fieldErrors =
+    actionData && !actionData.ok ? actionData.fieldErrors : undefined;
   const [disabledHalls, setDisabledHalls] = useState<HallId[]>(
     () => settings.disabledSeatHalls,
   );
@@ -392,9 +519,14 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
     settings.showPublicAttendance,
   );
   const [showSeats, setShowSeats] = useState(settings.showPublicSeats);
-  const [logoPreview, setLogoPreview] = useState<string | null>(settings.orgLogo);
+  const [logoPreview, setLogoPreview] = useState<string | null>(
+    settings.orgLogo,
+  );
+  const [logoData, setLogoData] = useState<string | null>(null);
+  const [logoError, setLogoError] = useState<string | null>(null);
   const [removeLogo, setRemoveLogo] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const logoInputRef = useRef<HTMLInputElement>(null);
   const [introBoxes, setIntroBoxes] = useState<CampIntroBox[]>(
     () => settings.campIntroBoxes,
   );
@@ -450,6 +582,9 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
     setShowAttendance(settings.showPublicAttendance);
     setShowSeats(settings.showPublicSeats);
     setLogoPreview(settings.orgLogo);
+    setLogoData(null);
+    setLogoError(null);
+    setLogoUploading(false);
     setRemoveLogo(false);
   }, [settingsKey]);
   useEffect(() => {
@@ -469,6 +604,54 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
       setDirty(false);
     }
   }, [actionData]);
+
+  const handleLogoSelect = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setRemoveLogo(false);
+    setLogoError(null);
+    setLogoUploading(true);
+    setLogoProgress(0);
+    try {
+      const data = await fileToOrgLogoDataUrl(file, setLogoProgress);
+      if (!isOrgLogoDataUrl(data)) throw new Error("image-too-large");
+      setLogoPreview(data);
+      setLogoData(data);
+      setLogoProgress(100);
+      markDirty();
+    } catch (error) {
+      setLogoError(
+        error instanceof Error && error.message === "image-too-large"
+          ? "حجم تصویر پس از فشرده‌سازی هنوز زیاد است؛ تصویر ساده‌تری انتخاب کنید."
+          : "خواندن این تصویر ممکن نشد؛ فایل PNG، JPEG، SVG یا WebP انتخاب کنید.",
+      );
+    } finally {
+      setLogoUploading(false);
+    }
+  };
+
+  const removeNewLogo = () => {
+    setLogoData(null);
+    setLogoPreview(settings.orgLogo);
+    setLogoError(null);
+    setRemoveLogo(false);
+    if (logoInputRef.current) logoInputRef.current.value = "";
+    markDirty();
+  };
+
+  const markLogoForRemoval = () => {
+    setRemoveLogo(true);
+    setLogoData(null);
+    setLogoError(null);
+    if (logoInputRef.current) logoInputRef.current.value = "";
+    markDirty();
+  };
+
+  const undoRemoveLogo = () => {
+    setRemoveLogo(false);
+    markDirty();
+  };
 
   const updateIntroBox = (
     id: string,
@@ -508,9 +691,7 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
 
   const updateGalleryCaption = (id: string, caption: string) => {
     setGallery((current) =>
-      current.map((image) =>
-        image.id === id ? { ...image, caption } : image,
-      ),
+      current.map((image) => (image.id === id ? { ...image, caption } : image)),
     );
     markIntroDirty();
   };
@@ -532,7 +713,10 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
     markIntroDirty();
   };
 
-  const galleryRemaining = Math.max(0, CAMP_GALLERY_MAX_IMAGES - gallery.length);
+  const galleryRemaining = Math.max(
+    0,
+    CAMP_GALLERY_MAX_IMAGES - gallery.length,
+  );
 
   const openGalleryModal = () => {
     setGalleryError(null);
@@ -550,7 +734,9 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
       return;
     }
     setGalleryError(null);
-    setModalFiles((current) => [...current, ...incoming].slice(0, galleryRemaining));
+    setModalFiles((current) =>
+      [...current, ...incoming].slice(0, galleryRemaining),
+    );
   };
 
   const submitGalleryUpload = async () => {
@@ -601,9 +787,16 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
       <PageHeader title="تنظیمات سامانه" />
 
       {actionData?.ok ? (
-        <Toast key={toastKey(actionData)} tone="success">{actionData.message}</Toast>
+        <Toast key={toastKey(actionData)} tone="success">
+          {actionData.message}
+        </Toast>
       ) : actionData && !actionData.ok ? (
-        <Toast key={toastKey(actionData)} tone="error" position="bottom-left" autoHideMs={7000}>
+        <Toast
+          key={toastKey(actionData)}
+          tone="error"
+          position="bottom-left"
+          autoHideMs={7000}
+        >
           {actionData.error}
         </Toast>
       ) : null}
@@ -649,7 +842,12 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
           <Card className="overflow-hidden">
             <CardHeader title="مشخصات سامانه" icon="home" />
             <div className="space-y-3.5 p-4 sm:p-5">
-              <Field label="نام سامانه" htmlFor="campName" required error={fieldErrors?.campName}>
+              <Field
+                label="نام سامانه"
+                htmlFor="campName"
+                required
+                error={fieldErrors?.campName}
+              >
                 <Input
                   id="campName"
                   name="campName"
@@ -665,7 +863,11 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
                 error={fieldErrors?.timezone}
                 hint="تاریخ و ساعت سرور بر اساس این منطقه محاسبه می‌شود."
               >
-                <Select id="timezone" name="timezone" defaultValue={settings.timezone}>
+                <Select
+                  id="timezone"
+                  name="timezone"
+                  defaultValue={settings.timezone}
+                >
                   {TIMEZONE_OPTIONS.map((zone) => (
                     <option key={zone} value={zone}>
                       {zone}
@@ -712,47 +914,33 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
                   <Field
                     label="لوگوی سازمان"
                     htmlFor="orgLogo"
-                    hint="PNG، JPEG، SVG یا WebP، حداکثر ۵۰۰ کیلوبایت."
+                    hint="PNG، JPEG، SVG یا WebP؛ تصویر به‌طور خودکار فشرده و برای کارت عضویت آماده می‌شود."
                   >
                     <input
+                      ref={logoInputRef}
                       id="orgLogo"
-                      name="orgLogo"
                       type="file"
-                      accept="image/png,image/jpeg,image/svg+xml,image/webp"
-                      onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        if (!file) return;
-                        setRemoveLogo(false);
-                        setLogoUploading(true);
-                        setLogoProgress(0);
-                        const reader = new FileReader();
-                        reader.onprogress = (progress) => {
-                          if (progress.lengthComputable) {
-                            setLogoProgress(
-                              Math.round((progress.loaded / progress.total) * 100),
-                            );
-                          }
-                        };
-                        reader.onload = () => {
-                          if (typeof reader.result === "string") {
-                            setLogoPreview(reader.result);
-                          }
-                          setLogoProgress(100);
-                          setLogoUploading(false);
-                        };
-                        reader.onerror = () => setLogoUploading(false);
-                        reader.readAsDataURL(file);
-                      }}
-                      className="block w-full text-[0.6875rem] text-ink-600 file:me-3 file:rounded-lg file:border file:border-ink-200 file:bg-card file:px-3 file:py-2 file:text-[0.6875rem] file:font-semibold file:text-ink-700 hover:file:bg-ink-50"
+                      accept={ORG_LOGO_ACCEPTED_TYPES.join(",")}
+                      onChange={handleLogoSelect}
+                      disabled={logoUploading}
+                      className="block w-full text-[0.6875rem] text-ink-600 disabled:cursor-wait disabled:opacity-60 file:me-3 file:rounded-lg file:border file:border-ink-200 file:bg-card file:px-3 file:py-2 file:text-[0.6875rem] file:font-semibold file:text-ink-700 hover:file:bg-ink-50"
                     />
                     {logoUploading ? (
                       <Progress
                         value={logoProgress}
-                        label="در حال خواندن لوگو…"
+                        label="در حال فشرده‌سازی لوگو…"
                         showValue
                         size="sm"
                         className="mt-2"
                       />
+                    ) : null}
+                    {logoError ? (
+                      <p
+                        role="alert"
+                        className="mt-1.5 text-[0.6875rem] font-medium text-danger-600"
+                      >
+                        {logoError}
+                      </p>
                     ) : null}
                   </Field>
                   <div className="rounded-xl border border-ink-200 bg-ink-50/60 p-3">
@@ -769,9 +957,16 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
                           />
                         </span>
                         <div className="min-w-0 text-[0.6875rem] leading-5 text-ink-500">
-                          <p className="font-semibold text-ink-700">لوگوی سازمان</p>
+                          <p className="font-semibold text-ink-700">
+                            لوگوی سازمان
+                          </p>
                           <p>در گوشهٔ چپ کارت عضویت نمایش داده می‌شود.</p>
-                          {logoPreview !== settings.orgLogo ? (
+                          {logoData ? (
+                            <p className="mt-0.5 font-semibold text-brand-700">
+                              تصویر جدید — فشرده‌سازی شد و پس از ذخیره اعمال
+                              می‌شود.
+                            </p>
+                          ) : logoPreview !== settings.orgLogo ? (
                             <p className="mt-0.5 font-semibold text-brand-700">
                               تصویر جدید — پس از ذخیره اعمال می‌شود.
                             </p>
@@ -786,18 +981,51 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
                       </div>
                     )}
                   </div>
-                  {settings.orgLogo ? (
-                    <label className="flex cursor-pointer items-center gap-2 text-[0.6875rem] text-ink-600">
-                      <input
-                        type="checkbox"
-                        name="removeOrgLogo"
-                        checked={removeLogo}
-                        onChange={(event) => setRemoveLogo(event.target.checked)}
-                        className="h-4 w-4 accent-brand-600"
-                      />
-                      حذف لوگوی فعلی
-                    </label>
-                  ) : null}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {logoData ? (
+                      <DangerHoverButton
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="text-danger-600"
+                        onClick={removeNewLogo}
+                      >
+                        <Icon name="trash" className="h-4 w-4" />
+                        حذف تصویر جدید
+                      </DangerHoverButton>
+                    ) : settings.orgLogo && !removeLogo ? (
+                      <DangerHoverButton
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="text-danger-600"
+                        onClick={markLogoForRemoval}
+                      >
+                        <Icon name="trash" className="h-4 w-4" />
+                        حذف لوگوی فعلی
+                      </DangerHoverButton>
+                    ) : null}
+                    {removeLogo && settings.orgLogo ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={undoRemoveLogo}
+                      >
+                        بازگردانی لوگوی فعلی
+                      </Button>
+                    ) : null}
+                  </div>
+                  <input
+                    type="hidden"
+                    name="removeOrgLogo"
+                    value={removeLogo ? "on" : ""}
+                  />
+                  <input
+                    type="hidden"
+                    name="orgLogoData"
+                    value={logoData ?? ""}
+                  />
                   <input
                     type="hidden"
                     name="orgLogoExisting"
@@ -810,10 +1038,7 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
         </div>
 
         <div className="flex flex-col gap-4">
-          <Card
-            className="shrink-0"
-            data-tour-id="settings-halls"
-          >
+          <Card className="shrink-0" data-tour-id="settings-halls">
             <CardHeader
               title="دسترسی سالن‌ها"
               description="با غیر فعال کردن هر یک از سالن ها، انتخاب صندلی در آنها غیرفعال می شود."
@@ -901,7 +1126,10 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
             </div>
           </Card>
 
-          <Card className="overflow-hidden" data-tour-id="settings-approval">
+          <Card
+            className="shrink-0 overflow-hidden"
+            data-tour-id="settings-approval"
+          >
             <CardHeader title="امنیت و نشست‌ها" icon="shield" />
             <div className="border-b border-ink-100 px-4 py-3 sm:px-5">
               {/* The action reads `=== "true"`, so the value travels in its own
@@ -923,8 +1151,13 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
                   aria-label="الزام تایید ورود و خروج توسط مدیر"
                 />
                 <div className="min-w-0">
-                  <span className="block font-bold text-ink-800">الزام تایید ورود و خروج توسط مدیر</span>
-                  <span className="mt-1 block leading-5 text-ink-500">ورود و خروج اعضا تا زمان بررسی مدیر، نهایی و در فهرست حاضران نمایش داده نمی‌شود.</span>
+                  <span className="block font-bold text-ink-800">
+                    الزام تایید ورود و خروج توسط مدیر
+                  </span>
+                  <span className="mt-1 block leading-5 text-ink-500">
+                    ورود و خروج اعضا تا زمان بررسی مدیر، نهایی و در فهرست حاضران
+                    نمایش داده نمی‌شود.
+                  </span>
                 </div>
               </div>
             </div>
@@ -964,14 +1197,21 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
             </div>
           </Card>
 
-          <Card className="overflow-hidden" data-tour-id="settings-public">
+          <Card
+            className="shrink-0 overflow-hidden"
+            data-tour-id="settings-public"
+          >
             <CardHeader
               title="صفحه عمومی"
               description="نمایش یا پنهان‌کردن بخش‌های صفحه اصلی برای همه بازدیدکنندگان"
               icon="eye"
             />
             <div className="divide-y divide-ink-100">
-              <input type="hidden" name="showPublicAttendance" value={showAttendance ? "true" : "false"} />
+              <input
+                type="hidden"
+                name="showPublicAttendance"
+                value={showAttendance ? "true" : "false"}
+              />
               <div className="flex items-start gap-3 px-4 py-3.5 text-xs sm:px-5">
                 <GooSwitch
                   checked={showAttendance}
@@ -984,14 +1224,20 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
                   aria-label="نمایش فهرست حاضرین امروز در صفحه اصلی"
                 />
                 <div className="min-w-0">
-                  <span className="block font-bold text-ink-800">فهرست حاضرین امروز</span>
+                  <span className="block font-bold text-ink-800">
+                    فهرست حاضرین امروز
+                  </span>
                   <span className="mt-1 block leading-5 text-ink-500">
                     فهرست اعضایی که امروز ورود تاییدشده دارند در صفحه اصلی نمایش
                     داده می‌شود.
                   </span>
                 </div>
               </div>
-              <input type="hidden" name="showPublicSeats" value={showSeats ? "true" : "false"} />
+              <input
+                type="hidden"
+                name="showPublicSeats"
+                value={showSeats ? "true" : "false"}
+              />
               <div className="flex items-start gap-3 px-4 py-3.5 text-xs sm:px-5">
                 <GooSwitch
                   checked={showSeats}
@@ -1004,7 +1250,9 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
                   aria-label="نمایش چیدمان صندلی‌های سالن در صفحه اصلی"
                 />
                 <div className="min-w-0">
-                  <span className="block font-bold text-ink-800">چیدمان صندلی‌های سالن</span>
+                  <span className="block font-bold text-ink-800">
+                    چیدمان صندلی‌های سالن
+                  </span>
                   <span className="mt-1 block leading-5 text-ink-500">
                     نقشه صندلی‌ها و وضعیت حاضر/رزرو آن‌ها در صفحه اصلی نمایش
                     داده می‌شود.
@@ -1015,67 +1263,67 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
           </Card>
         </div>
 
-        <Card className="overflow-hidden lg:col-span-2" data-tour-id="settings-workhours">
-            <CardHeader
-              title="ساعت کاری"
-              icon="clock"
-            />
-            <div className="divide-y divide-ink-100">
-              {WORK_DAYS.map((day) => {
-                const value = settings.workHours[day.key];
-                return (
-                  <div
-                    key={day.key}
-                    className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5"
-                  >
-                    <label className="flex min-w-24 items-center gap-2 text-xs font-bold text-ink-800">
-                      <input
-                        type="checkbox"
-                        name={`wh_${day.key}_enabled`}
-                        defaultChecked={value?.enabled}
-                        className="h-4 w-4 accent-brand-600"
-                      />
-                      {day.label}
-                    </label>
-                    <span className="text-[0.6875rem] text-ink-500">از</span>
-                    <TimeInput24
-                      name={`wh_${day.key}_start`}
-                      value={workDraft[day.key].start}
-                      onChange={(next) =>
-                        setWorkDraft((draft) => ({
-                          ...draft,
-                          [day.key]: { ...draft[day.key], start: next },
-                        }))
-                      }
-                      ariaLabel={`${day.label} — شروع`}
+        <Card
+          className="overflow-hidden lg:col-span-2"
+          data-tour-id="settings-workhours"
+        >
+          <CardHeader title="ساعت کاری" icon="clock" />
+          <div className="divide-y divide-ink-100">
+            {WORK_DAYS.map((day) => {
+              const value = settings.workHours[day.key];
+              return (
+                <div
+                  key={day.key}
+                  className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5"
+                >
+                  <label className="flex min-w-24 items-center gap-2 text-xs font-bold text-ink-800">
+                    <input
+                      type="checkbox"
+                      name={`wh_${day.key}_enabled`}
+                      defaultChecked={value?.enabled}
+                      className="h-4 w-4 accent-brand-600"
                     />
-                    <span className="text-[0.6875rem] text-ink-500">تا</span>
-                    <TimeInput24
-                      name={`wh_${day.key}_end`}
-                      value={workDraft[day.key].end}
-                      onChange={(next) =>
-                        setWorkDraft((draft) => ({
-                          ...draft,
-                          [day.key]: { ...draft[day.key], end: next },
-                        }))
-                      }
-                      ariaLabel={`${day.label} — پایان`}
-                    />
-                    <span className="ms-auto text-[0.625rem] text-ink-500">
-                      {value?.enabled
-                        ? "روز فعال — ثبت عضو مجاز است"
-                        : "روز غیرفعال — ثبت عضو بسته است"}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-            {fieldErrors?.workHours ? (
-              <p className="border-t border-danger-100 bg-danger-50 px-4 py-2 text-[0.6875rem] font-medium text-danger-700">
-                {fieldErrors.workHours}
-              </p>
-            ) : null}
-          </Card>
+                    {day.label}
+                  </label>
+                  <span className="text-[0.6875rem] text-ink-500">از</span>
+                  <TimeInput24
+                    name={`wh_${day.key}_start`}
+                    value={workDraft[day.key].start}
+                    onChange={(next) =>
+                      setWorkDraft((draft) => ({
+                        ...draft,
+                        [day.key]: { ...draft[day.key], start: next },
+                      }))
+                    }
+                    ariaLabel={`${day.label} — شروع`}
+                  />
+                  <span className="text-[0.6875rem] text-ink-500">تا</span>
+                  <TimeInput24
+                    name={`wh_${day.key}_end`}
+                    value={workDraft[day.key].end}
+                    onChange={(next) =>
+                      setWorkDraft((draft) => ({
+                        ...draft,
+                        [day.key]: { ...draft[day.key], end: next },
+                      }))
+                    }
+                    ariaLabel={`${day.label} — پایان`}
+                  />
+                  <span className="ms-auto text-[0.625rem] text-ink-500">
+                    {value?.enabled
+                      ? "روز فعال — ثبت عضو مجاز است"
+                      : "روز غیرفعال — ثبت عضو بسته است"}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          {fieldErrors?.workHours ? (
+            <p className="border-t border-danger-100 bg-danger-50 px-4 py-2 text-[0.6875rem] font-medium text-danger-700">
+              {fieldErrors.workHours}
+            </p>
+          ) : null}
+        </Card>
 
         <div className="flex justify-end lg:col-span-2">
           <Button type="submit" icon="check" size="lg">
@@ -1106,13 +1354,17 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="flex items-center gap-2">
-                  <p className="text-xs font-bold text-ink-800">باکس‌های معرفی</p>
+                  <p className="text-xs font-bold text-ink-800">
+                    باکس‌های معرفی
+                  </p>
                   <span className="rounded-full bg-ink-100 px-2 py-0.5 text-[0.625rem] font-bold text-ink-500">
-                    {toPersianDigits(introBoxes.length)} / {toPersianDigits(CAMP_INTRO_MAX_BOXES)}
+                    {toPersianDigits(introBoxes.length)} /{" "}
+                    {toPersianDigits(CAMP_INTRO_MAX_BOXES)}
                   </span>
                 </div>
                 <p className="mt-0.5 text-[0.6875rem] leading-5 text-ink-500">
-                  عنوان و توضیحات را ویرایش کنید؛ با فلش‌های کنار هر باکس ترتیب را عوض کنید. باکس‌های بلندتر در صفحه اصلی عرض بیشتری می‌گیرند.
+                  عنوان و توضیحات را ویرایش کنید؛ با فلش‌های کنار هر باکس ترتیب
+                  را عوض کنید. باکس‌های بلندتر در صفحه اصلی عرض بیشتری می‌گیرند.
                 </p>
               </div>
               <Button
@@ -1216,11 +1468,14 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
                     تصاویر اسلایدر
                   </p>
                   <span className="rounded-full bg-ink-100 px-2 py-0.5 text-[0.625rem] font-bold text-ink-500">
-                    {toPersianDigits(gallery.length)} / {toPersianDigits(CAMP_GALLERY_MAX_IMAGES)}
+                    {toPersianDigits(gallery.length)} /{" "}
+                    {toPersianDigits(CAMP_GALLERY_MAX_IMAGES)}
                   </span>
                 </div>
                 <p className="mt-0.5 text-[0.6875rem] leading-5 text-ink-500">
-                  تصاویر به‌صورت خودکار با نسبت ۱۶:۹ برش داده می‌شوند و در اسلایدر صفحه اصلی نشان داده می‌شوند. ترتیب و توضیح هر تصویر را می‌توانید پایین تغییر دهید.
+                  تصاویر به‌صورت خودکار با نسبت ۱۶:۹ برش داده می‌شوند و در
+                  اسلایدر صفحه اصلی نشان داده می‌شوند. ترتیب و توضیح هر تصویر را
+                  می‌توانید پایین تغییر دهید.
                 </p>
               </div>
               <Button
@@ -1262,7 +1517,9 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
                           <ReorderButtons
                             index={index}
                             count={gallery.length}
-                            onMove={(delta) => moveGalleryImage(image.id, delta)}
+                            onMove={(delta) =>
+                              moveGalleryImage(image.id, delta)
+                            }
                           />
                           <Button
                             type="button"
@@ -1356,7 +1613,11 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
               if (!galleryUploading) setGalleryDragActive(true);
             }}
             onDragLeave={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+              if (
+                !event.currentTarget.contains(
+                  event.relatedTarget as Node | null,
+                )
+              ) {
                 setGalleryDragActive(false);
               }
             }}
@@ -1379,7 +1640,8 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
               تصاویر را اینجا رها کنید
             </p>
             <p className="mt-0.5 text-[0.6875rem] text-ink-500">
-              PNG، JPEG یا WebP — حداکثر {toPersianDigits(galleryRemaining)} تصویر
+              PNG، JPEG یا WebP — حداکثر {toPersianDigits(galleryRemaining)}{" "}
+              تصویر
             </p>
             <label className="mt-3 inline-flex cursor-pointer items-center justify-center rounded-[10px] border border-ink-300 bg-card px-3 py-2 text-[0.6875rem] font-bold text-ink-700 transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-cypress-600">
               <input
@@ -1406,7 +1668,10 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
                   key={`${file.name}-${index}`}
                   className="flex items-center gap-2 text-[0.6875rem] text-ink-700"
                 >
-                  <Icon name="check" className="h-3.5 w-3.5 shrink-0 text-success-600" />
+                  <Icon
+                    name="check"
+                    className="h-3.5 w-3.5 shrink-0 text-success-600"
+                  />
                   <span className="min-w-0 flex-1 truncate font-semibold">
                     {file.name}
                   </span>
@@ -1466,15 +1731,19 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
       </Modal>
 
       <Card className="mt-4 overflow-hidden">
-        <CardHeader
-          title="چاپ و خروجی"
-          icon="printer"
-        />
+        <CardHeader title="چاپ و خروجی" icon="printer" />
         <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">
           <div className="rounded-xl border border-ink-200 p-3">
-            <p className="text-xs font-bold text-ink-800">کارت عضویت اعضای فعال</p>
+            <p className="text-xs font-bold text-ink-800">
+              کارت عضویت اعضای فعال
+            </p>
             <div className="mt-3">
-              <LinkButton to="/admin/cards" icon="printer" variant="outline" size="sm">
+              <LinkButton
+                to="/admin/cards"
+                icon="printer"
+                variant="outline"
+                size="sm"
+              >
                 چاپ کارت عضویت
               </LinkButton>
             </div>
@@ -1482,7 +1751,12 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
           <div className="rounded-xl border border-ink-200 p-3">
             <p className="text-xs font-bold text-ink-800">چینش صندلیها</p>
             <div className="mt-3">
-              <LinkButton to="/admin/seats/print" icon="printer" variant="outline" size="sm">
+              <LinkButton
+                to="/admin/seats/print"
+                icon="printer"
+                variant="outline"
+                size="sm"
+              >
                 چاپ چینش صندلیها
               </LinkButton>
             </div>
@@ -1505,16 +1779,37 @@ const CLEANUP_KINDS: Array<{
   description: string;
   icon: "card" | "clock" | "users";
 }> = [
-  { key: "payments", label: "پرداخت‌ها", description: "همه رکوردهای پرداخت یک عضو یا همه اعضا", icon: "card" },
-  { key: "attendance", label: "حضور و غیاب", description: "همه رکوردهای ورود و خروج یک عضو یا همه اعضا", icon: "clock" },
-  { key: "students", label: "اعضا", description: "حذف عضو همراه با پرداخت‌ها و سوابق حضور او", icon: "users" },
+  {
+    key: "payments",
+    label: "پرداخت‌ها",
+    description: "همه رکوردهای پرداخت یک عضو یا همه اعضا",
+    icon: "card",
+  },
+  {
+    key: "attendance",
+    label: "حضور و غیاب",
+    description: "همه رکوردهای ورود و خروج یک عضو یا همه اعضا",
+    icon: "clock",
+  },
+  {
+    key: "students",
+    label: "اعضا",
+    description: "حذف عضو همراه با پرداخت‌ها و سوابق حضور او",
+    icon: "users",
+  },
 ];
 
 function CleanupSection({
   students,
   counts,
 }: {
-  students: Array<{ id: string; firstName: string; lastName: string; seatNo: number; isActive: boolean }>;
+  students: Array<{
+    id: string;
+    firstName: string;
+    lastName: string;
+    seatNo: number;
+    isActive: boolean;
+  }>;
   counts: Record<PurgeKind, number>;
 }) {
   const fetcher = useFetcher<CleanupResponse>();
@@ -1522,7 +1817,10 @@ function CleanupSection({
   const [kind, setKind] = useState<PurgeKind>("payments");
   const [studentId, setStudentId] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [message, setMessage] = useState<{
+    tone: "success" | "error";
+    text: string;
+  } | null>(null);
   const busy = fetcher.state !== "idle";
 
   useEffect(() => {
@@ -1536,7 +1834,8 @@ function CleanupSection({
     }
   }, [fetcher.data]);
 
-  const selected = CLEANUP_KINDS.find((item) => item.key === kind) ?? CLEANUP_KINDS[0];
+  const selected =
+    CLEANUP_KINDS.find((item) => item.key === kind) ?? CLEANUP_KINDS[0];
   const targetName = studentId
     ? students.find((student) => student.id === studentId)
     : null;
@@ -1545,7 +1844,10 @@ function CleanupSection({
     : "همه اعضا";
 
   return (
-    <Card className="mt-4 overflow-hidden border-danger-200" data-tour-id="settings-cleanup">
+    <Card
+      className="mt-4 overflow-hidden border-danger-200"
+      data-tour-id="settings-cleanup"
+    >
       <CardHeader
         title="حذف داده‌ها"
         description="حذف دسته‌ای رکوردها؛ این عملیات قابل بازگشت نیست."
@@ -1563,7 +1865,12 @@ function CleanupSection({
           </Toast>
         ) : null}
         {fetcher.data && !fetcher.data.ok ? (
-          <Toast key={toastKey(fetcher.data)} tone="error" position="bottom-left" autoHideMs={7000}>
+          <Toast
+            key={toastKey(fetcher.data)}
+            tone="error"
+            position="bottom-left"
+            autoHideMs={7000}
+          >
             {fetcher.data.error}
           </Toast>
         ) : null}
@@ -1612,7 +1919,8 @@ function CleanupSection({
 
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-danger-50/60 px-3 py-2.5">
           <p className="text-[0.6875rem] leading-6 text-danger-700">
-            {selected.label} • {targetLabel} • {toPersianDigits(counts[kind])} رکورد
+            {selected.label} • {targetLabel} • {toPersianDigits(counts[kind])}{" "}
+            رکورد
           </p>
           <Button
             type="button"
@@ -1620,14 +1928,19 @@ function CleanupSection({
             size="sm"
             icon="trash"
             onClick={() => setConfirmOpen(true)}
-            disabled={students.length === 0 && kind !== "payments" && kind !== "attendance"}
+            disabled={
+              students.length === 0 &&
+              kind !== "payments" &&
+              kind !== "attendance"
+            }
           >
             حذف
           </Button>
         </div>
 
         <p className="text-[0.625rem] leading-5 text-ink-500">
-          برای حذف یک رکورد خاص از صفحه همان بخش (پرداخت‌ها یا حضور) استفاده کنید.
+          برای حذف یک رکورد خاص از صفحه همان بخش (پرداخت‌ها یا حضور) استفاده
+          کنید.
         </p>
       </div>
 
@@ -1668,7 +1981,8 @@ function CleanupSection({
             : "رکوردهای انتخاب‌شده برای همیشه حذف می‌شوند و قابل بازیابی نیستند."}
         </Alert>
         <p className="mt-3 text-xs leading-6 text-ink-600">
-          {selected.label} • {targetLabel} • {toPersianDigits(counts[kind])} رکورد
+          {selected.label} • {targetLabel} • {toPersianDigits(counts[kind])}{" "}
+          رکورد
         </p>
       </Modal>
     </Card>

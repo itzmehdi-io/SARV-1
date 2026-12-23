@@ -46,6 +46,7 @@ export type IconName =
   | "moon"
   | "sun"
   | "message"
+  | "send"
   | "user-plus"
   | "login"
   | "eraser"
@@ -269,6 +270,12 @@ const paths: Record<IconName, React.ReactNode> = {
   message: (
     <path d="M20 15a3 3 0 0 1-3 3H9l-5 3v-4a3 3 0 0 1-1.5-2.6V7a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3z" />
   ),
+  send: (
+    <>
+      <path d="M9.46 21.69a.5.5 0 0 1-.94-.03l-6.5-19a.5.5 0 0 1 .64-.63l19 6.5a.5.5 0 0 1 .02.94l-7.93 3.18a2 2 0 0 0-1.11 1.11z" />
+      <path d="M2.15 2.15 13.09 13.09" />
+    </>
+  ),
   "user-plus": (
     <>
       <circle cx="9" cy="8" r="3.2" />
@@ -301,7 +308,10 @@ export function Icon({
   name,
   className = "h-5 w-5",
   ...props
-}: { name: IconName; className?: string } & Omit<SVGProps<SVGSVGElement>, "name">) {
+}: { name: IconName; className?: string } & Omit<
+  SVGProps<SVGSVGElement>,
+  "name"
+>) {
   return (
     <svg
       viewBox="0 0 24 24"

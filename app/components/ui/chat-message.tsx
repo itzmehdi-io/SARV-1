@@ -13,6 +13,11 @@ export interface ChatMessageProps {
   name?: string;
   /** Time the message was sent. */
   time?: Date;
+  /**
+   * True for a message that directly follows another message from the same
+   * sender in a run: the sender's name and avatar are shown only once.
+   */
+  continuation?: boolean;
   className?: string;
   children: React.ReactNode;
 }
@@ -31,6 +36,7 @@ export function ChatMessage({
   role,
   name,
   time,
+  continuation = false,
   className,
   children,
 }: ChatMessageProps) {
@@ -40,7 +46,7 @@ export function ChatMessage({
         <span className="sr-only">شما:</span>
         <div
           dir="auto"
-          className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-ss-md bg-brand-700 px-4 py-2.5 text-sm leading-7 text-white"
+          className="w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-ss-md bg-brand-700 px-4 py-2.5 text-sm leading-7 text-white"
         >
           {children}
         </div>
@@ -57,17 +63,27 @@ export function ChatMessage({
   }
   return (
     <div className={cn("flex gap-3", className)}>
-      <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full border border-ink-200 bg-card text-brand-700">
-        <Icon name="user" className="size-4" />
-      </div>
+      {continuation ? (
+        <span className="size-8 shrink-0" aria-hidden="true" />
+      ) : (
+        <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full border border-ink-200 bg-card text-brand-700">
+          <Icon name="user" className="size-4" />
+        </div>
+      )}
       <div className="min-w-0 flex-1">
-        <p className="mb-1 flex items-center gap-2 text-xs text-ink-500">
-          <span className="font-bold text-ink-800">{name ?? "پشتیبان"}</span>
-          {time ? (
-            <time dateTime={time.toISOString()}>{clock(time)}</time>
-          ) : null}
-        </p>
-        <div className="whitespace-pre-wrap break-words rounded-2xl rounded-ss-md border border-ink-200 bg-ink-50 px-4 py-2.5 text-sm leading-7 text-ink-800">
+        {(!continuation && name) || time ? (
+          <p className="mb-1 flex items-center gap-2 text-xs text-ink-500">
+            {!continuation ? (
+              <span className="font-bold text-ink-800">
+                {name ?? "پشتیبان"}
+              </span>
+            ) : null}
+            {time ? (
+              <time dateTime={time.toISOString()}>{clock(time)}</time>
+            ) : null}
+          </p>
+        ) : null}
+        <div className="w-fit max-w-full whitespace-pre-wrap break-words rounded-2xl rounded-ss-md border border-ink-200 bg-ink-50 px-4 py-2.5 text-sm leading-7 text-ink-800">
           {children}
         </div>
       </div>

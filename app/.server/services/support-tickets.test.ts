@@ -12,6 +12,8 @@ let createTicket: typeof import("./support-tickets").createTicket;
 let listTicketsForStudent: typeof import("./support-tickets").listTicketsForStudent;
 let listTicketsForAdmin: typeof import("./support-tickets").listTicketsForAdmin;
 let countOpenTickets: typeof import("./support-tickets").countOpenTickets;
+let countWaitingTicketsForStudent: typeof import("./support-tickets").countWaitingTicketsForStudent;
+let markTicketAsRead: typeof import("./support-tickets").markTicketAsRead;
 let replyToTicket: typeof import("./support-tickets").replyToTicket;
 let setTicketStatus: typeof import("./support-tickets").setTicketStatus;
 
@@ -69,6 +71,8 @@ beforeAll(async () => {
     listTicketsForStudent,
     listTicketsForAdmin,
     countOpenTickets,
+    countWaitingTicketsForStudent,
+    markTicketAsRead,
     replyToTicket,
     setTicketStatus,
   } = await import("./support-tickets"));
@@ -134,6 +138,7 @@ describe("support tickets", () => {
     expect(
       (await listTicketsForAdmin()).find((t) => t.id === ticketId)?.status,
     ).toBe("waiting");
+    expect(await countWaitingTicketsForStudent(studentId)).toBe(1);
 
     vi.setSystemTime(new Date("2026-12-22T10:10:00.000Z"));
     const memberReply = await replyToTicket({
@@ -144,11 +149,46 @@ describe("support tickets", () => {
     expect(memberReply).toEqual({ ok: true });
     const ticket = (await listTicketsForStudent(studentId))[0];
     expect(ticket.status).toBe("open");
+    expect(await countWaitingTicketsForStudent(studentId)).toBe(0);
     expect(ticket.messages.map((m) => m.senderRole)).toEqual([
       "student",
       "admin",
       "student",
     ]);
+  });
+
+  it("clears the unread badges when each side reads the ticket", async () => {
+    const studentId = await makeStudent();
+    const ticketId = await createTicket({
+      student: student(studentId),
+      subject: "وضعیت تیکت",
+      body: "لطفا وضعیت تیکت من را بررسی کنید.",
+    });
+
+    const openBefore = await countOpenTickets();
+    expect(openBefore).toBeGreaterThan(0);
+    expect(await markTicketAsRead({ ticketId, admin })).toBe(true);
+    expect(await countOpenTickets()).toBe(openBefore - 1);
+
+    // The member still has nothing waiting until the admin answers.
+    expect(await countWaitingTicketsForStudent(studentId)).toBe(0);
+    await replyToTicket({ ticketId, body: "پاسخ مدیر", admin });
+    expect(await countWaitingTicketsForStudent(studentId)).toBe(1);
+
+    // Another member cannot clear this ticket's badge.
+    const otherId = await makeStudent();
+    const markRead = (id: string) =>
+      markTicketAsRead({ ticketId, student: student(id) });
+    expect(await markRead(otherId)).toBe(false);
+    expect(await countWaitingTicketsForStudent(studentId)).toBe(1);
+
+    expect(await markRead(studentId)).toBe(true);
+    expect(await countWaitingTicketsForStudent(studentId)).toBe(0);
+
+    // A new admin reply makes it unread for the member again.
+    vi.setSystemTime(new Date("2026-12-22T10:20:00.000Z"));
+    await replyToTicket({ ticketId, body: "پیگیری دوباره", admin });
+    expect(await countWaitingTicketsForStudent(studentId)).toBe(1);
   });
 
   it("keeps tickets private to their owner", async () => {

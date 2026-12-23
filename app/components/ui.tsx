@@ -29,4 +29,7 @@ export type { BannerTone } from "./ui/banner";
 export { PasswordInput, passwordStrength } from "./ui/password-input";
 export { Progress } from "./ui/progress";
 export { ChatMessage, ChatThread } from "./ui/chat-message";
+export { ChatComposer } from "./ui/chat-composer";
 export { Modal, ConfirmDialog, DestructiveDialog } from "./ui/dialog";
+export { Tooltip } from "./ui/tooltip";
+export type { TooltipProps } from "./ui/tooltip";

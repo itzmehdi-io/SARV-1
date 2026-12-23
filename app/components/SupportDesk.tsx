@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useFetcher } from "react-router";
+import { useFetcher, useRevalidator } from "react-router";
 import type {
   ActionResult,
   SupportTicket,
@@ -13,6 +13,7 @@ import {
   Badge,
   Button,
   Card,
+  ChatComposer,
   ChatMessage,
   ChatThread,
   EmptyState,
@@ -35,13 +36,13 @@ const STATUS_META: Record<
   >
 > = {
   student: {
-    open: { label: "در انتظار پاسخ", tone: "brand" },
+    open: { label: "در انتظار پاسخ کاربر", tone: "brand" },
     waiting: { label: "پاسخ داده شد", tone: "amber" },
     done: { label: "بسته‌شده", tone: "slate" },
   },
   admin: {
     open: { label: "تیکت باز", tone: "brand" },
-    waiting: { label: "در انتظار عضو", tone: "amber" },
+    waiting: { label: "در انتظار پاسخ کاربر", tone: "amber" },
     done: { label: "بسته‌شده", tone: "slate" },
   },
 };
@@ -61,6 +62,8 @@ export function SupportDesk({
   role: "student" | "admin";
 }) {
   const fetcher = useFetcher<ActionResult>();
+  const readFetcher = useFetcher<ActionResult>();
+  const revalidator = useRevalidator();
   const busy = fetcher.state !== "idle";
   const [query, setQuery] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -69,6 +72,7 @@ export function SupportDesk({
   const [newSubject, setNewSubject] = useState("");
   const [newBody, setNewBody] = useState("");
   const handled = useRef<ActionResult | null>(null);
+  const handledRead = useRef<ActionResult | null>(null);
   const viewerRole = role === "admin" ? "admin" : "student";
 
   useEffect(() => {
@@ -86,6 +90,24 @@ export function SupportDesk({
     }
   }, [fetcher.data, newOpen]);
 
+  // Reading a ticket clears its unread badge in the nav; revalidate the
+  // route tree so the shell receives the updated count.
+  useEffect(() => {
+    const data = readFetcher.data;
+    if (!data || data === handledRead.current) return;
+    handledRead.current = data;
+    if (data.ok) void revalidator.revalidate();
+  }, [readFetcher.data, revalidator]);
+
+  function openTicket(ticketId: string) {
+    if (activeId === ticketId) return;
+    setActiveId(ticketId);
+    readFetcher.submit(
+      { intent: "read", ticketId },
+      { method: "post", encType: "application/json" },
+    );
+  }
+
   const filtered = tickets.filter((ticket) => {
     const q = query.trim();
     if (!q) return true;
@@ -96,8 +118,9 @@ export function SupportDesk({
       `TK-${toPersianDigits(ticket.code)}`.includes(q)
     );
   });
-  const active =
-    tickets.find((ticket) => ticket.id === activeId) ?? filtered[0] ?? null;
+  // No ticket is opened by default: the conversation pane stays empty until
+  // the viewer picks a ticket from the list.
+  const active = tickets.find((ticket) => ticket.id === activeId) ?? null;
   const openCount = tickets.filter((ticket) => ticket.status !== "done").length;
   const meta = STATUS_META[viewerRole];
 
@@ -168,12 +191,12 @@ export function SupportDesk({
 
         <div
           className={cn(
-            "grid min-h-[30rem] lg:grid-cols-[19rem_1fr]",
+            "grid lg:h-[34rem] lg:grid-cols-[19rem_1fr] lg:overflow-hidden",
             role === "admin" && active && "lg:grid-cols-[19rem_1fr_15rem]",
           )}
         >
           {/* Ticket list */}
-          <aside className="flex min-w-0 flex-col border-b border-ink-300 lg:border-b-0 lg:border-e">
+          <aside className="flex min-h-0 min-w-0 flex-col border-b border-ink-300 lg:overflow-hidden lg:border-b-0 lg:border-e">
             <div className="p-3">
               <Input
                 type="search"
@@ -197,14 +220,15 @@ export function SupportDesk({
                 />
               </div>
             ) : (
-              <ul className="max-h-[28rem] divide-y divide-ink-100 overflow-y-auto">
+              <ul className="max-h-[28rem] min-h-0 divide-y divide-ink-100 overflow-y-auto lg:max-h-none lg:flex-1">
                 {filtered.map((ticket) => {
                   const selected = active?.id === ticket.id;
                   return (
                     <li key={ticket.id}>
                       <button
                         type="button"
-                        onClick={() => setActiveId(ticket.id)}
+                        onClick={() => openTicket(ticket.id)}
+                        aria-pressed={selected}
                         className={cn(
                           "flex w-full flex-col gap-1 px-4 py-3 text-start transition-colors hover:bg-ink-50",
                           selected && "bg-brand-50/70",
@@ -238,8 +262,8 @@ export function SupportDesk({
 
           {/* Conversation */}
           {active ? (
-            <section className="flex min-w-0 flex-col">
-              <div className="border-b border-ink-100 px-4 py-3.5 sm:px-5">
+            <section className="flex h-[32rem] min-h-0 min-w-0 flex-col lg:h-auto">
+              <div className="shrink-0 border-b border-ink-100 px-4 py-3.5 sm:px-5">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-sm font-extrabold text-ink-900">
                     {active.subject}
@@ -258,19 +282,22 @@ export function SupportDesk({
                 </p>
               </div>
 
-              <ChatThread className="max-h-[26rem] flex-1 p-4 sm:p-5">
-                {active.messages.map((message) => {
+              <ChatThread className="min-h-0 flex-1 p-4 sm:p-5">
+                {active.messages.map((message, index, messages) => {
                   const isOwn =
                     (viewerRole === "admin" &&
                       message.senderRole === "admin") ||
                     (viewerRole === "student" &&
                       message.senderRole === "student");
+                  const continuation =
+                    messages[index - 1]?.senderRole === message.senderRole;
                   return (
                     <ChatMessage
                       key={message.id}
                       role={isOwn ? "user" : "assistant"}
                       name={message.senderName}
                       time={new Date(message.createdAt)}
+                      continuation={continuation}
                     >
                       {message.body}
                     </ChatMessage>
@@ -279,7 +306,7 @@ export function SupportDesk({
               </ChatThread>
 
               {active.status === "done" ? (
-                <div className="border-t border-ink-100 bg-ink-50 px-4 py-3 text-center text-[0.6875rem] font-semibold text-ink-500">
+                <div className="shrink-0 border-t border-ink-100 bg-ink-50 px-4 py-3 text-center text-[0.6875rem] font-semibold text-ink-500">
                   این تیکت بسته شده است.
                   {role === "admin" ? (
                     <button
@@ -293,29 +320,14 @@ export function SupportDesk({
                   ) : null}
                 </div>
               ) : (
-                <div className="border-t border-ink-100 p-4">
-                  <Textarea
+                <div className="shrink-0 border-t border-ink-100 p-3 sm:px-4 sm:py-3.5">
+                  <ChatComposer
                     value={draft}
-                    onChange={(event) => setDraft(event.target.value)}
-                    placeholder="پاسخ‌تان را بنویسید…"
-                    rows={3}
-                    maxLength={2000}
-                    aria-label="متن پاسخ"
+                    onChange={setDraft}
+                    onSend={() => sendReply(active.id)}
+                    disabled={busy}
+                    loading={busy}
                   />
-                  <div className="mt-3 flex items-center justify-between gap-2">
-                    <span className="text-[0.625rem] text-ink-500">
-                      {toPersianDigits(draft.length)} / ۲۰۰۰
-                    </span>
-                    <Button
-                      type="button"
-                      icon="message"
-                      size="sm"
-                      disabled={!draft.trim() || busy}
-                      onClick={() => sendReply(active.id)}
-                    >
-                      ارسال پاسخ
-                    </Button>
-                  </div>
                 </div>
               )}
             </section>
@@ -331,9 +343,9 @@ export function SupportDesk({
 
           {/* Status timeline (admin only) */}
           {role === "admin" && active ? (
-            <aside className="border-t border-ink-100 p-4 lg:border-t-0 lg:border-s">
+            <aside className="min-h-0 overflow-y-auto border-t border-ink-100 p-4 lg:border-t-0 lg:border-s">
               <h3 className="mb-4 text-xs font-extrabold text-ink-800">
-                وضعیت پرونده
+                وضعیت تیکت
               </h3>
               <ol className="space-y-4" aria-label="مراحل تیکت">
                 {[
@@ -352,7 +364,7 @@ export function SupportDesk({
                     reached: stageIndex >= 1,
                   },
                   {
-                    title: "بستن پرونده",
+                    title: "بستن تیکت",
                     description: active.closedAt
                       ? formatJalali(dayPart(active.closedAt))
                       : "هنوز بسته نشده",

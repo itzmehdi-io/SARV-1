@@ -99,11 +99,55 @@ export async function listTicketsForAdmin(): Promise<SupportTicket[]> {
   return withMessages(result.results);
 }
 
+/**
+ * Tickets waiting for an admin that the admin has not opened yet. Reading a
+ * ticket stamps `admin_read_at`, so the nav badge drops as soon as it is seen;
+ * a later member reply bumps `updated_at` and makes it unread again.
+ */
 export async function countOpenTickets(): Promise<number> {
   const row = await env.DB.prepare(
-    "SELECT COUNT(*) AS count FROM support_tickets WHERE status = 'open'",
+    `SELECT COUNT(*) AS count FROM support_tickets
+     WHERE status = 'open'
+       AND (admin_read_at IS NULL OR admin_read_at < updated_at)`,
   ).first<{ count: number }>();
   return Number(row?.count ?? 0);
+}
+
+export async function countWaitingTicketsForStudent(
+  studentId: string,
+): Promise<number> {
+  const row = await env.DB.prepare(
+    `SELECT COUNT(*) AS count FROM support_tickets
+     WHERE student_id = ? AND status = 'waiting'
+       AND (student_read_at IS NULL OR student_read_at < updated_at)`,
+  )
+    .bind(studentId)
+    .first<{ count: number }>();
+  return Number(row?.count ?? 0);
+}
+
+/**
+ * Marks a ticket's conversation as read for one side. Does not touch
+ * `updated_at`, so the other side's badge is unaffected.
+ */
+export async function markTicketAsRead(input: {
+  ticketId: string;
+  student?: StudentSessionUser;
+  admin?: AdminSessionUser;
+}): Promise<boolean> {
+  if (!input.student && !input.admin) return false;
+  const ticket = await getTicket(input.ticketId);
+  if (!ticket) return false;
+  if (input.student && ticket.student_id !== input.student.studentId) {
+    return false;
+  }
+  const column = input.admin ? "admin_read_at" : "student_read_at";
+  const result = await env.DB.prepare(
+    `UPDATE support_tickets SET ${column} = ? WHERE id = ?`,
+  )
+    .bind(new Date().toISOString(), ticket.id)
+    .run();
+  return (result.meta?.changes ?? 0) > 0;
 }
 
 export async function createTicket(input: {
@@ -161,9 +205,7 @@ export async function createTicket(input: {
   return id;
 }
 
-async function getTicket(
-  ticketId: string,
-): Promise<{
+async function getTicket(ticketId: string): Promise<{
   id: string;
   student_id: string;
   status: string;

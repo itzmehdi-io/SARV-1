@@ -20,6 +20,7 @@ const MIGRATION_NAMES = [
   "0010_remove_public_only_present.sql",
   "0011_encrypt_student_passwords.sql",
   "0012_support_tickets.sql",
+  "0013_support_ticket_reads.sql",
 ];
 
 const TABLES = [
@@ -161,7 +162,10 @@ describe("migrate", () => {
         "SELECT password_plain, password_secret FROM student_accounts WHERE student_id = ?",
       )
       .bind("s1")
-      .first<{ password_plain: string | null; password_secret: string | null }>();
+      .first<{
+        password_plain: string | null;
+        password_secret: string | null;
+      }>();
     expect(row?.password_plain).toBeNull();
     expect(row?.password_secret).toMatch(/^v1\./);
     expect(row?.password_secret).not.toContain("secret-pass");

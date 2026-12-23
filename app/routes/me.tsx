@@ -6,6 +6,7 @@ import { requireStudent } from "~/.server/guards";
 import { publicOrigin } from "~/.server/origin";
 import { getSettings } from "~/.server/services/settings";
 import { countStudentAttendance } from "~/.server/services/attendance";
+import { countWaitingTicketsForStudent } from "~/.server/services/support-tickets";
 import { getStudent } from "~/.server/services/students";
 import { todayLocalDate } from "~/shared/date";
 import { membershipState } from "~/shared/membership";
@@ -42,6 +43,9 @@ export async function loader({ request }: Route.LoaderArgs) {
   const attendanceCount = membershipActive
     ? await countStudentAttendance(user.studentId)
     : 0;
+  const waitingTickets = membershipActive
+    ? await countWaitingTicketsForStudent(user.studentId)
+    : 0;
   // The guide's real-card preview only renders on the dashboard/card pages,
   // so the card token and national ID are only sent there — not in every
   // panel page's loader payload, and never minted from the layout loader.
@@ -71,6 +75,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     campName: settings.campName,
     date,
     messages,
+    waitingTickets,
     firstPunchEnabled: membershipActive && attendanceCount === 0,
     card,
   };
@@ -83,15 +88,35 @@ const NAV: NavItem[] = [
   { to: "/me/payments", label: "پرداخت‌ها", icon: "card" },
   { to: "/me/membership", label: "تمدید عضویت", icon: "ticket" },
   { to: "/me/card", label: "کارت عضویت", icon: "card" },
-  { to: "/me/support", label: "تیکت پشتیبانی", icon: "message" },
+  {
+    to: "/me/support",
+    label: "تیکت پشتیبانی",
+    icon: "message",
+    badgeTone: "amber",
+  },
   { to: "/me/profile", label: "پروفایل", icon: "user" },
 ];
 
 export default function MeLayout({ loaderData }: Route.ComponentProps) {
-  const { user, campName, date, messages, firstPunchEnabled, card } = loaderData;
+  const {
+    user,
+    campName,
+    date,
+    messages,
+    waitingTickets,
+    firstPunchEnabled,
+    card,
+  } = loaderData;
   const { pathname } = useLocation();
   // The card page is a clean print surface: no announcement banner there.
   const showBanners = pathname !== "/me/card";
+  const nav = useMemo(
+    () =>
+      NAV.map((item) =>
+        item.to === "/me/support" ? { ...item, badge: waitingTickets } : item,
+      ),
+    [waitingTickets],
+  );
 
   // The follow-up tour runs only when the membership is active and the member
   // has never recorded attendance — i.e. right before their first punch.
@@ -116,7 +141,7 @@ export default function MeLayout({ loaderData }: Route.ComponentProps) {
       card={card}
       homePath="/me"
     >
-      <PortalShell user={user} nav={NAV} campName={campName} date={date}>
+      <PortalShell user={user} nav={nav} campName={campName} date={date}>
         <MessageBanners messages={showBanners ? messages : []} />
         <Outlet />
       </PortalShell>
