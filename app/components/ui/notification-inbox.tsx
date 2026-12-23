@@ -52,8 +52,12 @@ export function NotificationInbox({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"all" | "unread">("all");
+  const [tab, setTab] = useState<"all" | "unread">("unread");
   const [readIds, setReadIds] = useState<string[]>([]);
+  // Notifications that were unread when the panel opened. They stay visible
+  // under the default «خوانده نشده» tab for this viewing session even though
+  // opening the inbox marks everything read (clearing the bell counter).
+  const [openedUnreadIds, setOpenedUnreadIds] = useState<string[]>([]);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
@@ -122,9 +126,30 @@ export function NotificationInbox({
     estimatedHeight: 320,
   });
 
+  function openInbox() {
+    setTab("unread");
+    setOpenedUnreadIds(
+      items.filter((item) => !readIds.includes(item.id)).map((item) => item.id),
+    );
+    setOpen(true);
+  }
+
+  function togglePanel() {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    openInbox();
+  }
+
   const unread = items.filter((item) => !readIds.includes(item.id)).length;
+  const displayedUnread = open ? openedUnreadIds.length : unread;
   const visible =
-    tab === "all" ? items : items.filter((item) => !readIds.includes(item.id));
+    tab === "all"
+      ? items
+      : items.filter((item) =>
+          open ? openedUnreadIds.includes(item.id) : !readIds.includes(item.id),
+        );
   const groups = useMemo(
     () =>
       BUCKETS.map(
@@ -142,7 +167,7 @@ export function NotificationInbox({
       <button
         ref={triggerRef}
         type="button"
-        onClick={() => setOpen((value) => !value)}
+        onClick={togglePanel}
         aria-label="اعلان‌ها"
         aria-expanded={open}
         aria-controls={open ? "notification-inbox" : undefined}
@@ -173,18 +198,21 @@ export function NotificationInbox({
                 onValueChange={(next) => setTab(next as "all" | "unread")}
               >
                 <TabsList aria-label="فیلتر اعلان‌ها" className="p-0.5 text-xs">
+                  <TabsTrigger value="unread" className="px-2.5 py-1 text-xs">
+                    خوانده نشده ({toPersianDigits(displayedUnread)})
+                  </TabsTrigger>
                   <TabsTrigger value="all" className="px-2.5 py-1 text-xs">
                     همه
-                  </TabsTrigger>
-                  <TabsTrigger value="unread" className="px-2.5 py-1 text-xs">
-                    خوانده نشده ({toPersianDigits(unread)})
                   </TabsTrigger>
                 </TabsList>
               </Tabs>
               <button
                 type="button"
-                onClick={markAllRead}
-                disabled={unread === 0}
+                onClick={() => {
+                  markAllRead();
+                  setOpenedUnreadIds([]);
+                }}
+                disabled={displayedUnread === 0}
                 className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-[11px] font-semibold text-brand-700 hover:underline disabled:pointer-events-none disabled:opacity-40"
               >
                 <Icon name="check-check" className="h-3.5 w-3.5" />
@@ -203,7 +231,7 @@ export function NotificationInbox({
                 groups.map(([label, list]) => (
                   <div key={label} className="py-1">
                     {list.map((item) => {
-                      const isUnread = !readIds.includes(item.id);
+                      const isUnread = openedUnreadIds.includes(item.id);
                       return (
                         <Link
                           key={item.id}
