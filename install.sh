@@ -164,6 +164,8 @@ build_app() {
 install_cli() {
   install -m 755 "$REPO_DIR/deploy/camp" /usr/local/bin/camp
   log "installed the camp CLI → /usr/local/bin/camp"
+  install -m 755 "$REPO_DIR/deploy/sarv.mjs" /usr/local/bin/sarv
+  log "installed the sarv menu → /usr/local/bin/sarv"
 }
 
 # ------------------------------------------------------- first administrator

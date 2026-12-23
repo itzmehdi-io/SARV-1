@@ -13,7 +13,7 @@
 #   camp cert              renew the certificate now (and reload nginx)
 #   camp logs [-f]         service logs
 #   camp doctor            diagnose the usual failure modes
-#   camp panel             local web panel on 127.0.0.1:3001 (token-guarded)
+#   sarv                   interactive menu (status, update, install, repair)
 #   camp help
 set -euo pipefail
 
@@ -425,13 +425,6 @@ cmd_doctor() {
   [ "$bad" -eq 0 ] && log "no problems found" || return 1
 }
 
-cmd_panel() {
-  need_root
-  local script="$REPO_DIR/deploy/panel.mjs"
-  [ -f "$script" ] || die "panel not found at $script — pull the latest commit first"
-  exec "${NODE_BIN:-node}" "$script" "$@"
-}
-
 cmd_help() {
   # Print the leading comment block only — everything from line 2 up to the
   # first line that is not a comment. A fixed line range would eventually run
@@ -452,7 +445,6 @@ case "$cmd" in
   cert)    cmd_cert "$@" ;;
   logs)    cmd_logs "$@" ;;
   doctor)   cmd_doctor "$@" ;;
-  panel)    cmd_panel "$@" ;;
   help|-h|--help) cmd_help ;;
   *) die "unknown command: $cmd (try 'camp help')" ;;
 esac
