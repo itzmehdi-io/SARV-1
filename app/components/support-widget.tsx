@@ -472,6 +472,7 @@ export function SupportWidget({
                         name={own ? undefined : "پشتیبانی"}
                         time={new Date(message.createdAt)}
                         continuation={continuation}
+                        hideAvatar
                       >
                         {message.body}
                       </ChatMessage>

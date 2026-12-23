@@ -18,6 +18,8 @@ export interface ChatMessageProps {
    * sender in a run: the sender's name and avatar are shown only once.
    */
   continuation?: boolean;
+  /** Hide the sender avatar (e.g. the compact /apply support widget). */
+  hideAvatar?: boolean;
   className?: string;
   children: React.ReactNode;
 }
@@ -37,6 +39,7 @@ export function ChatMessage({
   name,
   time,
   continuation = false,
+  hideAvatar = false,
   className,
   children,
 }: ChatMessageProps) {
@@ -65,7 +68,12 @@ export function ChatMessage({
     <div className={cn("flex items-end justify-end gap-2", className)}>
       <div className="min-w-0 max-w-[85%]">
         {!continuation && name ? (
-          <p className="mb-1 text-xs text-ink-500">
+          <p
+            className={cn(
+              "mb-1 text-xs text-ink-500",
+              hideAvatar && "text-end",
+            )}
+          >
             <span className="font-bold text-ink-800">{name ?? "پشتیبان"}</span>
           </p>
         ) : null}
@@ -83,7 +91,7 @@ export function ChatMessage({
           </div>
         </div>
       </div>
-      {continuation ? (
+      {hideAvatar ? null : continuation ? (
         <span className="size-8 shrink-0" aria-hidden="true" />
       ) : (
         <div className="mb-0.5 flex size-8 shrink-0 items-center justify-center rounded-full border border-ink-200 bg-card text-brand-700">
