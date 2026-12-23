@@ -27,6 +27,9 @@ import {
   Input,
   Modal,
   Select,
+  Tabs,
+  TabsList,
+  TabsTrigger,
   Textarea,
   Toast,
   toastKey,
@@ -81,11 +84,21 @@ export function SupportDesk({
   tickets,
   role,
   studentOptions = [],
+  category,
+  onCategoryChange,
+  openTotal,
+  unreadTotal,
 }: {
   tickets: SupportTicket[];
   role: "student" | "admin";
   /** Members selectable by an admin when opening a ticket on their behalf. */
   studentOptions?: TicketStudentOption[];
+  /** Admin category/unread filter shown as a segmented slider in the header. */
+  category?: string;
+  onCategoryChange?: (next: string) => void;
+  /** Global counters for the admin header (not affected by the active filter). */
+  openTotal?: number;
+  unreadTotal?: number;
 }) {
   const fetcher = useFetcher<ActionResult>();
   const readFetcher = useFetcher<ActionResult>();
@@ -169,6 +182,10 @@ export function SupportDesk({
   // the viewer picks a ticket from the list.
   const active = tickets.find((ticket) => ticket.id === activeId) ?? null;
   const openCount = tickets.filter((ticket) => ticket.status !== "done").length;
+  const openDisplay = openTotal ?? openCount;
+  const unreadDisplay =
+    unreadTotal ??
+    tickets.filter((ticket) => isUnread(ticket, viewerRole)).length;
   const meta = STATUS_META[viewerRole];
 
   function sendReply(ticketId: string) {
@@ -204,22 +221,53 @@ export function SupportDesk({
       ) : null}
 
       <Card className="overflow-hidden" data-tour-id="support-desk">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-300 px-4 py-4 sm:px-5">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
-              <Icon name="message" className="h-[1.125rem] w-[1.125rem]" />
-            </span>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-extrabold text-ink-900">
-                  تیکت پشتیبانی
-                </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-300 px-4 py-3 sm:px-5">
+          {role === "admin" ? (
+            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+              {onCategoryChange ? (
+                <div className="min-w-0 max-w-full overflow-x-auto">
+                  <Tabs
+                    value={category ?? "all"}
+                    onValueChange={onCategoryChange}
+                  >
+                    <TabsList aria-label="دسته‌بندی تیکت‌ها">
+                      <TabsTrigger value="all">همه</TabsTrigger>
+                      <TabsTrigger value="unread">خوانده نشده</TabsTrigger>
+                      {SUPPORT_TICKET_CATEGORIES.map((item) => (
+                        <TabsTrigger key={item} value={item}>
+                          {item}
+                        </TabsTrigger>
+                      ))}
+                    </TabsList>
+                  </Tabs>
+                </div>
+              ) : null}
+              <div className="flex flex-wrap items-center gap-1.5">
                 <Badge tone="brand">
-                  {toPersianDigits(openCount)} تیکت باز
+                  {toPersianDigits(openDisplay)} تیکت باز
+                </Badge>
+                <Badge tone="amber">
+                  {toPersianDigits(unreadDisplay)} خوانده نشده
                 </Badge>
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+                <Icon name="message" className="h-[1.125rem] w-[1.125rem]" />
+              </span>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-extrabold text-ink-900">
+                    تیکت پشتیبانی
+                  </h2>
+                  <Badge tone="brand">
+                    {toPersianDigits(openDisplay)} تیکت باز
+                  </Badge>
+                </div>
+              </div>
+            </div>
+          )}
           <Button
             type="button"
             icon="plus"

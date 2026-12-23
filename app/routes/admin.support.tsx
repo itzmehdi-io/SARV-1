@@ -16,12 +16,12 @@ import {
   supportTicketReplySchema,
   supportTicketStatusSchema,
 } from "~/shared/schemas";
-import { PageHeader, Tabs, TabsList, TabsTrigger } from "~/components/ui";
+import { PageHeader } from "~/components/ui";
 import { SupportDesk } from "~/components/SupportDesk";
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireAdmin(request);
-  const { listTicketsForAdmin } = await import(
+  const { listTicketsForAdmin, getAdminTicketCounts } = await import(
     "~/.server/services/support-tickets"
   );
   const { listStudentOptions } = await import("~/.server/services/students");
@@ -32,7 +32,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     (SUPPORT_TICKET_CATEGORIES as readonly string[]).includes(rawCategory)
       ? rawCategory
       : "all";
-  const [tickets, studentOptions] = await Promise.all([
+  const [tickets, studentOptions, counts] = await Promise.all([
     listTicketsForAdmin(
       category === "all"
         ? {}
@@ -41,8 +41,9 @@ export async function loader({ request }: Route.LoaderArgs) {
           : { category },
     ),
     listStudentOptions(true),
+    getAdminTicketCounts(),
   ]);
-  return { tickets, category, studentOptions };
+  return { tickets, category, studentOptions, counts };
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -146,7 +147,7 @@ export function meta() {
 }
 
 export default function AdminSupport({ loaderData }: Route.ComponentProps) {
-  const { tickets, category, studentOptions } = loaderData;
+  const { tickets, category, studentOptions, counts } = loaderData;
   const navigate = useNavigate();
   return (
     <div>
@@ -154,28 +155,20 @@ export default function AdminSupport({ loaderData }: Route.ComponentProps) {
         title="تیکت پشتیبانی"
         description="از این قسمت میتوانید به تیکت های ارسالی توسط اعضا رسیدگی کنید."
       />
-      <div className="mb-4">
-        <Tabs
-          value={category}
-          onValueChange={(next) =>
-            navigate(`/admin/support?category=${encodeURIComponent(next)}`)
-          }
-        >
-          <TabsList aria-label="دسته‌بندی تیکت‌ها">
-            <TabsTrigger value="all">همه</TabsTrigger>
-            <TabsTrigger value="unread">خوانده نشده</TabsTrigger>
-            {SUPPORT_TICKET_CATEGORIES.map((item) => (
-              <TabsTrigger key={item} value={item}>
-                {item}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      </div>
       <SupportDesk
         tickets={tickets}
         role="admin"
         studentOptions={studentOptions}
+        category={category}
+        onCategoryChange={(next) =>
+          navigate(
+            next === "all"
+              ? "/admin/support"
+              : `/admin/support?category=${encodeURIComponent(next)}`,
+          )
+        }
+        openTotal={counts.open}
+        unreadTotal={counts.unread}
       />
     </div>
   );

@@ -138,6 +138,23 @@ export async function countOpenTickets(): Promise<number> {
   return Number(row?.count ?? 0);
 }
 
+/** Header counters for the admin support panel (all tickets, not the filtered view). */
+export async function getAdminTicketCounts(): Promise<{
+  open: number;
+  unread: number;
+}> {
+  const row = await env.DB.prepare(
+    `SELECT
+       SUM(CASE WHEN status <> 'done' THEN 1 ELSE 0 END) AS open_count,
+       SUM(CASE WHEN status = 'open' AND (admin_read_at IS NULL OR admin_read_at < updated_at) THEN 1 ELSE 0 END) AS unread_count
+     FROM support_tickets`,
+  ).first<{ open_count: number | null; unread_count: number | null }>();
+  return {
+    open: Number(row?.open_count ?? 0),
+    unread: Number(row?.unread_count ?? 0),
+  };
+}
+
 export async function countWaitingTicketsForStudent(
   studentId: string,
 ): Promise<number> {
