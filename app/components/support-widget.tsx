@@ -220,7 +220,7 @@ export function SupportWidget({
         </Toast>
       ) : null}
 
-      <div className="no-print fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] z-dropdown flex flex-col items-end gap-3 sm:right-6 sm:bottom-6">
+      <div className="no-print fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] z-dropdown flex flex-col items-start gap-3 sm:right-6 sm:bottom-6">
         {open ? (
           <div
             ref={panelRef}
