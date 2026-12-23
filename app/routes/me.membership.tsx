@@ -1196,8 +1196,10 @@ export function MembershipPage({
               : "در انتظار تایید",
       }}
     >
-      {content}
-      {mobileLogout}
+      <div className="mx-auto w-full max-w-3xl">
+        {content}
+        {mobileLogout}
+      </div>
       <SupportWidget tickets={supportTickets} action="/apply" />
     </AuthLayout>
   ) : (
