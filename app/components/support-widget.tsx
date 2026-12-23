@@ -40,6 +40,10 @@ const STATUS_META: Record<SupportTicketStatus, { label: string; tone: Tone }> =
     done: { label: "بسته‌شده", tone: "slate" },
   };
 
+const isUnreadForStudent = (ticket: SupportTicket) =>
+  ticket.status === "waiting" &&
+  (!ticket.studentReadAt || ticket.studentReadAt < ticket.updatedAt);
+
 const dayPart = (iso: string) => iso.slice(0, 10);
 
 type View = "list" | "new" | "chat";
@@ -162,9 +166,14 @@ export function SupportWidget({
   }
 
   function openTicket(ticketId: string) {
+    // Viewing a ticket does not mark it read; that needs the explicit button
+    // below or a reply.
     setActiveId(ticketId);
     setView("chat");
     setReply("");
+  }
+
+  function markRead(ticketId: string) {
     readFetcher.submit(
       { intent: "read", ticketId },
       {
@@ -299,7 +308,11 @@ export function SupportWidget({
                               <p className="line-clamp-1 min-w-0 text-xs font-bold text-ink-900">
                                 {ticket.subject}
                               </p>
-                              <Badge tone={meta.tone}>{meta.label}</Badge>
+                              {isUnreadForStudent(ticket) ? (
+                                <Badge tone="amber">خوانده نشده</Badge>
+                              ) : (
+                                <Badge tone={meta.tone}>{meta.label}</Badge>
+                              )}
                             </div>
                             {lastMessage ? (
                               <p className="line-clamp-1 text-[0.625rem] leading-5 text-ink-500">
@@ -435,11 +448,15 @@ export function SupportWidget({
                     <h3 className="min-w-0 flex-1 truncate text-xs font-extrabold text-ink-900">
                       {active.subject}
                     </h3>
-                    <Badge tone={STATUS_META[active.status].tone}>
-                      {STATUS_META[active.status].label}
-                    </Badge>
+                    {isUnreadForStudent(active) ? (
+                      <Badge tone="amber">خوانده نشده</Badge>
+                    ) : (
+                      <Badge tone={STATUS_META[active.status].tone}>
+                        {STATUS_META[active.status].label}
+                      </Badge>
+                    )}
                   </div>
-                  <p className="mt-0.5 flex items-center gap-1.5 text-[0.5625rem] leading-4 text-ink-500">
+                  <div className="mt-0.5 flex items-center gap-1.5 text-[0.5625rem] leading-4 text-ink-500">
                     <span className="font-semibold text-brand-700">
                       {active.category}
                     </span>
@@ -447,7 +464,18 @@ export function SupportWidget({
                     <span dir="ltr">TK-{toPersianDigits(active.code)}</span>
                     <span aria-hidden="true">·</span>
                     <span>{formatJalali(dayPart(active.createdAt))}</span>
-                  </p>
+                    {isUnreadForStudent(active) ? (
+                      <button
+                        type="button"
+                        onClick={() => markRead(active.id)}
+                        disabled={readFetcher.state !== "idle"}
+                        className="ms-auto inline-flex shrink-0 items-center gap-1 rounded-md border border-ink-200 bg-card px-1.5 py-0.5 text-[0.5625rem] font-bold text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-50 disabled:opacity-50"
+                      >
+                        <Icon name="check" className="h-3 w-3" />
+                        خوانده شد
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
 
                 <ChatThread className="min-h-0 flex-1 gap-2.5 overflow-y-auto px-3.5 py-3">

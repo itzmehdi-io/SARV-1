@@ -147,8 +147,13 @@ export function SupportDesk({
   }, [readFetcher.data, revalidator]);
 
   function openTicket(ticketId: string) {
+    // Opening a ticket only views it; it stays unread until the reader
+    // explicitly marks it read or sends a message.
     if (activeId === ticketId) return;
     setActiveId(ticketId);
+  }
+
+  function markRead(ticketId: string) {
     readFetcher.submit(
       { intent: "read", ticketId },
       { method: "post", encType: "application/json" },
@@ -161,10 +166,6 @@ export function SupportDesk({
     handledParam.current = ticketParam;
     if (!tickets.some((ticket) => ticket.id === ticketParam)) return;
     setActiveId(ticketParam);
-    readFetcher.submit(
-      { intent: "read", ticketId: ticketParam },
-      { method: "post", encType: "application/json" },
-    );
   }, [ticketParam, tickets]);
 
   const filtered = tickets.filter((ticket) => {
@@ -370,9 +371,25 @@ export function SupportDesk({
                   <h3 className="text-sm font-extrabold text-ink-900">
                     {active.subject}
                   </h3>
-                  <Badge tone={meta[active.status].tone}>
-                    {meta[active.status].label}
-                  </Badge>
+                  {isUnread(active, viewerRole) ? (
+                    <>
+                      <Badge tone="amber">خوانده نشده</Badge>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        icon="check"
+                        loading={readFetcher.state !== "idle"}
+                        onClick={() => markRead(active.id)}
+                      >
+                        خوانده شد
+                      </Button>
+                    </>
+                  ) : (
+                    <Badge tone={meta[active.status].tone}>
+                      {meta[active.status].label}
+                    </Badge>
+                  )}
                 </div>
                 <p className="mt-1 text-[0.6875rem] text-ink-500">
                   <span className="font-semibold text-brand-700">

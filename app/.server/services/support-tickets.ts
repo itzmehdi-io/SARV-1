@@ -358,8 +358,8 @@ export async function replyToTicket(input: {
           "UPDATE support_tickets SET status = ?, updated_at = ?, admin_read_at = ? WHERE id = ?",
         ).bind(nextStatus, now, now, ticket.id)
       : env.DB.prepare(
-          "UPDATE support_tickets SET status = ?, updated_at = ? WHERE id = ?",
-        ).bind(nextStatus, now, ticket.id),
+          "UPDATE support_tickets SET status = ?, updated_at = ?, student_read_at = ? WHERE id = ?",
+        ).bind(nextStatus, now, now, ticket.id),
   ]);
 
   if (input.admin) {
