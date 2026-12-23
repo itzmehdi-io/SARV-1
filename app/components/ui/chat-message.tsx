@@ -78,7 +78,7 @@ export function ChatMessage({
               {clock(time)}
             </time>
           ) : null}
-          <div className="w-fit max-w-full whitespace-pre-wrap break-words rounded-2xl rounded-ss-md border border-ink-200 bg-ink-50 px-4 py-2.5 text-sm leading-7 text-ink-800">
+          <div className="w-fit max-w-full whitespace-pre-wrap break-words rounded-2xl rounded-se-md border border-ink-200 bg-ink-50 px-4 py-2.5 text-sm leading-7 text-ink-800">
             {children}
           </div>
         </div>
