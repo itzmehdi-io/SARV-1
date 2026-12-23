@@ -43,49 +43,49 @@ const sh = (cmd, args, opts = {}) =>
 // --------------------------------------------------------------------- menu
 const SECTIONS = [
   {
-    title: "عملیات",
+    title: "Operations",
     items: [
-      { id: "status", label: "وضعیت سیستم", hint: "سرویس · دیسک · حافظه · گواهی · گیت", run: () => run([CAMP, ["status"]], { raw: true }) },
-      { id: "doctor", label: "بررسی و تعمیر", hint: "تشخیص ایرادها و رفعشان", children: "repair" },
-      { id: "update", label: "به‌روزرسانی کامل", hint: "git pull → npm ci → build → restart", danger: true, run: () => run(["npm", ["run", "build"]], {}) },
+      { id: "status", label: "System status", hint: "service · disk · memory · cert · git", run: () => run([CAMP, ["status"]], { raw: true }) },
+      { id: "doctor", label: "Diagnose & repair", hint: "find problems and fix them", children: "repair" },
+      { id: "update", label: "Full update", hint: "git pull → npm ci → build → restart", danger: true, run: () => run(["npm", ["run", "build"]], {}) },
     ],
   },
   {
-    title: "نصب",
+    title: "Install",
     items: [
-      { id: "deps", label: "پکیج‌های سیستم", hint: "nginx · certbot · git · build tools", run: () => run(["apt-get", ["install", "-y", "--no-install-recommends", "git", "curl", "ca-certificates", "nginx", "certbot", "python3-certbot-nginx", "python3", "make", "g++", "pkg-config"]], {}) },
-      { id: "npm", label: "وابستگی‌های نود", hint: "npm ci", run: () => run(["npm", ["ci", "--silent"]], { cwd: REPO }) },
-      { id: "migrate", label: "اجرای مهاجرت‌ها", hint: "drizzle → sqlite", run: () => run(["node", ["scripts/migrate.ts"]], { cwd: REPO, env: { ...process.env, DATABASE_PATH: DB } }) },
+      { id: "deps", label: "System packages", hint: "nginx · certbot · git · build tools", run: () => run(["apt-get", ["install", "-y", "--no-install-recommends", "git", "curl", "ca-certificates", "nginx", "certbot", "python3-certbot-nginx", "python3", "make", "g++", "pkg-config"]], {}) },
+      { id: "npm", label: "Node dependencies", hint: "npm ci", run: () => run(["npm", ["ci", "--silent"]], { cwd: REPO }) },
+      { id: "migrate", label: "Run migrations", hint: "drizzle → sqlite", run: () => run(["node", ["scripts/migrate.ts"]], { cwd: REPO, env: { ...process.env, DATABASE_PATH: DB } }) },
     ],
   },
   {
-    title: "پایگاه داده",
+    title: "Database",
     items: [
-      { id: "integrity", label: "بررسی یکپارچگی", hint: "PRAGMA integrity_check", run: integrity },
-      { id: "vacuum", label: "جداکردن فضای آزاد", hint: "VACUUM", danger: true, run: () => run(["node", ["-e", `const D=require("better-sqlite3");const db=new D(process.env.DATABASE_PATH);db.pragma("wal_checkpoint(TRUNCATE)");db.exec("VACUUM");console.log("ok",require("fs").statSync(process.env.DATABASE_PATH).size,"bytes");db.close()`]], { cwd: REPO, env: { ...process.env, DATABASE_PATH: DB } }) },
-      { id: "backup", label: "پشتیبان‌گیری", hint: "snapshot + کلید رمزنگاری", run: () => run(["node", ["scripts/backup-db.ts"]], { cwd: REPO, env: { ...process.env, DATABASE_PATH: DB } }) },
-      { id: "backups", label: "فهرست بکاپ‌ها", hint: "آخرین نسخه‌ها", run: listBackups },
+      { id: "integrity", label: "Integrity check", hint: "PRAGMA integrity_check", run: integrity },
+      { id: "vacuum", label: "Free disk space", hint: "VACUUM", danger: true, run: () => run(["node", ["-e", `const D=require("better-sqlite3");const db=new D(process.env.DATABASE_PATH);db.pragma("wal_checkpoint(TRUNCATE)");db.exec("VACUUM");console.log("ok",require("fs").statSync(process.env.DATABASE_PATH).size,"bytes");db.close()`]], { cwd: REPO, env: { ...process.env, DATABASE_PATH: DB } }) },
+      { id: "backup", label: "Back up database", hint: "snapshot + encryption key", run: () => run(["node", ["scripts/backup-db.ts"]], { cwd: REPO, env: { ...process.env, DATABASE_PATH: DB } }) },
+      { id: "backups", label: "List backups", hint: "recent copies", run: listBackups },
     ],
   },
   {
-    title: "سرویس",
+    title: "Service",
     items: [
-      { id: "restart", label: "راه‌اندازی مجدد", hint: "systemctl restart", run: () => run(["systemctl", ["restart", UNIT]], {}) },
-      { id: "stop", label: "توقف", hint: "systemctl stop", danger: true, run: () => run(["systemctl", ["stop", UNIT]], {}) },
-      { id: "logs", label: "لاگ زنده", hint: "journalctl -f", run: liveLogs },
-      { id: "cert", label: "تمدید گواهی", hint: "certbot renew", run: () => run([CAMP, ["cert"]], { raw: true }) },
+      { id: "restart", label: "Restart", hint: "systemctl restart", run: () => run(["systemctl", ["restart", UNIT]], {}) },
+      { id: "stop", label: "Stop", hint: "systemctl stop", danger: true, run: () => run(["systemctl", ["stop", UNIT]], {}) },
+      { id: "logs", label: "Live logs", hint: "journalctl -f", run: liveLogs },
+      { id: "cert", label: "Renew certificate", hint: "certbot renew", run: () => run([CAMP, ["cert"]], { raw: true }) },
     ],
   },
 ];
 
-// "بررسی و تعمیر" submenu — the things that actually go wrong.
+// "Diagnose & repair" submenu — the things that actually go wrong.
 const REPAIR = [
-  { id: "r-doctor", label: "تشخیص (doctor)", hint: "همهٔ بررسی‌ها", run: () => run([CAMP, ["doctor"]], { raw: true }) },
-  { id: "r-restart", label: "راه‌اندازی مجدد سرویس", hint: "رفع گیر کردن", run: () => run(["systemctl", ["restart", UNIT]], {}) },
-  { id: "r-perms", label: "اصلاح مالکیت data/", hint: "کاربر سرویس", run: () => run(["chown", ["-R", "camp-attendance:camp-attendance", join(REPO, "data")]], {}) },
-  { id: "r-migrate", label: "اجرای دوبارهٔ مهاجرت‌ها", hint: "اگر ستونی جا مانده", run: () => run(["node", ["scripts/migrate.ts"]], { cwd: REPO, env: { ...process.env, DATABASE_PATH: DB } }) },
-  { id: "r-rebuild", label: "پاک‌سازی و بازسازی build", hint: "وقتی خروجی عجیبه", danger: true, run: rebuild },
-  { id: "r-disk", label: "پاک‌سازی دیسک", hint: "apt cache · journal · بکاپ‌های قدیمی", run: cleanDisk },
+  { id: "r-doctor", label: "Diagnose (doctor)", hint: "run every check", run: () => run([CAMP, ["doctor"]], { raw: true }) },
+  { id: "r-restart", label: "Restart service", hint: "unstick a hung process", run: () => run(["systemctl", ["restart", UNIT]], {}) },
+  { id: "r-perms", label: "Fix ownership of data/", hint: "service user", run: () => run(["chown", ["-R", "camp-attendance:camp-attendance", join(REPO, "data")]], {}) },
+  { id: "r-migrate", label: "Re-run migrations", hint: "when a column is missing", run: () => run(["node", ["scripts/migrate.ts"]], { cwd: REPO, env: { ...process.env, DATABASE_PATH: DB } }) },
+  { id: "r-rebuild", label: "Clean & rebuild", hint: "when the output looks wrong", danger: true, run: rebuild },
+  { id: "r-disk", label: "Clean disk", hint: "apt cache · journal · old backups", run: cleanDisk },
 ];
 
 // ------------------------------------------------------------------ actions
@@ -98,17 +98,17 @@ async function integrity() {
        console.log("  ", t.name, db.prepare("SELECT COUNT(*) c FROM "+t.name).get().c);
      db.close()`],
     { cwd: REPO, env: { ...process.env, DATABASE_PATH: DB } });
-  print(out || "دسترسی به دیتابیس ممکن نشد");
+  print(out || "could not read the database");
 }
 
 async function listBackups() {
   const dir = join(REPO, "backups");
-  if (!existsSync(dir)) return print("پوشهٔ بکاپ وجود ندارد");
+  if (!existsSync(dir)) return print("no backups folder yet");
   const files = readdirSync(dir).filter((f) => f.endsWith(".db")).sort().reverse().slice(0, 10);
-  if (!files.length) return print("هنوز بکاپی گرفته نشده");
+  if (!files.length) return print("no backups taken yet");
   print(files.map((f) => {
     const st = statSync(join(dir, f));
-    const key = existsSync(join(dir, f + ".key")) ? " +کلید" : " بدون کلید";
+    const key = existsSync(join(dir, f + ".key")) ? " +key" : " no key";
     return `  ${(st.size / 1024).toFixed(0).padStart(6)} KB  ${f.replace("camp-attendance-", "").replace(".db", "")}${C.grey}${key}${C.reset}`;
   }).join("\n"));
 }
@@ -129,7 +129,7 @@ async function cleanDisk() {
 }
 
 async function liveLogs() {
-  print(`${C.dim}خروج با Ctrl+C${C.reset}\n`);
+  print(`${C.dim}Ctrl+C to exit${C.reset}\n`);
   await new Promise((res) => {
     const p = spawn("journalctl", ["-u", UNIT, "-n", "40", "-f"], { stdio: "inherit" });
     p.on("exit", res);
@@ -153,7 +153,7 @@ function run([cmd, args], opts = {}) {
     p.stdout.on("data", (d) => (out += d));
     p.stderr.on("data", (d) => (out += d));
     p.on("exit", (code) => {
-      print((out.trim() || "(بدون خروجی)") + (code === 0 ? "" : `\n${C.red}exit ${code}${C.reset}`));
+      print((out.trim() || "(no output)") + (code === 0 ? "" : `\n${C.red}exit ${code}${C.reset}`));
       done(code === 0);
     });
   });
@@ -170,7 +170,7 @@ let cursor = 0;
 
 function draw(title, items, foot) {
   const rows = [];
-  rows.push(`\x1b[2J\x1b[H${C.cyan}${C.bold}  سرو${C.reset} ${C.grey}· ${title}${C.reset}`);
+  rows.push(`\x1b[2J\x1b[H${C.cyan}${C.bold}  sarv${C.reset} ${C.grey}· ${title}${C.reset}`);
   rows.push(C.grey + "  " + "─".repeat(56) + C.reset);
   items.forEach((it, i) => {
     const on = i === cursor;
@@ -185,7 +185,7 @@ function draw(title, items, foot) {
   process.stdout.write(rows.join("\n") + "\n");
 }
 
-async function menu(title, items, foot = "↑↓ حرکت · Enter انتخاب · q خروج") {
+async function menu(title, items, foot = "↑↓ move · Enter select · q quit") {
   cursor = 0;
   menuStack.push({ title, items, foot });
   await loop();
@@ -215,11 +215,11 @@ async function choose(item) {
   if (item.quit) { cleanup(); process.exit(0); }
   if (item.children === "repair") {
     cursor = 0;
-    return menu("تعمیر", REPAIR, "Esc بازگشت · ↑↓ حرکت · Enter اجرا");
+    return menu("Repair", REPAIR, "Esc back · ↑↓ move · Enter run");
   }
   if (item.section) {
     cursor = 0;
-    return menu(item.section.title, item.section.items, "Esc بازگشت · ↑↓ حرکت · Enter اجرا");
+    return menu(item.section.title, item.section.items, "Esc back · ↑↓ move · Enter run");
   }
   print(`\n${C.cyan}▸ ${item.label}${C.reset} ${C.grey}…${C.reset}\n`);
   try {
@@ -227,7 +227,7 @@ async function choose(item) {
   } catch (e) {
     print(`${C.red}✗ ${e.message}${C.reset}`);
   }
-  print(`\n${C.dim}هر کلیدی برای بازگشت به منو${C.reset}`);
+  print(`\n${C.dim}any key to return to the menu${C.reset}`);
   await readKey();
 }
 
@@ -260,27 +260,27 @@ const cmd = process.argv[2];
 
 if (!cmd) {
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
-    print("حالت تعاملی به TTY نیاز دارد. زیرفرمان‌ها:");
+    print("interactive mode needs a TTY. Subcommands:");
     print("  " + [...SECTIONS.flatMap((s) => s.items.map((i) => i.id)), "repair"].join(" · "));
     process.exit(1);
   }
   process.stdout.write("\x1b[?25l");
   process.stdin.setRawMode?.(true);
-  menu("منوی اصلی", [
-    ...SECTIONS.map((s) => ({ id: s.id, label: s.title, hint: `${s.items.length} گزینه`, section: s })),
-    { id: "quit", label: "خروج", hint: "q", quit: true },
+  menu("Main menu", [
+    ...SECTIONS.map((s) => ({ id: s.id, label: s.title, hint: `${s.items.length} items`, section: s })),
+    { id: "quit", label: "Quit", hint: "q", quit: true },
   ]).catch(() => {});
 } else if (cmd === "help" || cmd === "-h" || cmd === "--help") {
-  print("sarv — منوی مدیریت سرور\n");
+  print("sarv — server operations menu\n");
   for (const s of SECTIONS) {
     print(`${C.cyan}${s.title}${C.reset}`);
     for (const i of s.items) print(`  ${i.id.padEnd(10)} ${i.label} ${C.grey}— ${i.hint}${C.reset}`);
     print("");
   }
-  print(`  repair       زیرمنوی تعمیر`);
+  print(`  repair       repair submenu`);
 } else {
   const all = [...SECTIONS.flatMap((s) => s.items), ...REPAIR];
   const found = all.find((i) => i.id === cmd);
-  if (!found) { print(`ناشناخته: ${cmd} — ` + `sarv help`); process.exit(1); }
+  if (!found) { print(`unknown: ${cmd} — ` + `sarv help`); process.exit(1); }
   found.run().then(() => process.exit(0));
 }
