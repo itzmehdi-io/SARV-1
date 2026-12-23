@@ -1,4 +1,5 @@
 import { env } from "~/.server/env";
+import { DEFAULT_SUPPORT_TICKET_CATEGORY } from "~/shared/constants";
 import { logAudit } from "./audit";
 import type {
   AdminSessionUser,
@@ -14,6 +15,7 @@ type TicketRow = {
   code: string;
   student_id: string;
   subject: string;
+  category: string;
   status: string;
   created_at: string;
   updated_at: string;
@@ -33,7 +35,7 @@ type MessageRow = {
   created_at: string;
 };
 
-const TICKET_SELECT = `SELECT t.id, t.code, t.student_id, t.subject, t.status,
+const TICKET_SELECT = `SELECT t.id, t.code, t.student_id, t.subject, t.category, t.status,
   t.created_at, t.updated_at, t.closed_at,
   t.student_read_at, t.admin_read_at,
   TRIM(COALESCE(s.first_name, '') || ' ' || COALESCE(s.last_name, '')) AS student_name,
@@ -73,6 +75,7 @@ async function withMessages(rows: TicketRow[]): Promise<SupportTicket[]> {
     studentName: row.student_name,
     seatNo: row.seat_no,
     subject: row.subject,
+    category: row.category,
     status: row.status as SupportTicketStatus,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -94,13 +97,18 @@ export async function listTicketsForStudent(
   return withMessages(result.results);
 }
 
-export async function listTicketsForAdmin(): Promise<SupportTicket[]> {
-  const result = await env.DB.prepare(
+export async function listTicketsForAdmin(
+  category?: string,
+): Promise<SupportTicket[]> {
+  const filters = category ? "WHERE t.category = ?" : "";
+  const stmt = env.DB.prepare(
     `${TICKET_SELECT}
+     ${filters}
      ORDER BY CASE t.status WHEN 'open' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END,
               t.updated_at DESC
      LIMIT 100`,
-  ).all<TicketRow>();
+  );
+  const result = await (category ? stmt.bind(category) : stmt).all<TicketRow>();
   return withMessages(result.results);
 }
 
@@ -157,6 +165,7 @@ export async function markTicketAsRead(input: {
 
 export async function createTicket(input: {
   student: StudentSessionUser;
+  category?: string;
   subject: string;
   body: string;
   ip?: string;
@@ -171,13 +180,14 @@ export async function createTicket(input: {
   await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO support_tickets
-       (id, code, student_id, subject, status, created_at, updated_at, closed_at)
-       VALUES (?, ?, ?, ?, 'open', ?, ?, NULL)`,
+       (id, code, student_id, subject, category, status, created_at, updated_at, closed_at)
+       VALUES (?, ?, ?, ?, ?, 'open', ?, ?, NULL)`,
     ).bind(
       id,
       String(next?.code ?? 1001),
       input.student.studentId,
       input.subject.trim(),
+      input.category || DEFAULT_SUPPORT_TICKET_CATEGORY,
       now,
       now,
     ),

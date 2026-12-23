@@ -289,6 +289,7 @@ export type SupportTicket = {
   studentName: string;
   seatNo: number;
   subject: string;
+  category: string;
   status: SupportTicketStatus;
   createdAt: string;
   updatedAt: string;

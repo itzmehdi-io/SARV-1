@@ -51,7 +51,7 @@ export async function getStudentNotifications(
       title: `پاسخ پشتیبانی به «${ticket.subject}»`,
       description: reply.body,
       date: reply.createdAt,
-      href: "/me/support",
+      href: `/me/support?ticket=${ticket.id}`,
       icon: "message",
     });
   }
@@ -132,7 +132,7 @@ export async function getAdminNotifications(): Promise<AppNotification[]> {
         ? `${ticket.studentName}: ${last.body}`
         : `${ticket.studentName} · تیکت جدید`,
       date: ticket.updatedAt,
-      href: "/admin/support",
+      href: `/admin/support?ticket=${ticket.id}`,
       icon: "message",
     });
   }

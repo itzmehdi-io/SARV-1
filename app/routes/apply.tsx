@@ -86,6 +86,7 @@ async function handleSupportAction(request: Request) {
     const { createTicket } = await import("~/.server/services/support-tickets");
     await createTicket({
       student: user,
+      category: parsed.data.category,
       subject: parsed.data.subject,
       body: parsed.data.body,
       ip,

@@ -90,15 +90,22 @@ export function NotificationInbox({
     [key],
   );
 
-  const readAll = useCallback(() => {
-    const next = [...new Set([...readIds, ...items.map((item) => item.id)])];
-    setReadIds(next);
-    try {
-      localStorage.setItem(key, JSON.stringify(next));
-    } catch {
-      // Ignore storage errors.
-    }
-  }, [items, key, readIds]);
+  const markAllRead = useCallback(() => {
+    setReadIds((current) => {
+      const next = [...new Set([...current, ...items.map((item) => item.id)])];
+      try {
+        localStorage.setItem(key, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors.
+      }
+      return next;
+    });
+  }, [items, key]);
+
+  // Opening the inbox marks the currently listed notifications as read.
+  useEffect(() => {
+    if (open) markAllRead();
+  }, [open, markAllRead]);
 
   useDismissable({
     open,
@@ -176,7 +183,7 @@ export function NotificationInbox({
               </Tabs>
               <button
                 type="button"
-                onClick={readAll}
+                onClick={markAllRead}
                 disabled={unread === 0}
                 className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-[11px] font-semibold text-brand-700 hover:underline disabled:pointer-events-none disabled:opacity-40"
               >

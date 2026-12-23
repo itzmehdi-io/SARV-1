@@ -7,6 +7,11 @@ import type {
   SupportTicket,
   SupportTicketStatus,
 } from "~/shared/types";
+import {
+  DEFAULT_SUPPORT_TICKET_CATEGORY,
+  SUPPORT_TICKET_CATEGORIES,
+  type SupportTicketCategory,
+} from "~/shared/constants";
 import { formatJalali } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
 import {
@@ -17,6 +22,7 @@ import {
   ChatThread,
   Field,
   Input,
+  Select,
   Textarea,
   Toast,
   Tooltip,
@@ -58,6 +64,9 @@ export function SupportWidget({
   const [view, setView] = useState<View>("list");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [subject, setSubject] = useState("");
+  const [category, setCategory] = useState<SupportTicketCategory>(
+    DEFAULT_SUPPORT_TICKET_CATEGORY,
+  );
   const [body, setBody] = useState("");
   const [reply, setReply] = useState("");
   const [serverFieldErrors, setServerFieldErrors] = useState<
@@ -74,6 +83,7 @@ export function SupportWidget({
   const subjectRef = useRef<HTMLInputElement>(null);
   const panelId = useId();
   const subjectId = useId();
+  const categoryId = useId();
   const messageId = useId();
   const busy = fetcher.state !== "idle";
 
@@ -95,6 +105,7 @@ export function SupportWidget({
         // After sending a ticket the panel returns to the history list instead
         // of leaving the empty new-ticket form open.
         setSubject("");
+        setCategory(DEFAULT_SUPPORT_TICKET_CATEGORY);
         setBody("");
         setReply("");
         setServerFieldErrors(undefined);
@@ -169,7 +180,12 @@ export function SupportWidget({
     intentRef.current = "create";
     setServerFieldErrors(undefined);
     fetcher.submit(
-      { intent: "create", subject: subject.trim(), body: body.trim() },
+      {
+        intent: "create",
+        category,
+        subject: subject.trim(),
+        body: body.trim(),
+      },
       {
         method: "post",
         encType: "application/json",
@@ -306,6 +322,10 @@ export function SupportWidget({
                             ) : null}
                             <div className="mt-0.5 flex items-center justify-between gap-2 text-[0.625rem] text-ink-500">
                               <span className="flex items-center gap-1.5">
+                                <span className="font-semibold text-brand-700">
+                                  {ticket.category}
+                                </span>
+                                <span aria-hidden="true">·</span>
                                 <span dir="ltr">
                                   TK-{toPersianDigits(ticket.code)}
                                 </span>
@@ -342,6 +362,22 @@ export function SupportWidget({
                   </button>
                 ) : null}
                 <div className="space-y-3">
+                  <Field label="دسته‌بندی" htmlFor={categoryId} required>
+                    <Select
+                      id={categoryId}
+                      value={category}
+                      onChange={(event) =>
+                        setCategory(event.target.value as SupportTicketCategory)
+                      }
+                      disabled={busy}
+                    >
+                      {SUPPORT_TICKET_CATEGORIES.map((item) => (
+                        <option key={item} value={item}>
+                          {item}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
                   <Field
                     label="موضوع"
                     htmlFor={subjectId}
@@ -418,6 +454,10 @@ export function SupportWidget({
                     </Badge>
                   </div>
                   <p className="mt-1 flex items-center gap-1.5 text-[0.625rem] text-ink-500">
+                    <span className="font-semibold text-brand-700">
+                      {active.category}
+                    </span>
+                    <span aria-hidden="true">·</span>
                     <span dir="ltr">TK-{toPersianDigits(active.code)}</span>
                     <span aria-hidden="true">·</span>
                     <span>{formatJalali(dayPart(active.createdAt))}</span>

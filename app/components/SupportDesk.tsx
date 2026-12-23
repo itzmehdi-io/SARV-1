@@ -1,12 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useFetcher, useRevalidator } from "react-router";
+import { useFetcher, useRevalidator, useSearchParams } from "react-router";
 import type {
   ActionResult,
   SupportTicket,
   SupportTicketStatus,
 } from "~/shared/types";
+import {
+  DEFAULT_SUPPORT_TICKET_CATEGORY,
+  SUPPORT_TICKET_CATEGORIES,
+  type SupportTicketCategory,
+} from "~/shared/constants";
 import { formatJalali } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
 import {
@@ -20,6 +25,7 @@ import {
   Field,
   Input,
   Modal,
+  Select,
   Textarea,
   Toast,
   toastKey,
@@ -36,12 +42,12 @@ const STATUS_META: Record<
   >
 > = {
   student: {
-    open: { label: "در انتظار پاسخ کاربر", tone: "brand" },
+    open: { label: "در انتظار پاسخ", tone: "brand" },
     waiting: { label: "پاسخ داده شد", tone: "amber" },
     done: { label: "بسته‌شده", tone: "slate" },
   },
   admin: {
-    open: { label: "تیکت باز", tone: "brand" },
+    open: { label: "در انتظار پاسخ شما", tone: "brand" },
     waiting: { label: "در انتظار پاسخ کاربر", tone: "amber" },
     done: { label: "بسته‌شده", tone: "slate" },
   },
@@ -78,9 +84,15 @@ export function SupportDesk({
   const [draft, setDraft] = useState("");
   const [newOpen, setNewOpen] = useState(false);
   const [newSubject, setNewSubject] = useState("");
+  const [newCategory, setNewCategory] = useState<SupportTicketCategory>(
+    DEFAULT_SUPPORT_TICKET_CATEGORY,
+  );
   const [newBody, setNewBody] = useState("");
   const handled = useRef<ActionResult | null>(null);
   const handledRead = useRef<ActionResult | null>(null);
+  const handledParam = useRef<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const ticketParam = searchParams.get("ticket");
   const viewerRole = role === "admin" ? "admin" : "student";
 
   useEffect(() => {
@@ -92,6 +104,7 @@ export function SupportDesk({
       if (newOpen) {
         setNewOpen(false);
         setNewSubject("");
+        setNewCategory(DEFAULT_SUPPORT_TICKET_CATEGORY);
         setNewBody("");
         setActiveId(null);
       }
@@ -116,11 +129,24 @@ export function SupportDesk({
     );
   }
 
+  // A notification link can point straight at a ticket (?ticket=<id>).
+  useEffect(() => {
+    if (!ticketParam || ticketParam === handledParam.current) return;
+    handledParam.current = ticketParam;
+    if (!tickets.some((ticket) => ticket.id === ticketParam)) return;
+    setActiveId(ticketParam);
+    readFetcher.submit(
+      { intent: "read", ticketId: ticketParam },
+      { method: "post", encType: "application/json" },
+    );
+  }, [ticketParam, tickets]);
+
   const filtered = tickets.filter((ticket) => {
     const q = query.trim();
     if (!q) return true;
     return (
       ticket.subject.includes(q) ||
+      ticket.category.includes(q) ||
       ticket.studentName.includes(q) ||
       toPersianDigits(ticket.code).includes(q) ||
       `TK-${toPersianDigits(ticket.code)}`.includes(q)
@@ -261,7 +287,10 @@ export function SupportDesk({
                           {ticket.subject}
                         </p>
                         <p className="truncate text-[0.625rem] text-ink-500">
-                          {role === "admin" ? ticket.studentName : "شما"} ·{" "}
+                          <span className="font-semibold text-brand-700">
+                            {ticket.category}
+                          </span>{" "}
+                          · {role === "admin" ? ticket.studentName : "شما"} ·{" "}
                           {formatJalali(dayPart(ticket.updatedAt))}
                         </p>
                       </button>
@@ -285,7 +314,10 @@ export function SupportDesk({
                   </Badge>
                 </div>
                 <p className="mt-1 text-[0.6875rem] text-ink-500">
-                  {active.studentName}
+                  <span className="font-semibold text-brand-700">
+                    {active.category}
+                  </span>{" "}
+                  · {active.studentName}
                   {active.seatNo > 0
                     ? ` — صندلی ${toPersianDigits(active.seatNo)}`
                     : ""}{" "}
@@ -481,6 +513,7 @@ export function SupportDesk({
                   fetcher.submit(
                     {
                       intent: "create",
+                      category: newCategory,
                       subject: newSubject.trim(),
                       body: newBody.trim(),
                     },
@@ -494,6 +527,22 @@ export function SupportDesk({
           }
         >
           <div className="space-y-4">
+            <Field label="دسته‌بندی" htmlFor="ticket-category" required>
+              <Select
+                id="ticket-category"
+                value={newCategory}
+                onChange={(event) =>
+                  setNewCategory(event.target.value as SupportTicketCategory)
+                }
+                required
+              >
+                {SUPPORT_TICKET_CATEGORIES.map((category) => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
+                ))}
+              </Select>
+            </Field>
             <Field label="موضوع" htmlFor="ticket-subject" required>
               <Input
                 id="ticket-subject"

@@ -1,7 +1,9 @@
 import { z } from "zod";
 import {
+  DEFAULT_SUPPORT_TICKET_CATEGORY,
   MAX_SEAT_NUMBER,
   PUNCH_ACTIONS,
+  SUPPORT_TICKET_CATEGORIES,
   TIMEZONE_OPTIONS,
   WORK_DAYS,
 } from "./constants";
@@ -11,11 +13,7 @@ import {
   CAMP_GALLERY_MAX_IMAGES,
   CAMP_INTRO_MAX_BOXES,
 } from "./camp-intro";
-import {
-  CLOCK_TIME_MESSAGE,
-  CLOCK_TIME_RE,
-  clockToMinutes,
-} from "./time";
+import { CLOCK_TIME_MESSAGE, CLOCK_TIME_RE, clockToMinutes } from "./time";
 
 const persianText = (label: string, max = 60) =>
   z
@@ -26,8 +24,7 @@ const persianText = (label: string, max = 60) =>
 
 const optionalText = (max = 120) =>
   z.preprocess(
-    (v) =>
-      typeof v === "string" && v.trim() === "" ? undefined : v,
+    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
     z.string().trim().max(max, "متن وارد شده بیش از حد طولانی است").optional(),
   );
 
@@ -276,8 +273,7 @@ const workDaySchema = z
   })
   .refine(
     (day) =>
-      !day.enabled ||
-      clockToMinutes(day.start) < clockToMinutes(day.end),
+      !day.enabled || clockToMinutes(day.start) < clockToMinutes(day.end),
     {
       message: "ساعت پایان باید بعد از ساعت شروع باشد",
       path: ["end"],
@@ -286,10 +282,9 @@ const workDaySchema = z
 
 export const workHoursSchema = z
   .record(workDaySchema)
-  .refine(
-    (value) => WORK_DAYS.every((day) => Boolean(value[day.key])),
-    { message: "ساعت کاری همه روزها باید مشخص شود" },
-  );
+  .refine((value) => WORK_DAYS.every((day) => Boolean(value[day.key])), {
+    message: "ساعت کاری همه روزها باید مشخص شود",
+  });
 
 export const settingsSchema = z.object({
   campName: z
@@ -374,7 +369,10 @@ export const campIntroSchema = z.object({
     .max(CAMP_INTRO_MAX_BOXES, `حداکثر ${CAMP_INTRO_MAX_BOXES} باکس مجاز است`),
   gallery: z
     .array(campGalleryImageSchema)
-    .max(CAMP_GALLERY_MAX_IMAGES, `حداکثر ${CAMP_GALLERY_MAX_IMAGES} تصویر مجاز است`),
+    .max(
+      CAMP_GALLERY_MAX_IMAGES,
+      `حداکثر ${CAMP_GALLERY_MAX_IMAGES} تصویر مجاز است`,
+    ),
 });
 
 const adminUsernameField = z
@@ -437,6 +435,9 @@ export const adminUpdateSchema = z
   });
 
 export const supportTicketCreateSchema = z.object({
+  category: z
+    .enum(SUPPORT_TICKET_CATEGORIES)
+    .default(DEFAULT_SUPPORT_TICKET_CATEGORY),
   subject: z
     .string()
     .trim()

@@ -105,3 +105,13 @@ export const ALLOWED_RECEIPT_TYPES = [
   "image/png",
   "image/webp",
 ] as const;
+
+/** Categories a member can pick when opening a support ticket. */
+export const SUPPORT_TICKET_CATEGORIES = [
+  "حسابداری",
+  "ثبت نام",
+  "پشتیبانی فنی",
+  "عمومی",
+] as const;
+export type SupportTicketCategory = (typeof SUPPORT_TICKET_CATEGORIES)[number];
+export const DEFAULT_SUPPORT_TICKET_CATEGORY: SupportTicketCategory = "عمومی";

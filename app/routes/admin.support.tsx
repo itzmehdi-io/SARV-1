@@ -1,4 +1,6 @@
 import type { Route } from "./+types/admin.support";
+import { useNavigate } from "react-router";
+import { SUPPORT_TICKET_CATEGORIES } from "~/shared/constants";
 import {
   adminMutationLimit,
   fail,
@@ -13,7 +15,7 @@ import {
   supportTicketReplySchema,
   supportTicketStatusSchema,
 } from "~/shared/schemas";
-import { PageHeader } from "~/components/ui";
+import { PageHeader, Tabs, TabsList, TabsTrigger } from "~/components/ui";
 import { SupportDesk } from "~/components/SupportDesk";
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -21,8 +23,17 @@ export async function loader({ request }: Route.LoaderArgs) {
   const { listTicketsForAdmin } = await import(
     "~/.server/services/support-tickets"
   );
-  const tickets = await listTicketsForAdmin();
-  return { tickets };
+  const url = new URL(request.url);
+  const rawCategory = url.searchParams.get("category") ?? "all";
+  const category = (SUPPORT_TICKET_CATEGORIES as readonly string[]).includes(
+    rawCategory,
+  )
+    ? rawCategory
+    : "all";
+  const tickets = await listTicketsForAdmin(
+    category === "all" ? undefined : category,
+  );
+  return { tickets, category };
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -99,13 +110,31 @@ export function meta() {
 }
 
 export default function AdminSupport({ loaderData }: Route.ComponentProps) {
-  const { tickets } = loaderData;
+  const { tickets, category } = loaderData;
+  const navigate = useNavigate();
   return (
     <div>
       <PageHeader
         title="تیکت پشتیبانی"
         description="از این قسمت میتوانید به تیکت های ارسالی توسط اعضا رسیدگی کنید."
       />
+      <div className="mb-4">
+        <Tabs
+          value={category}
+          onValueChange={(next) =>
+            navigate(`/admin/support?category=${encodeURIComponent(next)}`)
+          }
+        >
+          <TabsList aria-label="دسته‌بندی تیکت‌ها">
+            <TabsTrigger value="all">همه</TabsTrigger>
+            {SUPPORT_TICKET_CATEGORIES.map((item) => (
+              <TabsTrigger key={item} value={item}>
+                {item}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      </div>
       <SupportDesk tickets={tickets} role="admin" />
     </div>
   );

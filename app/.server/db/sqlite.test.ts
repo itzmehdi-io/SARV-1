@@ -21,6 +21,7 @@ const MIGRATION_NAMES = [
   "0011_encrypt_student_passwords.sql",
   "0012_support_tickets.sql",
   "0013_support_ticket_reads.sql",
+  "0014_support_ticket_category.sql",
 ];
 
 const TABLES = [
