@@ -191,6 +191,9 @@ export function TourHost({
       window.clearTimeout(menuTimer);
       window.removeEventListener("scroll", onScroll, true);
       document.body.style.overflow = previousOverflow;
+      // Close any dropdown the tour opened (the account menu step) before
+      // moving on, so it doesn't stay over the following steps.
+      window.dispatchEvent(new Event("onlook-tour-close-user-menu"));
     };
   }, [step, location.pathname, navigate]);
 
@@ -295,8 +298,7 @@ export function TourHost({
   const trapFocus = useCallback(
     (event: ReactKeyboardEvent<HTMLDivElement>) => {
       if (event.key !== "Tab") return;
-      const panel =
-        status === "waiting" ? dialogRef.current : tipRef.current;
+      const panel = status === "waiting" ? dialogRef.current : tipRef.current;
       if (!panel) return;
       const items = Array.from(
         panel.querySelectorAll<HTMLElement>(
@@ -351,211 +353,211 @@ export function TourHost({
 
   return (
     <Portal>
-    <div
-      ref={dialogRef}
-      tabIndex={-1}
-      onKeyDown={trapFocus}
-      className="fixed inset-0 z-backdrop outline-none"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`${label} — مرحله ${toPersianDigits(index + 1)} از ${toPersianDigits(total)}`}
-    >
-      {/* Click shield: keeps the page underneath inert during the tour. */}
       <div
-        aria-hidden="true"
-        className="absolute inset-0"
-        onMouseDown={(event) => event.preventDefault()}
-      />
-
-      {/* Waiting backdrop while the next page/target is being prepared. */}
-      {!hole ? (
-        <div aria-hidden="true" className="absolute inset-0 bg-scrim" />
-      ) : null}
-
-      {/* Spotlight: a transparent window with a giant shadow that dims the rest. */}
-      {hole ? (
+        ref={dialogRef}
+        tabIndex={-1}
+        onKeyDown={trapFocus}
+        className="fixed inset-0 z-backdrop outline-none"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${label} — مرحله ${toPersianDigits(index + 1)} از ${toPersianDigits(total)}`}
+      >
+        {/* Click shield: keeps the page underneath inert during the tour. */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute rounded-2xl"
-          style={{
-            top: hole.top,
-            left: hole.left,
-            width: hole.width,
-            height: hole.height,
-            boxShadow: "0 0 0 9999px var(--tour-scrim)",
-            transition:
-              "top 320ms cubic-bezier(0.22,1,0.36,1), left 320ms cubic-bezier(0.22,1,0.36,1), width 320ms cubic-bezier(0.22,1,0.36,1), height 320ms cubic-bezier(0.22,1,0.36,1)",
-          }}
-        >
-          <span className="tour-hole-ring" />
-          <span className="tour-hole-pulse" />
-        </div>
-      ) : null}
+          className="absolute inset-0"
+          onMouseDown={(event) => event.preventDefault()}
+        />
 
-      {status === "waiting" ? (
-        <div className="pointer-events-none absolute inset-x-0 top-6 flex justify-center">
-          <span className="tour-pill-in inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-2 text-[0.6875rem] font-bold text-ink-700 shadow-xl ring-1 ring-ink-900/10">
-            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-brand-200 border-t-brand-600" />
-            در حال رفتن به بخش بعدی…
-          </span>
-        </div>
-      ) : null}
+        {/* Waiting backdrop while the next page/target is being prepared. */}
+        {!hole ? (
+          <div aria-hidden="true" className="absolute inset-0 bg-scrim" />
+        ) : null}
 
-      {status === "missing" ? (
-        <div className="absolute inset-0 flex items-center justify-center p-4">
+        {/* Spotlight: a transparent window with a giant shadow that dims the rest. */}
+        {hole ? (
           <div
+            aria-hidden="true"
+            className="pointer-events-none absolute rounded-2xl"
+            style={{
+              top: hole.top,
+              left: hole.left,
+              width: hole.width,
+              height: hole.height,
+              boxShadow: "0 0 0 9999px var(--tour-scrim)",
+              transition:
+                "top 320ms cubic-bezier(0.22,1,0.36,1), left 320ms cubic-bezier(0.22,1,0.36,1), width 320ms cubic-bezier(0.22,1,0.36,1), height 320ms cubic-bezier(0.22,1,0.36,1)",
+            }}
+          >
+            <span className="tour-hole-ring" />
+            <span className="tour-hole-pulse" />
+          </div>
+        ) : null}
+
+        {status === "waiting" ? (
+          <div className="pointer-events-none absolute inset-x-0 top-6 flex justify-center">
+            <span className="tour-pill-in inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-2 text-[0.6875rem] font-bold text-ink-700 shadow-xl ring-1 ring-ink-900/10">
+              <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-brand-200 border-t-brand-600" />
+              در حال رفتن به بخش بعدی…
+            </span>
+          </div>
+        ) : null}
+
+        {status === "missing" ? (
+          <div className="absolute inset-0 flex items-center justify-center p-4">
+            <div
+              ref={tipRef}
+              tabIndex={-1}
+              role="alertdialog"
+              aria-label="بخش در دسترس نیست"
+              className="tour-tip-in w-full max-w-sm rounded-2xl border border-ink-200 bg-white p-5 text-center shadow-2xl outline-none"
+            >
+              <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-warning-50 text-warning-700">
+                <Icon name="warning" className="h-5 w-5" />
+              </span>
+              <p className="mt-3 text-sm font-bold text-ink-900">
+                این بخش در دسترس نیست
+              </p>
+              <p className="mt-1 text-xs leading-6 text-ink-500">
+                ممکن است داده‌ای برای نمایش وجود نداشته باشد یا دسترسی این بخش
+                برای حساب شما فعال نباشد. می‌توانی این مرحله را رد کنی.
+              </p>
+              <div className="mt-4 flex items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="inline-flex h-9 items-center rounded-lg border border-ink-300 bg-white px-3 text-xs font-bold text-ink-600 transition hover:bg-ink-50"
+                >
+                  پایان تور
+                </button>
+                <button
+                  type="button"
+                  onClick={onNext}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-700 px-3 text-xs font-bold text-white transition hover:bg-brand-800"
+                >
+                  {isLast ? "پایان تور" : "مرحله بعد"}
+                  <Icon name="chevron-left" className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {status === "ready" ? (
+          <div
+            key={step.id}
             ref={tipRef}
             tabIndex={-1}
-            role="alertdialog"
-            aria-label="بخش در دسترس نیست"
-            className="tour-tip-in w-full max-w-sm rounded-2xl border border-ink-200 bg-white p-5 text-center shadow-2xl outline-none"
+            role="document"
+            aria-live="polite"
+            style={tipStyle}
+            className={cn(
+              "tour-tip-in fixed z-tooltip flex flex-col overflow-visible rounded-xl border border-ink-200 bg-popover p-4 text-start text-popover-foreground shadow-modal outline-none",
+              isMobile
+                ? "inset-x-3 bottom-3 max-h-[64vh] overflow-y-auto"
+                : "max-h-[calc(100vh-24px)] overflow-y-auto",
+            )}
           >
-            <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-warning-50 text-warning-700">
-              <Icon name="warning" className="h-5 w-5" />
-            </span>
-            <p className="mt-3 text-sm font-bold text-ink-900">
-              این بخش در دسترس نیست
-            </p>
-            <p className="mt-1 text-xs leading-6 text-ink-500">
-              ممکن است داده‌ای برای نمایش وجود نداشته باشد یا دسترسی این بخش
-              برای حساب شما فعال نباشد. می‌توانی این مرحله را رد کنی.
-            </p>
-            <div className="mt-4 flex items-center justify-center gap-2">
+            {!isMobile && tip?.showArrow ? (
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "absolute h-3 w-3 rotate-45 border-ink-200 bg-popover",
+                  tip.placement === "bottom"
+                    ? "-top-1.5 border-s border-t"
+                    : "-bottom-1.5 border-b border-e",
+                )}
+                style={{ left: tip.arrowX - 6 }}
+              />
+            ) : null}
+
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-100">
+                  <Icon name={step.icon ?? "info"} className="h-4.5 w-4.5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[0.625rem] font-bold text-brand-700 dark:text-brand-300">
+                    مرحله {toPersianDigits(index + 1)} از{" "}
+                    {toPersianDigits(total)}
+                  </p>
+                  <p className="truncate text-[0.625rem] text-ink-500">
+                    {tourTitle ?? `راهنمای ${total > 12 ? "کامل" : "سریع"} پنل`}
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex h-9 items-center rounded-lg border border-ink-300 bg-white px-3 text-xs font-bold text-ink-600 transition hover:bg-ink-50"
+                aria-label="بستن راهنما"
+                className="-me-1 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-500 transition hover:bg-ink-100 hover:text-ink-700"
               >
-                پایان تور
-              </button>
-              <button
-                type="button"
-                onClick={onNext}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-700 px-3 text-xs font-bold text-white transition hover:bg-brand-800"
-              >
-                {isLast ? "پایان تور" : "مرحله بعد"}
-                <Icon name="chevron-left" className="h-3.5 w-3.5" />
+                <Icon name="x" className="h-4 w-4" />
               </button>
             </div>
-          </div>
-        </div>
-      ) : null}
 
-      {status === "ready" ? (
-        <div
-          key={step.id}
-          ref={tipRef}
-          tabIndex={-1}
-          role="document"
-          aria-live="polite"
-          style={tipStyle}
-          className={cn(
-            "tour-tip-in fixed z-tooltip flex flex-col overflow-visible rounded-xl border border-ink-200 bg-popover p-4 text-start text-popover-foreground shadow-modal outline-none",
-            isMobile
-              ? "inset-x-3 bottom-3 max-h-[64vh] overflow-y-auto"
-              : "max-h-[calc(100vh-24px)] overflow-y-auto",
-          )}
-        >
-          {!isMobile && tip?.showArrow ? (
-            <span
-              aria-hidden="true"
-              className={cn(
-                "absolute h-3 w-3 rotate-45 border-ink-200 bg-popover",
-                tip.placement === "bottom"
-                  ? "-top-1.5 border-s border-t"
-                  : "-bottom-1.5 border-b border-e",
-              )}
-              style={{ left: tip.arrowX - 6 }}
-            />
-          ) : null}
+            <h2 className="text-sm font-extrabold leading-6 text-ink-900">
+              {step.title}
+            </h2>
+            <p className="mt-1.5 whitespace-pre-line text-xs leading-6 text-ink-500">
+              {step.body}
+            </p>
 
-          <div className="mb-3 flex items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-100">
-                <Icon name={step.icon ?? "info"} className="h-4.5 w-4.5" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-[0.625rem] font-bold text-brand-700 dark:text-brand-300">
-                  مرحله {toPersianDigits(index + 1)} از {toPersianDigits(total)}
-                </p>
-                <p className="truncate text-[0.625rem] text-ink-500">
-                  {tourTitle ?? `راهنمای ${total > 12 ? "کامل" : "سریع"} پنل`}
-                </p>
+            {step.hint ? (
+              <p className="mt-2.5 flex items-start gap-1.5 rounded-lg bg-brand-50 px-2.5 py-2 text-[0.6875rem] leading-5 text-brand-800">
+                <Icon name="info" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                {step.hint}
+              </p>
+            ) : null}
+
+            <div
+              role="progressbar"
+              aria-label="پیشرفت راهنما"
+              aria-valuemin={1}
+              aria-valuemax={Math.max(1, total)}
+              aria-valuenow={index + 1}
+              className="mt-3 h-1.5 overflow-hidden rounded-full bg-ink-100"
+            >
+              <div
+                className="h-full rounded-full bg-cypress-600 transition-all duration-500"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="shrink-0 text-[0.625rem] font-semibold text-ink-500 transition hover:text-ink-700"
+              >
+                رد کردن تور
+              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={onPrev}
+                  disabled={index === 0}
+                  className="inline-flex h-9 items-center gap-1 rounded-lg border border-ink-300 bg-white px-3 text-[0.6875rem] font-bold text-ink-700 transition hover:border-brand-400 hover:text-brand-700 disabled:pointer-events-none disabled:opacity-40"
+                >
+                  <Icon name="chevron-right" className="h-3.5 w-3.5" />
+                  قبلی
+                </button>
+                <button
+                  type="button"
+                  onClick={onNext}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-700 px-3.5 text-[0.6875rem] font-bold text-white shadow-sm shadow-brand-600/20 transition hover:bg-brand-800"
+                >
+                  {isLast ? "پایان تور" : "بعدی"}
+                  <Icon
+                    name={isLast ? "check" : "chevron-left"}
+                    className="h-3.5 w-3.5"
+                  />
+                </button>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="بستن راهنما"
-              className="-me-1 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-500 transition hover:bg-ink-100 hover:text-ink-700"
-            >
-              <Icon name="x" className="h-4 w-4" />
-            </button>
           </div>
-
-          <h2 className="text-sm font-extrabold leading-6 text-ink-900">
-            {step.title}
-          </h2>
-          <p className="mt-1.5 whitespace-pre-line text-xs leading-6 text-ink-500">
-            {step.body}
-          </p>
-
-          {step.hint ? (
-            <p className="mt-2.5 flex items-start gap-1.5 rounded-lg bg-brand-50 px-2.5 py-2 text-[0.6875rem] leading-5 text-brand-800">
-              <Icon name="info" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              {step.hint}
-            </p>
-          ) : null}
-
-          <div
-            role="progressbar"
-            aria-label="پیشرفت راهنما"
-            aria-valuemin={1}
-            aria-valuemax={Math.max(1, total)}
-            aria-valuenow={index + 1}
-            className="mt-3 h-1.5 overflow-hidden rounded-full bg-ink-100"
-          >
-            <div
-              className="h-full rounded-full bg-cypress-600 transition-all duration-500"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="shrink-0 text-[0.625rem] font-semibold text-ink-500 transition hover:text-ink-700"
-            >
-              رد کردن تور
-            </button>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={onPrev}
-                disabled={index === 0}
-                className="inline-flex h-9 items-center gap-1 rounded-lg border border-ink-300 bg-white px-3 text-[0.6875rem] font-bold text-ink-700 transition hover:border-brand-400 hover:text-brand-700 disabled:pointer-events-none disabled:opacity-40"
-              >
-                <Icon name="chevron-right" className="h-3.5 w-3.5" />
-                قبلی
-              </button>
-              <button
-                type="button"
-                onClick={onNext}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-700 px-3.5 text-[0.6875rem] font-bold text-white shadow-sm shadow-brand-600/20 transition hover:bg-brand-800"
-              >
-                {isLast ? "پایان تور" : "بعدی"}
-                <Icon
-                  name={isLast ? "check" : "chevron-left"}
-                  className="h-3.5 w-3.5"
-                />
-              </button>
-            </div>
-          </div>
-
-        </div>
-      ) : null}
-    </div>
+        ) : null}
+      </div>
     </Portal>
   );
 }

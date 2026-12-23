@@ -73,12 +73,17 @@ export function UserMenu({
     setOpen(false);
   }, [pathname]);
 
-  // The guided tour asks for the menu to be opened on its account step.
+  // The guided tour opens the menu on its account step and closes it again
+  // when moving to the next step or ending the tour.
   useEffect(() => {
     const openForTour = () => setOpen(true);
+    const closeForTour = () => setOpen(false);
     window.addEventListener("onlook-tour-open-user-menu", openForTour);
-    return () =>
+    window.addEventListener("onlook-tour-close-user-menu", closeForTour);
+    return () => {
       window.removeEventListener("onlook-tour-open-user-menu", openForTour);
+      window.removeEventListener("onlook-tour-close-user-menu", closeForTour);
+    };
   }, []);
 
   // Opening moves focus into the menu (WAI-ARIA menu button pattern).
