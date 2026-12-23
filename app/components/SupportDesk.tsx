@@ -49,6 +49,14 @@ const STATUS_META: Record<
 
 const dayPart = (iso: string) => iso.slice(0, 10);
 
+/** A ticket is unread for the side awaiting a reply until it opens the thread. */
+function isUnread(ticket: SupportTicket, viewer: "student" | "admin"): boolean {
+  if (viewer === "admin" && ticket.status !== "open") return false;
+  if (viewer === "student" && ticket.status !== "waiting") return false;
+  const readAt = viewer === "admin" ? ticket.adminReadAt : ticket.studentReadAt;
+  return !readAt || readAt < ticket.updatedAt;
+}
+
 /**
  * صندوق تیکت پشتیبانی (adapted from vibefarsi.ir/templates/support).
  * Three columns on desktop: ticket list, conversation thread and (for admins)
@@ -241,9 +249,13 @@ export function SupportDesk({
                           >
                             TK-{toPersianDigits(ticket.code)}
                           </span>
-                          <Badge tone={meta[ticket.status].tone}>
-                            {meta[ticket.status].label}
-                          </Badge>
+                          {isUnread(ticket, viewerRole) ? (
+                            <Badge tone="amber">خوانده نشده</Badge>
+                          ) : (
+                            <Badge tone={meta[ticket.status].tone}>
+                              {meta[ticket.status].label}
+                            </Badge>
+                          )}
                         </div>
                         <p className="line-clamp-1 text-xs font-bold text-ink-900">
                           {ticket.subject}

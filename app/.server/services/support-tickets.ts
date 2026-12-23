@@ -18,6 +18,8 @@ type TicketRow = {
   created_at: string;
   updated_at: string;
   closed_at: string | null;
+  student_read_at: string | null;
+  admin_read_at: string | null;
   student_name: string;
   seat_no: number;
 };
@@ -33,6 +35,7 @@ type MessageRow = {
 
 const TICKET_SELECT = `SELECT t.id, t.code, t.student_id, t.subject, t.status,
   t.created_at, t.updated_at, t.closed_at,
+  t.student_read_at, t.admin_read_at,
   TRIM(COALESCE(s.first_name, '') || ' ' || COALESCE(s.last_name, '')) AS student_name,
   s.seat_no
   FROM support_tickets t
@@ -74,6 +77,8 @@ async function withMessages(rows: TicketRow[]): Promise<SupportTicket[]> {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     closedAt: row.closed_at,
+    studentReadAt: row.student_read_at,
+    adminReadAt: row.admin_read_at,
     messages: byTicket.get(row.id) ?? [],
   }));
 }

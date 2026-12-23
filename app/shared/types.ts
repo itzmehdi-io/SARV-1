@@ -293,6 +293,8 @@ export type SupportTicket = {
   createdAt: string;
   updatedAt: string;
   closedAt: string | null;
+  studentReadAt: string | null;
+  adminReadAt: string | null;
   messages: SupportTicketMessage[];
 };
 
