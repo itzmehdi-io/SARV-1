@@ -115,8 +115,7 @@ export async function listTicketsForAdmin(
   const stmt = env.DB.prepare(
     `${TICKET_SELECT}
      ${where}
-     ORDER BY CASE t.status WHEN 'open' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END,
-              t.updated_at DESC
+     ORDER BY t.updated_at DESC, t.created_at DESC
      LIMIT 100`,
   );
   const result = await (
