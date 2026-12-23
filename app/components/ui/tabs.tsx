@@ -110,7 +110,7 @@ export function TabsList({
       {ctx.variant === "segmented" && pill ? (
         <span
           aria-hidden
-          className="absolute inset-y-0.5 -z-10 rounded-[10px] bg-card shadow-sm ring-1 ring-ink-200 transition-[transform,width] duration-200 ease-out motion-reduce:transition-none"
+          className="absolute inset-y-0.5 -z-10 rounded-[10px] bg-brand-700 shadow-sm ring-1 ring-brand-700 transition-[transform,width] duration-200 ease-out motion-reduce:transition-none"
           style={{
             width: pill.w,
             left: 0,
@@ -152,8 +152,8 @@ export function TabsTrigger({
           ? cn(
               "rounded-[10px] px-3 py-1.5",
               active
-                ? "font-bold text-ink-900"
-                : "text-ink-500 hover:text-ink-800",
+                ? "font-bold text-white"
+                : "text-ink-500 hover:text-brand-700",
             )
           : cn(
               "-mb-px border-b-2 px-3 py-2",

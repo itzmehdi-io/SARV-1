@@ -139,9 +139,9 @@ export function NotificationInbox({
         aria-label="اعلان‌ها"
         aria-expanded={open}
         aria-controls={open ? "notification-inbox" : undefined}
-        className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-ink-200 bg-card text-ink-600 transition-colors hover:border-brand-300 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cypress-600"
+        className="relative inline-flex h-11 w-11 items-center justify-center rounded-lg border border-ink-200 bg-card text-ink-600 transition-colors hover:border-brand-300 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cypress-600 sm:h-9 sm:w-9"
       >
-        <Icon name="bell" className="h-[1.125rem] w-[1.125rem]" />
+        <Icon name="bell" className="h-4 w-4" />
         {unread > 0 ? (
           <span className="absolute -top-1.5 -end-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-700 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-card tabular">
             {toPersianDigits(unread > 99 ? 99 : unread)}

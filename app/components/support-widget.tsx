@@ -400,22 +400,23 @@ export function SupportWidget({
             ) : active ? (
               <div className="flex min-h-0 flex-1 flex-col">
                 <div className="border-b border-ink-200 px-4 py-3">
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => setView("list")}
-                      className="inline-flex items-center gap-1 text-[0.6875rem] font-bold text-brand-700 hover:underline"
+                      aria-label="بازگشت به تیکت‌ها"
+                      title="بازگشت به تیکت‌ها"
+                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-brand-700 transition-colors hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cypress-600"
                     >
-                      <Icon name="arrow-right" className="h-3.5 w-3.5" />
-                      بازگشت به تیکت‌ها
+                      <Icon name="arrow-right" className="h-4 w-4" />
                     </button>
+                    <h3 className="min-w-0 flex-1 truncate text-xs font-extrabold text-ink-900">
+                      {active.subject}
+                    </h3>
                     <Badge tone={STATUS_META[active.status].tone}>
                       {STATUS_META[active.status].label}
                     </Badge>
                   </div>
-                  <h3 className="mt-2 text-xs font-extrabold text-ink-900">
-                    {active.subject}
-                  </h3>
                   <p className="mt-1 flex items-center gap-1.5 text-[0.625rem] text-ink-500">
                     <span dir="ltr">TK-{toPersianDigits(active.code)}</span>
                     <span aria-hidden="true">·</span>
