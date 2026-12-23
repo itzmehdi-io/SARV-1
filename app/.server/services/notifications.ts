@@ -120,18 +120,22 @@ export async function getAdminNotifications(): Promise<AppNotification[]> {
   }
 
   for (const ticket of tickets) {
+    // Only member activity is news for the admin: skip closed tickets,
+    // tickets awaiting the member, and tickets an admin opened themselves
+    // (their first message belongs to the admin).
     if (ticket.status === "done") continue;
     const last = ticket.messages[ticket.messages.length - 1];
+    if (!last || last.senderRole !== "student") continue;
+    const hasAdminReply = ticket.messages.some(
+      (message) => message.senderRole === "admin",
+    );
     items.push({
       id: `ticket:${ticket.id}:${ticket.updatedAt}`,
-      title:
-        ticket.status === "open"
-          ? `تیکت پشتیبانی جدید: ${ticket.subject}`
-          : `پاسخ عضو به تیکت: ${ticket.subject}`,
-      description: last
-        ? `${ticket.studentName}: ${last.body}`
-        : `${ticket.studentName} · تیکت جدید`,
-      date: ticket.updatedAt,
+      title: hasAdminReply
+        ? `پاسخ عضو به تیکت: ${ticket.subject}`
+        : `تیکت پشتیبانی جدید: ${ticket.subject}`,
+      description: `${ticket.studentName}: ${last.body}`,
+      date: last.createdAt,
       href: `/admin/support?ticket=${ticket.id}`,
       icon: "message",
     });
