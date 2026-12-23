@@ -290,7 +290,6 @@ export function MembershipPage({
     }
     if (changed) setSearchParams(next, { replace: true });
   }, [newPayment, welcome, searchParams, setSearchParams]);
-  const [step, setStep] = useState<0 | 1>(0);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [submitted, setSubmitted] = useState<{
@@ -370,7 +369,6 @@ export function MembershipPage({
     if (result.ok) {
       setCancelError(null);
       setSubmitted(null);
-      setStep(0);
       setSuccess({
         id: ++toastSeq.current,
         text: result.message ?? "درخواست شما لغو شد.",
@@ -401,13 +399,8 @@ export function MembershipPage({
       setPreview(null);
       setClientError(null);
       setCancelError(null);
-      setStep(0);
       if (fileInputRef.current) fileInputRef.current.value = "";
       void revalidator.revalidate();
-    } else if (data.fieldErrors?.seatNo) {
-      // The seat became unavailable on the server; send the member back to
-      // the selection step so the error is visible next to the seat field.
-      setStep(0);
     }
   }, [data, seatNo, hallName, revalidator]);
 
@@ -429,6 +422,7 @@ export function MembershipPage({
   // A rejected member sees the history first. The form shows only after they
   // explicitly ask for a new request, or when no request exists at all.
   const formVisible = !pending && (!standalone || reapply || !hasRejected);
+  const showingForm = formVisible && !pending && !submitted;
 
   const seats = useMemo(() => {
     const map = new Map<number, SeatCell>();
@@ -542,27 +536,6 @@ export function MembershipPage({
       return "این صندلی رزرو شده است. صندلی دیگری انتخاب کنید.";
     }
     return null;
-  }
-
-  function showStep(next: 0 | 1) {
-    setClientError(null);
-    setStep(next);
-    window.requestAnimationFrame(() => {
-      document
-        .getElementById("membership-form-card")
-        ?.scrollIntoView({ block: "start" });
-    });
-  }
-
-  function nextStep(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setClientError(null);
-    const issue = seatSelectionError();
-    if (issue) {
-      setClientError(issue);
-      return;
-    }
-    showStep(1);
   }
 
   function submitRequest(event: React.FormEvent<HTMLFormElement>) {
@@ -701,8 +674,8 @@ export function MembershipPage({
 
       {standalone && (pending || submitted || formVisible) ? (
         <Steps
-          steps={["انتخاب صندلی", "بارگذاری رسید پرداخت", "تایید مدیر"]}
-          current={pending || submitted ? 2 : step}
+          steps={["انتخاب صندلی و بارگذاری رسید پرداخت", "تایید مدیر"]}
+          current={pending || submitted ? 1 : 0}
           className="mb-4 rounded-xl border border-ink-200 bg-card px-3 py-2.5"
         />
       ) : null}
@@ -866,131 +839,91 @@ export function MembershipPage({
             data-tour-id="membership-main"
           >
             <CardHeader
-              title={step === 0 ? "انتخاب صندلی" : "بارگذاری رسید پرداخت"}
-              description={
-                step === 0
-                  ? "صندلی مورد نظر را از نقشه سالن انتخاب کنید یا شماره آن را وارد کنید."
-                  : "تصویر رسید پرداخت را بارگذاری کنید و درخواست را برای بررسی ارسال نمایید."
-              }
-              icon={step === 0 ? "seat" : "clipboard"}
-              action={
-                <Badge tone="brand">
-                  {step === 0 ? "مرحله ۱ از ۳" : "مرحله ۲ از ۳"}
-                </Badge>
-              }
+              title="انتخاب صندلی و بارگذاری رسید پرداخت"
+              description="صندلی مورد نظر را انتخاب کنید، شماره صندلی و توضیحات را وارد کرده و تصویر رسید پرداخت را بارگذاری نمایید."
+              icon="seat"
+              action={<Badge tone="brand">مرحله ۱ از ۲</Badge>}
             />
             <form
               id="membership-form"
-              onSubmit={step === 0 ? nextStep : submitRequest}
-              className="space-y-4 p-4 sm:p-5"
+              onSubmit={submitRequest}
+              className="p-4 sm:p-5"
             >
-              {step === 0 ? (
-                <>
-                  <div
-                    className="rounded-xl border border-ink-200 bg-card p-3 sm:p-4"
-                    data-tour-id="membership-seats"
-                  >
-                    <SeatBoard
-                      seats={seats}
-                      selected={seatNo}
-                      hiddenHalls={["olympiad"]}
-                      disabledHalls={disabledHalls}
-                      fluid
-                      onSelect={(value) => {
-                        setSeatNo((current) =>
-                          current === value ? null : value,
-                        );
-                        setClientError(null);
-                      }}
-                      legend={[
-                        { tone: "empty", label: "آماده انتخاب" },
-                        { tone: "reserved", label: "رزرو شده" },
-                        { tone: "selected", label: "انتخاب شما" },
-                      ]}
-                    />
-                  </div>
+              <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
+                <div
+                  className="rounded-xl border border-ink-200 bg-card p-3 sm:p-4"
+                  data-tour-id="membership-seats"
+                >
+                  <SeatBoard
+                    seats={seats}
+                    selected={seatNo}
+                    hiddenHalls={["olympiad"]}
+                    disabledHalls={disabledHalls}
+                    fluid
+                    onSelect={(value) => {
+                      setSeatNo((current) =>
+                        current === value ? null : value,
+                      );
+                      setClientError(null);
+                    }}
+                    legend={[
+                      { tone: "empty", label: "آماده انتخاب" },
+                      { tone: "reserved", label: "رزرو شده" },
+                      { tone: "selected", label: "انتخاب شما" },
+                    ]}
+                  />
+                </div>
 
-                  <div className="mx-auto w-full max-w-2xl space-y-4">
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <Field
-                        label="شماره صندلی"
-                        htmlFor="seatNo"
+                <div className="space-y-4">
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+                    <Field
+                      label="شماره صندلی"
+                      htmlFor="seatNo"
+                      required
+                      error={
+                        (data && !data.ok
+                          ? data.fieldErrors?.seatNo
+                          : undefined) ??
+                        (selectedSeatInvalid ||
+                        clientError === SEAT_NOT_ALLOWED_MESSAGE
+                          ? SEAT_NOT_ALLOWED_MESSAGE
+                          : selectedSeatDisabled ||
+                              clientError === DISABLED_HALL_MESSAGE
+                            ? DISABLED_HALL_MESSAGE
+                            : undefined)
+                      }
+                    >
+                      <Input
+                        id="seatNo"
+                        name="seatNo"
+                        type="number"
+                        min={1}
+                        max={MAX_SEAT_NUMBER}
+                        dir="ltr"
+                        className="text-left tabular"
+                        value={seatNo ?? ""}
+                        onChange={(event) => {
+                          const value = Number(event.target.value);
+                          setSeatNo(
+                            Number.isFinite(value) && value > 0 ? value : null,
+                          );
+                          setClientError(null);
+                        }}
                         required
-                        error={
-                          (data && !data.ok
-                            ? data.fieldErrors?.seatNo
-                            : undefined) ??
-                          (selectedSeatInvalid ||
-                          clientError === SEAT_NOT_ALLOWED_MESSAGE
-                            ? SEAT_NOT_ALLOWED_MESSAGE
-                            : selectedSeatDisabled ||
-                                clientError === DISABLED_HALL_MESSAGE
-                              ? DISABLED_HALL_MESSAGE
-                              : undefined)
-                        }
-                      >
-                        <Input
-                          id="seatNo"
-                          name="seatNo"
-                          type="number"
-                          min={1}
-                          max={MAX_SEAT_NUMBER}
-                          dir="ltr"
-                          className="text-left tabular"
-                          value={seatNo ?? ""}
-                          onChange={(event) => {
-                            const value = Number(event.target.value);
-                            setSeatNo(
-                              Number.isFinite(value) && value > 0
-                                ? value
-                                : null,
-                            );
-                            setClientError(null);
-                          }}
-                          required
-                        />
-                      </Field>
+                      />
+                    </Field>
 
-                      <Field label="توضیحات (اختیاری)" htmlFor="note">
-                        <Input
-                          id="note"
-                          name="note"
-                          value={note}
-                          onChange={(event) => setNote(event.target.value)}
-                          placeholder="مثلا : پرداخت شهریه دی ماه"
-                          maxLength={300}
-                        />
-                      </Field>
-                    </div>
-
-                    <div className="flex justify-end border-t border-ink-100 pt-4">
-                      <Button
-                        type="submit"
-                        size="lg"
-                        icon="chevron-left"
-                        disabled={
-                          !seatNo || selectedSeatDisabled || selectedSeatInvalid
-                        }
-                      >
-                        ادامه و بارگذاری رسید پرداخت
-                      </Button>
-                    </div>
+                    <Field label="توضیحات (اختیاری)" htmlFor="note">
+                      <Input
+                        id="note"
+                        name="note"
+                        value={note}
+                        onChange={(event) => setNote(event.target.value)}
+                        placeholder="مثلا : پرداخت شهریه دی ماه"
+                        maxLength={300}
+                      />
+                    </Field>
                   </div>
-                </>
-              ) : (
-                <>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <InfoItem
-                      label="صندلی انتخابی"
-                      value={seatNo ? toPersianDigits(seatNo) : "انتخاب نشده"}
-                    />
-                    <InfoItem label="سالن" value={hallName ?? "—"} />
-                  </div>
-                  {note ? (
-                    <p className="rounded-xl bg-ink-50 px-3 py-2 text-[0.6875rem] leading-5 text-ink-600">
-                      توضیحات شما: {note}
-                    </p>
-                  ) : null}
 
                   <div data-tour-id="membership-receipt">
                     <Field
@@ -1066,7 +999,7 @@ export function MembershipPage({
                       <img
                         src={preview}
                         alt="پیش‌نمایش رسید پرداخت"
-                        className="h-24 w-24 rounded-lg object-cover ring-1 ring-ink-200"
+                        className="h-20 w-20 rounded-lg object-cover ring-1 ring-ink-200"
                       />
                       <div className="min-w-0 text-[0.6875rem] text-ink-600">
                         <p className="truncate font-bold text-ink-800">
@@ -1103,44 +1036,35 @@ export function MembershipPage({
                     و تا تایید مدیر، عضویت فعال و صندلی قابل استفاده نمی‌شود.
                   </p>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-100 pt-4">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      icon="arrow-right"
-                      disabled={busy || compressing}
-                      onClick={() => showStep(0)}
-                    >
-                      بازگشت به انتخاب صندلی
-                    </Button>
-                    <Button
-                      type="submit"
-                      size="lg"
-                      loading={busy || compressing}
-                      disabled={
-                        compressing ||
-                        !file ||
-                        !seatNo ||
-                        selectedSeatDisabled ||
-                        selectedSeatInvalid
-                      }
-                      icon="check"
-                    >
-                      ارسال درخواست برای بررسی
-                    </Button>
-                  </div>
-                </>
-              )}
+                  <Button
+                    type="submit"
+                    size="lg"
+                    className="w-full"
+                    loading={busy || compressing}
+                    disabled={
+                      compressing ||
+                      !file ||
+                      !seatNo ||
+                      selectedSeatDisabled ||
+                      selectedSeatInvalid
+                    }
+                    icon="check"
+                  >
+                    ارسال درخواست برای بررسی
+                  </Button>
+                  {requests.length > 0 ? historyCard : null}
+                </div>
+              </div>
             </form>
           </Card>
         </div>
       ) : null}
 
-      {standalone && requests.length > 0 ? (
+      {!showingForm && standalone && requests.length > 0 ? (
         <div className="mb-4">{historyCard}</div>
       ) : null}
 
-      {!standalone ? historyCard : null}
+      {!showingForm && !standalone ? historyCard : null}
 
       <ConfirmDialog
         open={cancelOpen}

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   DEFAULT_HALL,
@@ -92,25 +92,75 @@ export function SeatMapGrid({
         ? "8mm"
         : compact
           ? "1.75rem"
-          : "3.5rem"
+          : fluid
+            ? "3rem"
+            : "3.5rem"
       : printMode
         ? "1.5mm"
         : blankRowSize,
   );
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [wrapWidth, setWrapWidth] = useState(0);
+  useLayoutEffect(() => {
+    if (!fluid) {
+      setWrapWidth(0);
+      return;
+    }
+    const el = wrapRef.current;
+    if (!el) return;
+    const measure = () => setWrapWidth(Math.floor(el.clientWidth));
+    measure();
+    const observer =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(measure)
+        : null;
+    observer?.observe(el);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [fluid]);
+
+  // Fluid maps keep one seat width shared by every hall: it is sized so the
+  // widest hall (hall 1: 7 occupied columns, one aisle column and seven gaps)
+  // fits the container. Narrower halls stay at that same seat width instead of
+  // stretching to fill the row, and aisle columns keep their fixed width.
+  const rem =
+    typeof window !== "undefined"
+      ? parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+      : 16;
+  const wideViewport =
+    typeof window === "undefined" ||
+    window.matchMedia("(min-width: 640px)").matches;
+  const gapPx = (wideViewport ? 0.25 : 0.125) * rem;
+  const aisleCol = compact ? "0.15rem" : "0.7rem";
+  const aislePx = (compact ? 0.15 : 0.7) * rem;
+  const fluidCellWidth =
+    fluid && wrapWidth > 0
+      ? Math.max(
+          28,
+          Math.floor(((wrapWidth - aislePx - 7 * gapPx) / 7) * 100) / 100,
+        )
+      : null;
   const colSizes = Array.from({ length: layout.cols }, (_, index) =>
     occupiedCols.has(index + 1)
       ? printMode
         ? "22mm"
         : compact
-          ? "2.75rem"
+          ? fluid
+            ? fluidCellWidth
+              ? `${fluidCellWidth}px`
+              : "minmax(0, 1fr)"
+            : "2.75rem"
           : fluid
-            ? "clamp(8.5rem, 10.4vw, 10rem)"
+            ? fluidCellWidth
+              ? `${fluidCellWidth}px`
+              : "minmax(0, 1fr)"
             : "10rem"
       : printMode
         ? "1mm"
-        : compact
-          ? "0.15rem"
-          : "0.7rem",
+        : aisleCol,
   );
   const highlightRef = useRef<HTMLElement | null>(null);
 
@@ -127,12 +177,16 @@ export function SeatMapGrid({
   }, [highlightSeat, hall]);
 
   return (
-    <div className="overflow-x-auto">
+    <div ref={wrapRef} className="overflow-x-auto">
       <div
         role="group"
         aria-label={ariaLabel}
         dir="rtl"
-        className={cn("mx-auto grid w-max gap-0.5 sm:gap-1", printMode && "seat-print")}
+        className={cn(
+          "mx-auto grid gap-0.5 sm:gap-1",
+          fluid && !fluidCellWidth ? "w-full" : "w-max",
+          printMode && "seat-print",
+        )}
         style={{
           gridTemplateRows: rowSizes
             .map((size) => (printMode ? size : `minmax(${size}, auto)`))
@@ -140,118 +194,153 @@ export function SeatMapGrid({
           gridTemplateColumns: colSizes.join(" "),
         }}
       >
-      {layout.entrance ? (
-        <div
-          key="entrance"
-          aria-label={layout.entrance.label}
-          style={{ gridRow: layout.entrance.row, gridColumn: layout.entrance.col }}
-          className="flex min-w-0 items-center justify-center rounded border border-dashed border-brand-300 bg-brand-50 px-0.5 text-center text-[0.4375rem] font-bold leading-tight text-brand-700 sm:text-[0.625rem] lg:text-xs"
-        >
-          {layout.entrance.label}
-        </div>
-      ) : null}
-      {layout.slots.map((slot) => {
-        const cell = seats.get(slot.seatNo) ?? { tone: "empty" as const };
-        const isSelected = selected === slot.seatNo;
-        const isHighlighted = highlightSeat === slot.seatNo;
-        const disabled = Boolean(onSelect && (cell.disabled || cell.tone !== "empty"));
-        const interactive = Boolean(onSelect) && !disabled;
-        const className = cn(
-          "flex min-w-0 items-center justify-center gap-0.5 rounded border px-0.5 py-0.5 text-center transition sm:gap-1 sm:rounded-md sm:px-1",
-          isSelected
-            ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/30"
-            : cellTone[cell.tone],
-          interactive && "hover:border-brand-400 hover:bg-brand-50/60",
-          disabled && "cursor-not-allowed",
-          isHighlighted && "seat-highlight",
-        );
-
-        const body = (
-          <>
-            <span
-              className={cn(
-                "seat-cell-number flex shrink-0 items-center justify-center rounded-md font-extrabold tabular",
-                compact
-                  ? "h-4 min-w-4 px-0.5 text-[0.5625rem]"
-                  : "h-6 min-w-6 px-1 text-[0.6875rem] sm:h-7 sm:min-w-7 sm:text-xs",
-                isSelected ? "bg-brand-700 text-white" : badgeTone[cell.tone],
-              )}
-            >
-              {toPersianDigits(slot.seatNo)}
-            </span>
-            {!compact && !(printMode && cell.tone === "empty") ? (
-              <span className="min-w-0 flex-1">
-                <span
-                  className={cn(
-                    "seat-cell-name block font-semibold",
-                    wrapLabels || !compact ? "break-words leading-tight" : "truncate",
-                    compact ? "text-[0.6875rem]" : "text-xs sm:text-sm",
-                    cell.tone === "empty" && !isSelected
-                      ? "font-medium text-ink-500"
-                      : "text-ink-800",
-                  )}
-                >
-                  {cell.title ?? (cell.tone === "empty" ? "خالی" : "رزرو")}
-                </span>
-              </span>
-            ) : null}
-          </>
-        );
-
-        const href = !onSelect && cell.tone !== "empty" && seatHref
-          ? seatHref(slot.seatNo)
-          : null;
-
-        if (onSelect) {
-          const seatLabel = `صندلی ${toPersianDigits(slot.seatNo)} — ${cell.title ?? (cell.tone === "empty" ? "خالی" : "رزرو")}`;
-          return (
-            <button
-              key={slot.seatNo}
-              type="button"
-              data-tone={cell.tone}
-              ref={isHighlighted ? (node) => { highlightRef.current = node; } : undefined}
-              data-seat={slot.seatNo}
-              style={{ gridRow: slot.row, gridColumn: slot.col }}
-              className={className}
-              onClick={() => interactive && onSelect(slot.seatNo)}
-              disabled={disabled}
-              aria-pressed={isSelected}
-              aria-label={seatLabel}
-            >
-              {body}
-            </button>
+        {layout.entrance ? (
+          <div
+            key="entrance"
+            aria-label={layout.entrance.label}
+            style={{
+              gridRow: layout.entrance.row,
+              gridColumn: layout.entrance.col,
+            }}
+            className="flex min-w-0 items-center justify-center rounded border border-dashed border-brand-300 bg-brand-50 px-0.5 text-center text-[0.4375rem] font-bold leading-tight text-brand-700 sm:text-[0.625rem] lg:text-xs"
+          >
+            {layout.entrance.label}
+          </div>
+        ) : null}
+        {layout.slots.map((slot) => {
+          const cell = seats.get(slot.seatNo) ?? { tone: "empty" as const };
+          const isSelected = selected === slot.seatNo;
+          const isHighlighted = highlightSeat === slot.seatNo;
+          const disabled = Boolean(
+            onSelect && (cell.disabled || cell.tone !== "empty"),
           );
-        }
+          const interactive = Boolean(onSelect) && !disabled;
+          const compactCell = compact || fluid;
+          const className = cn(
+            "flex min-w-0 items-center justify-center rounded border px-0.5 py-0.5 text-center transition",
+            compactCell ? "gap-0.5" : "gap-0.5 sm:gap-1 sm:rounded-md sm:px-1",
+            isSelected
+              ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/30"
+              : cellTone[cell.tone],
+            interactive && "hover:border-brand-400 hover:bg-brand-50/60",
+            disabled && "cursor-not-allowed",
+            isHighlighted && "seat-highlight",
+          );
 
-        return (
-          href ? (
+          const body = (
+            <>
+              <span
+                className={cn(
+                  "seat-cell-number flex shrink-0 items-center justify-center rounded-md font-extrabold tabular",
+                  compact
+                    ? "h-4 min-w-4 px-0.5 text-[0.5625rem]"
+                    : fluid
+                      ? "h-5 min-w-5 px-0.5 text-[0.625rem] sm:h-6 sm:min-w-6 sm:text-[0.6875rem]"
+                      : "h-6 min-w-6 px-1 text-[0.6875rem] sm:h-7 sm:min-w-7 sm:text-xs",
+                  isSelected ? "bg-brand-700 text-white" : badgeTone[cell.tone],
+                )}
+              >
+                {toPersianDigits(slot.seatNo)}
+              </span>
+              {!compact && !(printMode && cell.tone === "empty") ? (
+                <span className="min-w-0 flex-1">
+                  <span
+                    className={cn(
+                      "seat-cell-name block font-semibold",
+                      wrapLabels || !compact
+                        ? "break-words leading-tight"
+                        : "truncate",
+                      compact
+                        ? "text-[0.6875rem]"
+                        : fluid
+                          ? "text-[0.6875rem] sm:text-[0.75rem]"
+                          : "text-xs sm:text-sm",
+                      cell.tone === "empty" && !isSelected
+                        ? "font-medium text-ink-500"
+                        : "text-ink-800",
+                    )}
+                  >
+                    {cell.title ?? (cell.tone === "empty" ? "خالی" : "رزرو")}
+                  </span>
+                </span>
+              ) : null}
+            </>
+          );
+
+          const href =
+            !onSelect && cell.tone !== "empty" && seatHref
+              ? seatHref(slot.seatNo)
+              : null;
+
+          if (onSelect) {
+            const seatLabel = `صندلی ${toPersianDigits(slot.seatNo)} — ${cell.title ?? (cell.tone === "empty" ? "خالی" : "رزرو")}`;
+            return (
+              <button
+                key={slot.seatNo}
+                type="button"
+                data-tone={cell.tone}
+                ref={
+                  isHighlighted
+                    ? (node) => {
+                        highlightRef.current = node;
+                      }
+                    : undefined
+                }
+                data-seat={slot.seatNo}
+                style={{ gridRow: slot.row, gridColumn: slot.col }}
+                className={className}
+                onClick={() => interactive && onSelect(slot.seatNo)}
+                disabled={disabled}
+                aria-pressed={isSelected}
+                aria-label={seatLabel}
+              >
+                {body}
+              </button>
+            );
+          }
+
+          return href ? (
             <a
               key={slot.seatNo}
               data-tone={cell.tone}
-              ref={isHighlighted ? (node) => { highlightRef.current = node; } : undefined}
+              ref={
+                isHighlighted
+                  ? (node) => {
+                      highlightRef.current = node;
+                    }
+                  : undefined
+              }
               data-seat={slot.seatNo}
               href={href}
               style={{ gridRow: slot.row, gridColumn: slot.col }}
-              className={cn(className, "hover:border-brand-400 hover:bg-brand-50/60")}
+              className={cn(
+                className,
+                "hover:border-brand-400 hover:bg-brand-50/60",
+              )}
               title={cell.title ? "نمایش پروفایل عضو" : undefined}
               aria-label={`صندلی ${toPersianDigits(slot.seatNo)} — ${cell.title ?? "رزرو"} — نمایش پروفایل عضو`}
             >
               {body}
             </a>
           ) : (
-          <div
-            key={slot.seatNo}
-            data-tone={cell.tone}
-            ref={isHighlighted ? (node) => { highlightRef.current = node; } : undefined}
-            data-seat={slot.seatNo}
-            style={{ gridRow: slot.row, gridColumn: slot.col }}
-            className={className}
-          >
-            {body}
-          </div>
-          )
-        );
-      })}
+            <div
+              key={slot.seatNo}
+              data-tone={cell.tone}
+              ref={
+                isHighlighted
+                  ? (node) => {
+                      highlightRef.current = node;
+                    }
+                  : undefined
+              }
+              data-seat={slot.seatNo}
+              style={{ gridRow: slot.row, gridColumn: slot.col }}
+              className={className}
+            >
+              {body}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -337,7 +426,9 @@ export function SeatHallTabs({
               <span
                 className={cn(
                   "rounded px-1 text-[0.625rem] font-extrabold tabular",
-                  selected ? "bg-white/20 text-white" : "bg-ink-100 text-ink-500",
+                  selected
+                    ? "bg-white/20 text-white"
+                    : "bg-ink-100 text-ink-500",
                 )}
               >
                 {toPersianDigits(counts[hall.id] ?? 0)}
@@ -436,12 +527,11 @@ export function SeatMapExplorer({
         <div
           id={panelId}
           role="tabpanel"
-          aria-labelledby={
-            showTabs ? `${panelId}-tab-${active}` : undefined
-          }
+          aria-labelledby={showTabs ? `${panelId}-tab-${active}` : undefined}
           aria-hidden={hallLocked || undefined}
           className={cn(
-            hallLocked && "pointer-events-none select-none opacity-60 blur-[3px] saturate-50",
+            hallLocked &&
+              "pointer-events-none select-none opacity-60 blur-[3px] saturate-50",
           )}
         >
           <SeatMapGrid
