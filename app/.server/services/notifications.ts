@@ -126,7 +126,7 @@ export async function getAdminNotifications(): Promise<AppNotification[]> {
       id: `ticket:${ticket.id}:${ticket.updatedAt}`,
       title:
         ticket.status === "open"
-          ? `تیکت پشتیبانی باز: ${ticket.subject}`
+          ? `تیکت پشتیبانی جدید: ${ticket.subject}`
           : `پاسخ عضو به تیکت: ${ticket.subject}`,
       description: last
         ? `${ticket.studentName}: ${last.body}`
