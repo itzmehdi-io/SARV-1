@@ -7,6 +7,7 @@ import { publicOrigin } from "~/.server/origin";
 import { getSettings } from "~/.server/services/settings";
 import { countStudentAttendance } from "~/.server/services/attendance";
 import { countWaitingTicketsForStudent } from "~/.server/services/support-tickets";
+import { getStudentNotifications } from "~/.server/services/notifications";
 import { getStudent } from "~/.server/services/students";
 import { todayLocalDate } from "~/shared/date";
 import { membershipState } from "~/shared/membership";
@@ -43,9 +44,12 @@ export async function loader({ request }: Route.LoaderArgs) {
   const attendanceCount = membershipActive
     ? await countStudentAttendance(user.studentId)
     : 0;
-  const waitingTickets = membershipActive
-    ? await countWaitingTicketsForStudent(user.studentId)
-    : 0;
+  const [waitingTickets, notifications] = membershipActive
+    ? await Promise.all([
+        countWaitingTicketsForStudent(user.studentId),
+        getStudentNotifications(user.studentId),
+      ])
+    : [0, []];
   // The guide's real-card preview only renders on the dashboard/card pages,
   // so the card token and national ID are only sent there — not in every
   // panel page's loader payload, and never minted from the layout loader.
@@ -76,6 +80,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     date,
     messages,
     waitingTickets,
+    notifications,
     firstPunchEnabled: membershipActive && attendanceCount === 0,
     card,
   };
@@ -104,6 +109,7 @@ export default function MeLayout({ loaderData }: Route.ComponentProps) {
     date,
     messages,
     waitingTickets,
+    notifications,
     firstPunchEnabled,
     card,
   } = loaderData;
@@ -141,7 +147,13 @@ export default function MeLayout({ loaderData }: Route.ComponentProps) {
       card={card}
       homePath="/me"
     >
-      <PortalShell user={user} nav={nav} campName={campName} date={date}>
+      <PortalShell
+        user={user}
+        nav={nav}
+        campName={campName}
+        date={date}
+        notifications={notifications}
+      >
         <MessageBanners messages={showBanners ? messages : []} />
         <Outlet />
       </PortalShell>

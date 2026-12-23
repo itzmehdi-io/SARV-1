@@ -1,9 +1,15 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Link, NavLink, useLocation, useNavigation } from "react-router";
-import type { SessionUser } from "~/shared/types";
+import type { AppNotification, SessionUser } from "~/shared/types";
 import { formatJalali } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
-import { cn } from "./ui";
+import { cn, NotificationInbox } from "./ui";
 import { Icon, type IconName } from "./icons";
 import { UserMenu } from "./user-menu";
 import { useOnboarding } from "./onboarding/provider";
@@ -45,10 +51,7 @@ export function BrandLogo({
       />
       {compact && !smallText ? null : (
         <span
-          className={cn(
-            "min-w-0 leading-tight",
-            compact && "hidden sm:block",
-          )}
+          className={cn("min-w-0 leading-tight", compact && "hidden sm:block")}
         >
           <span
             className={cn(
@@ -233,7 +236,12 @@ function DrawerNav({
             className="sarv-stars-fade pointer-events-none absolute inset-x-0 bottom-0 h-1/2"
           />
           <div className="relative z-10 flex h-16 items-center justify-between gap-2 border-b border-white/10 px-4">
-            <Link to="/" onClick={onClose} className="min-w-0" aria-label="صفحه اصلی">
+            <Link
+              to="/"
+              onClick={onClose}
+              className="min-w-0"
+              aria-label="صفحه اصلی"
+            >
               <BrandLogo compact light imgClassName="h-12" />
             </Link>
             <button
@@ -261,7 +269,10 @@ function DrawerNav({
                 onClick={onHelp}
                 className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-1 text-[0.8125rem] font-medium text-navy-100 transition-colors hover:bg-white/10 hover:text-white"
               >
-                <Icon name="info" className="h-[1.125rem] w-[1.125rem] shrink-0 text-navy-100/70" />
+                <Icon
+                  name="info"
+                  className="h-[1.125rem] w-[1.125rem] shrink-0 text-navy-100/70"
+                />
                 راهنمای پنل
               </button>
             </div>
@@ -282,12 +293,16 @@ export function PortalShell({
   nav,
   campName,
   date,
+  notifications = [],
+  notificationKey,
   children,
 }: {
   user: SessionUser;
   nav: NavItem[];
   campName: string;
   date?: string;
+  notifications?: AppNotification[];
+  notificationKey?: string;
   children: ReactNode;
 }) {
   const isAdmin = user.role === "admin";
@@ -394,6 +409,13 @@ export function PortalShell({
             {/* Theme and tour live in the account menu; the header keeps a
                 single control so the bar stays quiet. */}
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <NotificationInbox
+                items={notifications}
+                storageKey={
+                  notificationKey ??
+                  `${user.role}:${user.role === "admin" ? user.adminId : user.studentId}`
+                }
+              />
               <UserMenu
                 role={user.role}
                 name={
@@ -417,7 +439,6 @@ export function PortalShell({
         <main className="mx-auto w-full max-w-[1720px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
           {children}
         </main>
-
       </div>
 
       <DrawerNav

@@ -295,3 +295,24 @@ export type SupportTicket = {
   closedAt: string | null;
   messages: SupportTicketMessage[];
 };
+
+export type AppNotificationIcon =
+  | "message"
+  | "ticket"
+  | "card"
+  | "clock"
+  | "check-circle"
+  | "warning"
+  | "info";
+
+/** An entry in the header notification inbox. */
+export type AppNotification = {
+  /** Stable id; changing it (e.g. with the event timestamp) marks a new event unread. */
+  id: string;
+  title: string;
+  description?: string;
+  /** ISO timestamp. */
+  date: string;
+  href: string;
+  icon: AppNotificationIcon;
+};

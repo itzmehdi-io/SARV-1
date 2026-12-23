@@ -47,6 +47,8 @@ export type IconName =
   | "sun"
   | "message"
   | "send"
+  | "bell"
+  | "check-check"
   | "user-plus"
   | "login"
   | "eraser"
@@ -274,6 +276,18 @@ const paths: Record<IconName, React.ReactNode> = {
     <>
       <path d="M9.46 21.69a.5.5 0 0 1-.94-.03l-6.5-19a.5.5 0 0 1 .64-.63l19 6.5a.5.5 0 0 1 .02.94l-7.93 3.18a2 2 0 0 0-1.11 1.11z" />
       <path d="M2.15 2.15 13.09 13.09" />
+    </>
+  ),
+  bell: (
+    <>
+      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+      <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+    </>
+  ),
+  "check-check": (
+    <>
+      <path d="M2 13l4 4 8-9" />
+      <path d="M10 17l2 2 9-10" />
     </>
   ),
   "user-plus": (

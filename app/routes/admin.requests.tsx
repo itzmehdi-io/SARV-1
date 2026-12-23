@@ -1,6 +1,6 @@
 import type { Route } from "./+types/admin.requests";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { requireAdmin } from "~/.server/guards";
 import {
   getPendingRequestCount,
@@ -8,10 +8,7 @@ import {
 } from "~/.server/services/registrations";
 import { formatJalali } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
-import {
-  REQUEST_KIND_LABEL,
-  REQUEST_STATUS_META,
-} from "~/shared/registration";
+import { REQUEST_KIND_LABEL, REQUEST_STATUS_META } from "~/shared/registration";
 import type { RegistrationRequestStatus } from "~/shared/types";
 import {
   Badge,
@@ -19,6 +16,9 @@ import {
   cn,
   EmptyState,
   PageHeader,
+  Tabs,
+  TabsList,
+  TabsTrigger,
 } from "~/components/ui";
 import {
   Portal,
@@ -28,14 +28,16 @@ import {
 import { Icon } from "~/components/icons";
 import { useMorphPanelIn } from "~/components/animations/morph";
 
-const FILTERS: Array<{ value: RegistrationRequestStatus | "all"; label: string }> =
-  [
-    { value: "pending", label: "در انتظار" },
-    { value: "approved", label: "تایید شده" },
-    { value: "rejected", label: "رد شده" },
-    { value: "cancelled", label: "لغو شده" },
-    { value: "all", label: "همه درخواست‌ها" },
-  ];
+const FILTERS: Array<{
+  value: RegistrationRequestStatus | "all";
+  label: string;
+}> = [
+  { value: "pending", label: "در انتظار" },
+  { value: "approved", label: "تایید شده" },
+  { value: "rejected", label: "رد شده" },
+  { value: "cancelled", label: "لغو شده" },
+  { value: "all", label: "همه درخواست‌ها" },
+];
 
 function parseStatus(value: string | null): RegistrationRequestStatus | "all" {
   if (
@@ -55,7 +57,8 @@ export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const status = parseStatus(url.searchParams.get("status"));
   const requestedPage = Math.floor(Number(url.searchParams.get("page") ?? 1));
-  const page = Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  const page =
+    Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   const [result, pendingCount] = await Promise.all([
     listRegistrationRequestsPage({ status, page, pageSize: 20 }),
     getPendingRequestCount(),
@@ -76,7 +79,9 @@ export function meta() {
 
 export default function AdminRequests({ loaderData }: Route.ComponentProps) {
   const { requests, pendingCount, status, page, pages, total } = loaderData;
-  const activeFilter = FILTERS.find((filter) => filter.value === status) ?? FILTERS[0];
+  const navigate = useNavigate();
+  const activeFilter =
+    FILTERS.find((filter) => filter.value === status) ?? FILTERS[0];
   const [menuOpen, setMenuOpen] = useState(false);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -182,15 +187,21 @@ export default function AdminRequests({ loaderData }: Route.ComponentProps) {
                 role="menu"
                 aria-label="وضعیت درخواست‌ها"
                 dir="rtl"
-                style={menuPosition ?? { position: "fixed", top: -9999, left: -9999 }}
+                style={
+                  menuPosition ?? { position: "fixed", top: -9999, left: -9999 }
+                }
                 onKeyDown={(event) => {
                   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                     event.preventDefault();
                     const items = Array.from(
-                      menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [],
+                      menuRef.current?.querySelectorAll<HTMLElement>(
+                        '[role="menuitem"]',
+                      ) ?? [],
                     );
                     if (items.length === 0) return;
-                    const index = items.indexOf(document.activeElement as HTMLElement);
+                    const index = items.indexOf(
+                      document.activeElement as HTMLElement,
+                    );
                     const next =
                       event.key === "ArrowDown"
                         ? (index + 1 + items.length) % items.length
@@ -233,7 +244,9 @@ export default function AdminRequests({ loaderData }: Route.ComponentProps) {
                           </span>
                         ) : null}
                       </span>
-                      {active ? <Icon name="check" className="h-4 w-4" /> : null}
+                      {active ? (
+                        <Icon name="check" className="h-4 w-4" />
+                      ) : null}
                     </Link>
                   );
                 })}
@@ -242,30 +255,28 @@ export default function AdminRequests({ loaderData }: Route.ComponentProps) {
           ) : null}
         </div>
 
-        <div className="hidden flex-wrap gap-1 rounded-xl border border-ink-200 bg-card p-1 sm:flex">
-          {FILTERS.map((filter) => {
-            const active = status === filter.value;
-            return (
-              <Link
-                key={filter.value}
-                to={`/admin/requests?status=${filter.value}`}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-center text-xs font-bold transition",
-                  active
-                    ? "bg-brand-700 text-white shadow-sm"
-                    : "text-ink-500 hover:bg-ink-100 hover:text-ink-800",
-                )}
-              >
-                {filter.label}
-                {filter.value === "pending" && pendingCount > 0 ? (
-                  <span className="rounded-full bg-warning-400 px-1.5 text-[0.625rem] font-bold leading-4 text-warning-950">
-                    {toPersianDigits(pendingCount)}
-                  </span>
-                ) : null}
-              </Link>
-            );
-          })}
+        <div className="hidden sm:block">
+          <Tabs
+            value={status}
+            onValueChange={(next) => navigate(`/admin/requests?status=${next}`)}
+          >
+            <TabsList aria-label="وضعیت درخواست‌ها" fill>
+              {FILTERS.map((filter) => (
+                <TabsTrigger
+                  key={filter.value}
+                  value={filter.value}
+                  className="flex flex-1 items-center justify-center gap-1.5 text-center text-xs"
+                >
+                  {filter.label}
+                  {filter.value === "pending" && pendingCount > 0 ? (
+                    <span className="rounded-full bg-warning-400 px-1.5 text-[0.625rem] font-bold leading-4 text-warning-950">
+                      {toPersianDigits(pendingCount)}
+                    </span>
+                  ) : null}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
         </div>
       </div>
 
@@ -275,7 +286,10 @@ export default function AdminRequests({ loaderData }: Route.ComponentProps) {
             title="درخواستی وجود ندارد"
             icon="ticket"
             action={
-              <Link to="/admin/requests?status=all" className="text-xs font-bold text-brand-700 hover:underline">
+              <Link
+                to="/admin/requests?status=all"
+                className="text-xs font-bold text-brand-700 hover:underline"
+              >
                 نمایش همه درخواستها
               </Link>
             }
@@ -309,7 +323,9 @@ export default function AdminRequests({ loaderData }: Route.ComponentProps) {
                           صندلی درخواستی {toPersianDigits(request.seatNo)}
                         </span>
                         <span className="text-ink-500">|</span>
-                        <span>{formatJalali(request.createdAt.slice(0, 10))}</span>
+                        <span>
+                          {formatJalali(request.createdAt.slice(0, 10))}
+                        </span>
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2 max-sm:basis-full max-sm:justify-end">
