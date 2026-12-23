@@ -5,7 +5,7 @@ import { listActiveMessages } from "./messages";
 import { listTicketsForAdmin, listTicketsForStudent } from "./support-tickets";
 
 const sortRecent = (items: AppNotification[]) =>
-  items.sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 20);
+  items.sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 100);
 
 /** Notifications shown in the member header: announcements, ticket replies and membership decisions. */
 export async function getStudentNotifications(
