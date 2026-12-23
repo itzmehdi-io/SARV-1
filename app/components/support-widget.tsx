@@ -208,11 +208,7 @@ export function SupportWidget({
   }
 
   const headerSubtitle =
-    effectiveView === "new"
-      ? "ارسال تیکت جدید برای پشتیبانی"
-      : effectiveView === "chat"
-        ? null
-        : "سوال یا مشکلی دارید؟ برای مدیر پیام بگذارید.";
+    effectiveView === "new" ? "ارسال تیکت جدید برای پشتیبانی" : null;
 
   return (
     <>
