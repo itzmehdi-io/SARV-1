@@ -189,7 +189,8 @@ export function Combobox({
             if (!disabled) setOpen(true);
           }}
           onFocus={(event) => {
-            setOpen(true);
+            // Focusing the field (for example when a modal opens) must not
+            // pop the options open on its own; click, typing or arrow keys do.
             if (query === display) event.currentTarget.select();
           }}
           onBlur={() => commit()}
