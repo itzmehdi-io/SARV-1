@@ -68,12 +68,7 @@ export function ChatMessage({
     <div className={cn("flex items-end justify-end gap-2", className)}>
       <div className="min-w-0 max-w-[85%]">
         {!continuation && name ? (
-          <p
-            className={cn(
-              "mb-1 text-xs text-ink-500",
-              hideAvatar && "text-end",
-            )}
-          >
+          <p className="mb-1 text-end text-xs text-ink-500">
             <span className="font-bold text-ink-800">{name ?? "پشتیبان"}</span>
           </p>
         ) : null}
