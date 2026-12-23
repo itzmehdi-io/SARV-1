@@ -1,7 +1,31 @@
 import type { Route } from "./+types/admin.students";
-import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
-import { Form, Link, useFetcher, useNavigate, useNavigation, useRevalidator, useSearchParams } from "react-router";
-import { requireAdmin, getParam, getIntParam, mutationGuard, adminMutationLimit, fail, zodFieldErrors } from "~/.server/guards";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import {
+  Form,
+  Link,
+  useFetcher,
+  useNavigate,
+  useNavigation,
+  useRevalidator,
+  useSearchParams,
+} from "react-router";
+import {
+  requireAdmin,
+  getParam,
+  getIntParam,
+  mutationGuard,
+  adminMutationLimit,
+  fail,
+  zodFieldErrors,
+} from "~/.server/guards";
 import { getSettings } from "~/.server/services/settings";
 import {
   createStudent,
@@ -72,7 +96,12 @@ export async function loader({ request }: Route.LoaderArgs) {
     listSchools(),
   ]);
 
-  return { ...result, settings, schools, filters: { q, grade, school, active } };
+  return {
+    ...result,
+    settings,
+    schools,
+    filters: { q, grade, school, active },
+  };
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -98,10 +127,14 @@ export async function action({ request }: Route.ActionArgs) {
     try {
       parsedFile = parseStudentsXlsx(await file.arrayBuffer());
     } catch (error) {
-      return fail(error instanceof Error ? error.message : "خواندن فایل اکسل ناموفق بود.");
+      return fail(
+        error instanceof Error ? error.message : "خواندن فایل اکسل ناموفق بود.",
+      );
     }
     if (parsedFile.rows.length === 0) {
-      return fail("هیچ ردیف داده‌ای در فایل پیدا نشد. ستون‌های فایل نمونه را کامل کنید.");
+      return fail(
+        "هیچ ردیف داده‌ای در فایل پیدا نشد. ستون‌های فایل نمونه را کامل کنید.",
+      );
     }
     if (parsedFile.rows.length > 2000) {
       return fail("حداکثر ۲۰۰۰ عضو در هر فایل قابل ورود است.");
@@ -187,7 +220,10 @@ export async function action({ request }: Route.ActionArgs) {
     const active = String(form.get("active") ?? "") === "true";
     const result = await setStudentActive(studentId, active, admin, ip);
     return result.ok
-      ? { ok: true as const, message: active ? "عضو فعال شد." : "عضو غیرفعال شد." }
+      ? {
+          ok: true as const,
+          message: active ? "عضو فعال شد." : "عضو غیرفعال شد.",
+        }
       : fail(result.error);
   }
 
@@ -231,7 +267,8 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
   const queryFor = (updates: Record<string, string | number | undefined>) => {
     const next = new URLSearchParams(params);
     for (const [key, value] of Object.entries(updates)) {
-      if (value === undefined || value === "" || value === "all") next.delete(key);
+      if (value === undefined || value === "" || value === "all")
+        next.delete(key);
       else next.set(key, String(value));
     }
     if (!("page" in updates)) next.delete("page");
@@ -311,7 +348,10 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
                 placeholder="نام، کد ملی، صندلی یا تلفن"
                 className="pl-10"
               />
-              <Icon name="search" className="pointer-events-none absolute left-3 top-3 h-4.5 w-4.5 text-ink-500" />
+              <Icon
+                name="search"
+                className="pointer-events-none absolute left-3 top-3 h-4.5 w-4.5 text-ink-500"
+              />
             </div>
           </Field>
           <Field label="پایه" className="min-w-0 sm:w-36">
@@ -342,7 +382,12 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
             </Select>
           </Field>
           <div className="col-span-2 flex items-center gap-2 sm:col-auto">
-            <Button type="submit" size="md" icon="search" className="flex-1 sm:flex-none">
+            <Button
+              type="submit"
+              size="md"
+              icon="search"
+              className="flex-1 sm:flex-none"
+            >
               جستجو
             </Button>
             <Link
@@ -365,7 +410,11 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
             title="عضوی پیدا نشد"
             description="فیلترها را تغییر دهید یا عضو جدیدی اضافه کنید."
             icon="users"
-            action={<LinkButton to="/admin/students/new" size="sm" icon="plus">افزودن عضو</LinkButton>}
+            action={
+              <LinkButton to="/admin/students/new" size="sm" icon="plus">
+                افزودن عضو
+              </LinkButton>
+            }
           />
         ) : navigating ? (
           <div className="p-4">
@@ -377,13 +426,27 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
               <table className="w-full min-w-[52rem] border-separate border-spacing-0 text-sm">
                 <thead>
                   <tr className="bg-ink-50/80 text-xs text-ink-500">
-                    <th className="border-b border-ink-200 px-4 py-3 text-right font-semibold">نام</th>
-                    <th className="border-b border-ink-200 px-4 py-3 text-center font-semibold">کد ملی</th>
-                    <th className="border-b border-ink-200 px-4 py-3 text-center font-semibold">صندلی</th>
-                    <th className="border-b border-ink-200 px-4 py-3 text-right font-semibold">پایه / مدرسه</th>
-                    <th className="border-b border-ink-200 px-4 py-3 text-center font-semibold">آخرین پرداخت</th>
-                    <th className="border-b border-ink-200 px-4 py-3 text-center font-semibold">وضعیت</th>
-                    <th className="border-b border-ink-200 px-4 py-3 text-center font-semibold">عملیات</th>
+                    <th className="border-b border-ink-200 px-4 py-3 text-right font-semibold">
+                      نام
+                    </th>
+                    <th className="border-b border-ink-200 px-4 py-3 text-center font-semibold">
+                      کد ملی
+                    </th>
+                    <th className="border-b border-ink-200 px-4 py-3 text-center font-semibold">
+                      صندلی
+                    </th>
+                    <th className="border-b border-ink-200 px-4 py-3 text-right font-semibold">
+                      پایه / مدرسه
+                    </th>
+                    <th className="border-b border-ink-200 px-4 py-3 text-center font-semibold">
+                      آخرین پرداخت
+                    </th>
+                    <th className="border-b border-ink-200 px-4 py-3 text-center font-semibold">
+                      وضعیت
+                    </th>
+                    <th className="border-b border-ink-200 px-4 py-3 text-center font-semibold">
+                      عملیات
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -394,7 +457,10 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
                       className="cursor-pointer odd:bg-card even:bg-ink-50/40 hover:bg-brand-50/40"
                     >
                       <td className="border-b border-ink-100 px-4 py-3">
-                        <Link to={`/admin/students/${row.id}`} className="text-sm font-bold text-ink-900 hover:text-brand-700">
+                        <Link
+                          to={`/admin/students/${row.id}`}
+                          className="text-sm font-bold text-ink-900 hover:text-brand-700"
+                        >
                           {row.firstName} {row.lastName}
                         </Link>
                         <p className="text-[0.6875rem] text-ink-500">
@@ -411,13 +477,19 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
                       </td>
                       <td className="border-b border-ink-100 px-4 py-3 text-xs text-ink-600">
                         {row.grade ?? "—"}
-                        <p className="text-[0.6875rem] text-ink-500">{row.school ?? "—"}</p>
+                        <p className="text-[0.6875rem] text-ink-500">
+                          {row.school ?? "—"}
+                        </p>
                       </td>
                       <td className="border-b border-ink-100 px-4 py-3 text-center text-xs">
                         {row.lastPayment ? (
                           <>
-                            <span className="font-semibold text-ink-700">{formatToman(row.lastPayment.amount)}</span>
-                            <p className="text-xs font-semibold text-ink-600">{formatJalali(row.lastPayment.paidOn)}</p>
+                            <span className="font-semibold text-ink-700">
+                              {formatToman(row.lastPayment.amount)}
+                            </span>
+                            <p className="text-xs font-semibold text-ink-600">
+                              {formatJalali(row.lastPayment.paidOn)}
+                            </p>
                           </>
                         ) : (
                           <span className="text-ink-500">—</span>
@@ -429,7 +501,11 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
                         </Badge>
                       </td>
                       <td className="border-b border-ink-100 px-4 py-3">
-                        <RowActions id={row.id} active={row.isActive} name={`${row.firstName} ${row.lastName}`} />
+                        <RowActions
+                          id={row.id}
+                          active={row.isActive}
+                          name={`${row.firstName} ${row.lastName}`}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -460,7 +536,11 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
                       <Badge tone={row.isActive ? "green" : "red"}>
                         {row.isActive ? "فعال" : "غیرفعال"}
                       </Badge>
-                      <RowActions id={row.id} active={row.isActive} name={`${row.firstName} ${row.lastName}`} />
+                      <RowActions
+                        id={row.id}
+                        active={row.isActive}
+                        name={`${row.firstName} ${row.lastName}`}
+                      />
                     </div>
                   </div>
                 </li>
@@ -471,9 +551,12 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
       </Card>
 
       {pages > 1 ? (
-        <div className="mt-4 flex items-center justify-between gap-2">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
           {page > 1 ? (
-            <Link to={queryFor({ page: page - 1 })} className={buttonClass({ variant: "outline", size: "sm" })}>
+            <Link
+              to={queryFor({ page: page - 1 })}
+              className={buttonClass({ variant: "outline", size: "sm" })}
+            >
               <Icon name="chevron-right" className="h-3.5 w-3.5" />
               قبلی
             </Link>
@@ -483,11 +566,14 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
               قبلی
             </span>
           )}
-          <span className="text-xs text-ink-500">
+          <span className="min-w-[6.5rem] text-center text-xs text-ink-500">
             صفحه {toPersianDigits(page)} از {toPersianDigits(pages)}
           </span>
           {page < pages ? (
-            <Link to={queryFor({ page: page + 1 })} className={buttonClass({ variant: "outline", size: "sm" })}>
+            <Link
+              to={queryFor({ page: page + 1 })}
+              className={buttonClass({ variant: "outline", size: "sm" })}
+            >
               بعدی
               <Icon name="chevron-left" className="h-3.5 w-3.5" />
             </Link>
@@ -500,7 +586,10 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
         </div>
       ) : null}
 
-      <ImportStudentsModal open={importOpen} onClose={() => setImportOpen(false)} />
+      <ImportStudentsModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+      />
     </div>
   );
 }
@@ -604,7 +693,7 @@ function ImportStudentsModal({
           className="inline-flex items-center gap-1 text-[0.6875rem] font-bold text-brand-700 hover:underline"
         >
           <Icon name="download" className="h-3.5 w-3.5" />
-         دانلود فایل نمونه
+          دانلود فایل نمونه
         </a>
 
         {data?.ok ? (
@@ -623,14 +712,20 @@ function ImportStudentsModal({
                 ))}
                 {data.totalErrors && data.totalErrors > data.errors.length ? (
                   <li>
-                    و {toPersianDigits(data.totalErrors - data.errors.length)} خطای دیگر…
+                    و {toPersianDigits(data.totalErrors - data.errors.length)}{" "}
+                    خطای دیگر…
                   </li>
                 ) : null}
               </ul>
             ) : null}
           </Alert>
         ) : data && !data.ok ? (
-          <Toast key={toastKey(data)} tone="error" position="bottom-left" autoHideMs={7000}>
+          <Toast
+            key={toastKey(data)}
+            tone="error"
+            position="bottom-left"
+            autoHideMs={7000}
+          >
             {data.error}
           </Toast>
         ) : null}
@@ -642,9 +737,19 @@ function ImportStudentsModal({
 const ACTION_MENU_ITEM =
   "flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-xs font-semibold outline-none transition-colors";
 
-function RowActions({ id, active, name }: { id: string; active: boolean; name: string }) {
+function RowActions({
+  id,
+  active,
+  name,
+}: {
+  id: string;
+  active: boolean;
+  name: string;
+}) {
   const fetcher = useFetcher<ActionResult>();
-  const [confirm, setConfirm] = useState<null | "toggle" | "reset" | "delete">(null);
+  const [confirm, setConfirm] = useState<null | "toggle" | "reset" | "delete">(
+    null,
+  );
   const [menuOpen, setMenuOpen] = useState(false);
   const busy = fetcher.state !== "idle";
   const handled = useRef<ActionResult | null>(null);
@@ -785,15 +890,21 @@ function RowActions({ id, active, name }: { id: string; active: boolean; name: s
             role="menu"
             aria-label={`عملیات ${name}`}
             dir="rtl"
-            style={menuPosition ?? { position: "fixed", top: -9999, left: -9999 }}
+            style={
+              menuPosition ?? { position: "fixed", top: -9999, left: -9999 }
+            }
             onKeyDown={(event) => {
               if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                 event.preventDefault();
                 const items = Array.from(
-                  menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [],
+                  menuRef.current?.querySelectorAll<HTMLElement>(
+                    '[role="menuitem"]',
+                  ) ?? [],
                 );
                 if (items.length === 0) return;
-                const index = items.indexOf(document.activeElement as HTMLElement);
+                const index = items.indexOf(
+                  document.activeElement as HTMLElement,
+                );
                 const next =
                   event.key === "ArrowDown"
                     ? (index + 1 + items.length) % items.length
@@ -902,12 +1013,14 @@ function RowActions({ id, active, name }: { id: string; active: boolean; name: s
       >
         {confirm === "reset" ? (
           <Alert tone="warning">
-            رمز عبور این عضو به کد ملی بازنشانی می‌شود و نشست‌های فعال او بسته می‌شود. عضو می‌تواند با همان رمز پیش‌فرض وارد شود؛ تغییر رمز اختیاری است.
+            رمز عبور این عضو به کد ملی بازنشانی می‌شود و نشست‌های فعال او بسته
+            می‌شود. عضو می‌تواند با همان رمز پیش‌فرض وارد شود؛ تغییر رمز اختیاری
+            است.
           </Alert>
         ) : confirm === "delete" ? (
           <Alert tone="warning">
-            این عضو همراه با تمام سوابق حضور، پرداخت‌ها، درخواست‌ها و رسیدهایش برای
-            همیشه حذف می‌شود. این عملیات قابل بازگشت نیست.
+            این عضو همراه با تمام سوابق حضور، پرداخت‌ها، درخواست‌ها و رسیدهایش
+            برای همیشه حذف می‌شود. این عملیات قابل بازگشت نیست.
           </Alert>
         ) : (
           <Alert tone={active ? "warning" : "info"}>
@@ -917,7 +1030,12 @@ function RowActions({ id, active, name }: { id: string; active: boolean; name: s
           </Alert>
         )}
         {fetcher.data && !fetcher.data.ok ? (
-          <Toast key={toastKey(fetcher.data)} tone="error" position="bottom-left" autoHideMs={7000}>
+          <Toast
+            key={toastKey(fetcher.data)}
+            tone="error"
+            position="bottom-left"
+            autoHideMs={7000}
+          >
             {fetcher.data.error}
           </Toast>
         ) : null}

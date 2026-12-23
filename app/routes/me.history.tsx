@@ -6,7 +6,18 @@ import { getStudentHistory } from "~/.server/services/attendance";
 import { getSettings } from "~/.server/services/settings";
 import { formatClockFa, formatJalali, todayLocalDate } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
-import { Badge, Button, Card, CardHeader, EmptyState, Field, LinkButton, PageHeader, TableSkeleton, buttonClass } from "~/components/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  EmptyState,
+  Field,
+  LinkButton,
+  PageHeader,
+  TableSkeleton,
+  buttonClass,
+} from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { JalaliDatePicker } from "~/components/jalali-date-picker";
 import { formatMinutes } from "~/lib/format";
@@ -103,7 +114,9 @@ export default function StudentHistory({ loaderData }: Route.ComponentProps) {
                   className="space-y-3"
                   onSubmit={() => setFilterOpen(false)}
                 >
-                  <p className="text-xs font-bold text-ink-800">فیلتر بازهٔ تاریخ</p>
+                  <p className="text-xs font-bold text-ink-800">
+                    فیلتر بازهٔ تاریخ
+                  </p>
                   <Field label="از تاریخ" htmlFor="history-from">
                     <JalaliDatePicker
                       name="from"
@@ -144,10 +157,7 @@ export default function StudentHistory({ loaderData }: Route.ComponentProps) {
       />
 
       <Card className="overflow-hidden" data-tour-id="history-card">
-        <CardHeader
-          title="فهرست سوابق"
-          icon="calendar"
-        />
+        <CardHeader title="فهرست سوابق" icon="calendar" />
         {history.rows.length === 0 ? (
           <EmptyState
             title="سابقهای یافت نشد"
@@ -159,7 +169,12 @@ export default function StudentHistory({ loaderData }: Route.ComponentProps) {
             icon="calendar"
             action={
               hasFilter ? (
-                <LinkButton to="/me/history" size="sm" variant="outline" icon="x">
+                <LinkButton
+                  to="/me/history"
+                  size="sm"
+                  variant="outline"
+                  icon="x"
+                >
                   حذف فیلتر
                 </LinkButton>
               ) : (
@@ -179,11 +194,21 @@ export default function StudentHistory({ loaderData }: Route.ComponentProps) {
               <table className="w-full min-w-[36rem] border-separate border-spacing-0 text-sm">
                 <thead>
                   <tr className="bg-ink-50/80 text-[0.6875rem] text-ink-500">
-                    <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">تاریخ</th>
-                    <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">ورود</th>
-                    <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">خروج</th>
-                    <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">مدت</th>
-                    <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">منبع</th>
+                    <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">
+                      تاریخ
+                    </th>
+                    <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">
+                      ورود
+                    </th>
+                    <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">
+                      خروج
+                    </th>
+                    <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">
+                      مدت
+                    </th>
+                    <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">
+                      منبع
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -202,10 +227,13 @@ export default function StudentHistory({ loaderData }: Route.ComponentProps) {
                         {formatMinutes(row.minutes)}
                       </td>
                       <td className="border-b border-ink-100 px-3 py-2.5 text-center">
-                        {row.entryStatus === "pending" || row.exitStatus === "pending" ? (
+                        {row.entryStatus === "pending" ||
+                        row.exitStatus === "pending" ? (
                           <Badge tone="amber">در انتظار تایید</Badge>
                         ) : (
-                          <Badge tone={row.entrySource === "admin" ? "sky" : "slate"}>
+                          <Badge
+                            tone={row.entrySource === "admin" ? "sky" : "slate"}
+                          >
                             {row.entrySource === "admin" ? "مدیر" : "خودکار"}
                           </Badge>
                         )}
@@ -229,7 +257,9 @@ export default function StudentHistory({ loaderData }: Route.ComponentProps) {
                       {pending ? (
                         <Badge tone="amber">در انتظار تایید</Badge>
                       ) : (
-                        <Badge tone={row.entrySource === "admin" ? "sky" : "slate"}>
+                        <Badge
+                          tone={row.entrySource === "admin" ? "sky" : "slate"}
+                        >
                           {row.entrySource === "admin" ? "مدیر" : "خودکار"}
                         </Badge>
                       )}
@@ -248,7 +278,10 @@ export default function StudentHistory({ loaderData }: Route.ComponentProps) {
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5 text-[0.6875rem] text-ink-600">
-                        <Icon name="clock" className="h-3.5 w-3.5 text-ink-400" />
+                        <Icon
+                          name="clock"
+                          className="h-3.5 w-3.5 text-ink-400"
+                        />
                         <span>{formatMinutes(row.minutes)}</span>
                       </div>
                     </div>
@@ -261,10 +294,20 @@ export default function StudentHistory({ loaderData }: Route.ComponentProps) {
       </Card>
 
       {history.total > history.pageSize ? (
-        <div className="mt-4 flex items-center justify-between gap-2">
-          <PagerLink page={page - 1} disabled={page <= 1} from={from} to={to} label="قبلی" icon="chevron-right" />
-          <span className="text-[0.6875rem] text-ink-500">
-            صفحه {toPersianDigits(page)} از {toPersianDigits(Math.max(1, Math.ceil(history.total / history.pageSize)))}
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+          <PagerLink
+            page={page - 1}
+            disabled={page <= 1}
+            from={from}
+            to={to}
+            label="قبلی"
+            icon="chevron-right"
+          />
+          <span className="min-w-[6.5rem] text-center text-xs text-ink-500">
+            صفحه {toPersianDigits(page)} از{" "}
+            {toPersianDigits(
+              Math.max(1, Math.ceil(history.total / history.pageSize)),
+            )}
           </span>
           <PagerLink
             page={page + 1}
@@ -311,7 +354,11 @@ function PagerLink({
   return (
     <Link
       to={search ? `/me/history?${search}` : "/me/history"}
-      className={buttonClass({ variant: "outline", size: "sm", className: "h-11 sm:h-9" })}
+      className={buttonClass({
+        variant: "outline",
+        size: "sm",
+        className: "h-11 sm:h-9",
+      })}
     >
       <Icon name={icon} className="h-3.5 w-3.5" />
       {label}

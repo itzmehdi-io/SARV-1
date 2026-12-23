@@ -12,6 +12,7 @@ import { REQUEST_KIND_LABEL, REQUEST_STATUS_META } from "~/shared/registration";
 import type { RegistrationRequestStatus } from "~/shared/types";
 import {
   Badge,
+  buttonClass,
   Card,
   cn,
   EmptyState,
@@ -351,30 +352,44 @@ export default function AdminRequests({ loaderData }: Route.ComponentProps) {
       {pages > 1 ? (
         <nav
           aria-label="صفحه‌بندی درخواست‌ها"
-          className="mt-4 flex items-center justify-between gap-2 text-xs"
+          className="mt-4 flex flex-col items-center gap-2 text-xs"
         >
-          <span className="text-ink-500">
-            {toPersianDigits(total)} درخواست — صفحه {toPersianDigits(page)} از{" "}
-            {toPersianDigits(pages)}
-          </span>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
             {page > 1 ? (
               <Link
                 to={`/admin/requests?status=${status}&page=${page - 1}`}
-                className="rounded-lg border border-ink-200 bg-card px-3 py-1.5 font-bold text-ink-700 hover:bg-ink-50"
+                className={buttonClass({ variant: "outline", size: "sm" })}
               >
+                <Icon name="chevron-right" className="h-3.5 w-3.5" />
                 قبلی
               </Link>
-            ) : null}
+            ) : (
+              <span className="inline-flex h-9 min-h-11 select-none items-center justify-center gap-1.5 rounded-[10px] border border-ink-200 bg-ink-100 px-3 text-xs font-semibold text-ink-600 sm:min-h-0">
+                <Icon name="chevron-right" className="h-3.5 w-3.5" />
+                قبلی
+              </span>
+            )}
+            <span className="min-w-[6.5rem] text-center text-ink-500">
+              صفحه {toPersianDigits(page)} از {toPersianDigits(pages)}
+            </span>
             {page < pages ? (
               <Link
                 to={`/admin/requests?status=${status}&page=${page + 1}`}
-                className="rounded-lg border border-ink-200 bg-card px-3 py-1.5 font-bold text-ink-700 hover:bg-ink-50"
+                className={buttonClass({ variant: "outline", size: "sm" })}
               >
                 بعدی
+                <Icon name="chevron-left" className="h-3.5 w-3.5" />
               </Link>
-            ) : null}
+            ) : (
+              <span className="inline-flex h-9 min-h-11 select-none items-center justify-center gap-1.5 rounded-[10px] border border-ink-200 bg-ink-100 px-3 text-xs font-semibold text-ink-600 sm:min-h-0">
+                بعدی
+                <Icon name="chevron-left" className="h-3.5 w-3.5" />
+              </span>
+            )}
           </div>
+          <p className="text-[0.6875rem] text-ink-500">
+            {toPersianDigits(total)} درخواست
+          </p>
         </nav>
       ) : null}
     </div>

@@ -75,7 +75,9 @@ export async function loader({ request }: Route.LoaderArgs) {
     )
       .bind(...params, PAGE_SIZE, (page - 1) * PAGE_SIZE)
       .all<AuditRow>(),
-    env.DB.prepare("SELECT DISTINCT action FROM audit_logs ORDER BY action").all<{ action: string }>(),
+    env.DB.prepare(
+      "SELECT DISTINCT action FROM audit_logs ORDER BY action",
+    ).all<{ action: string }>(),
   ]);
 
   return {
@@ -108,12 +110,18 @@ export default function AuditLog({ loaderData }: Route.ComponentProps) {
   };
 
   return (
-    <AuthLayout aside={false} account={{ name: viewer, role: "admin", meta: "پنل مدیریت" }}>
+    <AuthLayout
+      aside={false}
+      account={{ name: viewer, role: "admin", meta: "پنل مدیریت" }}
+    >
       <PageHeader
         title="رویدادهای مدیریتی"
         description={`${toPersianDigits(total)} رویداد ثبت‌شده در سامانه`}
         actions={
-          <Link to="/admin" className={buttonClass({ variant: "outline", size: "sm" })}>
+          <Link
+            to="/admin"
+            className={buttonClass({ variant: "outline", size: "sm" })}
+          >
             <Icon name="chevron-right" className="h-3.5 w-3.5" />
             بازگشت به پنل
           </Link>
@@ -121,11 +129,27 @@ export default function AuditLog({ loaderData }: Route.ComponentProps) {
       />
 
       <Card className="mb-4 overflow-hidden">
-        <form method="get" className="flex flex-wrap items-end gap-2 p-3.5 sm:p-4">
-          <Field label="جستجو" htmlFor="audit-search" className="min-w-44 flex-1">
+        <form
+          method="get"
+          className="flex flex-wrap items-end gap-2 p-3.5 sm:p-4"
+        >
+          <Field
+            label="جستجو"
+            htmlFor="audit-search"
+            className="min-w-44 flex-1"
+          >
             <div className="relative">
-              <Input id="audit-search" name="q" defaultValue={filters.q} placeholder="نام کاربری، شناسه یا نوع رویداد" className="pl-10" />
-              <Icon name="search" className="pointer-events-none absolute left-3 top-3 h-4.5 w-4.5 text-ink-500" />
+              <Input
+                id="audit-search"
+                name="q"
+                defaultValue={filters.q}
+                placeholder="نام کاربری، شناسه یا نوع رویداد"
+                className="pl-10"
+              />
+              <Icon
+                name="search"
+                className="pointer-events-none absolute left-3 top-3 h-4.5 w-4.5 text-ink-500"
+              />
             </div>
           </Field>
           <Field label="نوع رویداد" className="w-56">
@@ -151,14 +175,21 @@ export default function AuditLog({ loaderData }: Route.ComponentProps) {
       </Card>
 
       <Card className="overflow-hidden">
-        <CardHeader title="فهرست رویدادها" description="جدیدترین در ابتدا" icon="shield" />
+        <CardHeader
+          title="فهرست رویدادها"
+          description="جدیدترین در ابتدا"
+          icon="shield"
+        />
         {rows.length === 0 ? (
           <EmptyState
             title="رویدادی یافت نشد"
             description="با تغییر فیلترها دوباره تلاش کنید."
             icon="shield"
             action={
-              <Link to="/log" className="text-xs font-bold text-brand-700 hover:underline">
+              <Link
+                to="/log"
+                className="text-xs font-bold text-brand-700 hover:underline"
+              >
                 پاکسازی فیلترها
               </Link>
             }
@@ -166,7 +197,10 @@ export default function AuditLog({ loaderData }: Route.ComponentProps) {
         ) : (
           <ul className="divide-y divide-ink-100">
             {rows.map((row) => (
-              <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+              <li
+                key={row.id}
+                className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+              >
                 <div className="flex items-start gap-2.5">
                   <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
                     <Icon name="shield" className="h-4 w-4" />
@@ -175,7 +209,10 @@ export default function AuditLog({ loaderData }: Route.ComponentProps) {
                     <p className="text-xs font-bold text-ink-800">
                       {AUDIT_ACTION_LABELS[row.action] ?? row.action}
                     </p>
-                    <p className="mt-0.5 text-[0.625rem] text-ink-500" dir="ltr">
+                    <p
+                      className="mt-0.5 text-[0.625rem] text-ink-500"
+                      dir="ltr"
+                    >
                       {row.actor_username} · {row.actor_role}
                       {row.target_id ? ` · ${row.target_id.slice(0, 8)}` : ""}
                     </p>
@@ -183,7 +220,10 @@ export default function AuditLog({ loaderData }: Route.ComponentProps) {
                 </div>
                 <div className="flex items-center gap-2">
                   {row.ip ? <Badge tone="slate">{row.ip}</Badge> : null}
-                  <span className="text-[0.625rem] text-ink-500 tabular" dir="ltr">
+                  <span
+                    className="text-[0.625rem] text-ink-500 tabular"
+                    dir="ltr"
+                  >
                     {row.created_at.replace("T", " ").slice(0, 16)}
                   </span>
                 </div>
@@ -194,25 +234,37 @@ export default function AuditLog({ loaderData }: Route.ComponentProps) {
       </Card>
 
       {pages > 1 ? (
-        <div className="mt-4 flex items-center justify-between gap-2">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
           {page > 1 ? (
-            <Link to={queryFor({ page: page - 1 })} className={buttonClass({ variant: "outline", size: "sm" })}>
+            <Link
+              to={queryFor({ page: page - 1 })}
+              className={buttonClass({ variant: "outline", size: "sm" })}
+            >
               <Icon name="chevron-right" className="h-3.5 w-3.5" />
               قبلی
             </Link>
           ) : (
-            <span />
+            <span className="inline-flex h-9 min-h-11 select-none items-center justify-center gap-1.5 rounded-[10px] border border-ink-200 bg-ink-100 px-3 text-xs font-semibold text-ink-600 sm:min-h-0">
+              <Icon name="chevron-right" className="h-3.5 w-3.5" />
+              قبلی
+            </span>
           )}
-          <span className="text-[0.6875rem] text-ink-500">
+          <span className="min-w-[6.5rem] text-center text-xs text-ink-500">
             صفحه {toPersianDigits(page)} از {toPersianDigits(pages)}
           </span>
           {page < pages ? (
-            <Link to={queryFor({ page: page + 1 })} className={buttonClass({ variant: "outline", size: "sm" })}>
+            <Link
+              to={queryFor({ page: page + 1 })}
+              className={buttonClass({ variant: "outline", size: "sm" })}
+            >
               بعدی
               <Icon name="chevron-left" className="h-3.5 w-3.5" />
             </Link>
           ) : (
-            <span />
+            <span className="inline-flex h-9 min-h-11 select-none items-center justify-center gap-1.5 rounded-[10px] border border-ink-200 bg-ink-100 px-3 text-xs font-semibold text-ink-600 sm:min-h-0">
+              بعدی
+              <Icon name="chevron-left" className="h-3.5 w-3.5" />
+            </span>
           )}
         </div>
       ) : null}

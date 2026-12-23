@@ -362,7 +362,7 @@ export default function AdminPayments({
       </Card>
 
       {pages > 1 ? (
-        <div className="mt-4 flex items-center justify-between gap-2">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
           {page > 1 ? (
             <Link
               to={queryFor({ page: page - 1 })}
@@ -372,9 +372,12 @@ export default function AdminPayments({
               قبلی
             </Link>
           ) : (
-            <span />
+            <span className="inline-flex h-9 min-h-11 select-none items-center justify-center gap-1.5 rounded-[10px] border border-ink-200 bg-ink-100 px-3 text-xs font-semibold text-ink-600 sm:min-h-0">
+              <Icon name="chevron-right" className="h-3.5 w-3.5" />
+              قبلی
+            </span>
           )}
-          <span className="text-[0.6875rem] text-ink-500">
+          <span className="min-w-[6.5rem] text-center text-xs text-ink-500">
             صفحه {toPersianDigits(page)} از {toPersianDigits(pages)}
           </span>
           {page < pages ? (
@@ -386,7 +389,10 @@ export default function AdminPayments({
               <Icon name="chevron-left" className="h-3.5 w-3.5" />
             </Link>
           ) : (
-            <span />
+            <span className="inline-flex h-9 min-h-11 select-none items-center justify-center gap-1.5 rounded-[10px] border border-ink-200 bg-ink-100 px-3 text-xs font-semibold text-ink-600 sm:min-h-0">
+              بعدی
+              <Icon name="chevron-left" className="h-3.5 w-3.5" />
+            </span>
           )}
         </div>
       ) : null}
