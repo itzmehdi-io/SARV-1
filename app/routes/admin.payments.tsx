@@ -1,7 +1,15 @@
 import type { Route } from "./+types/admin.payments";
 import { useEffect, useRef, useState } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
-import { requireAdmin, getParam, getIntParam, mutationGuard, adminMutationLimit, fail, zodFieldErrors } from "~/.server/guards";
+import {
+  requireAdmin,
+  getParam,
+  getIntParam,
+  mutationGuard,
+  adminMutationLimit,
+  fail,
+  zodFieldErrors,
+} from "~/.server/guards";
 import {
   createPayment,
   deletePayment,
@@ -27,7 +35,7 @@ import {
   Input,
   Modal,
   PageHeader,
-  Select,
+  Combobox,
   Stat,
   Textarea,
   Toast,
@@ -91,7 +99,12 @@ export async function action({ request }: Route.ActionArgs) {
     if (!parsed.success) {
       return fail("اطلاعات پرداخت معتبر نیست.", zodFieldErrors(parsed.error));
     }
-    const result = await updatePayment(id, parsed.data, admin, clientIp(request));
+    const result = await updatePayment(
+      id,
+      parsed.data,
+      admin,
+      clientIp(request),
+    );
     return result.ok
       ? { ok: true as const, message: "پرداخت ویرایش شد." }
       : fail(result.error);
@@ -125,8 +138,12 @@ export function meta() {
   return [{ title: "پرداخت‌ها | سرو" }];
 }
 
-export default function AdminPayments({ loaderData, actionData }: Route.ComponentProps) {
-  const { rows, total, sum, page, pages, students, today, filters } = loaderData;
+export default function AdminPayments({
+  loaderData,
+  actionData,
+}: Route.ComponentProps) {
+  const { rows, total, sum, page, pages, students, today, filters } =
+    loaderData;
   const [params] = useSearchParams();
   const [open, setOpen] = useState(false);
 
@@ -152,7 +169,11 @@ export default function AdminPayments({ loaderData, actionData }: Route.Componen
                 خروجی گزارش پرداخت
               </Link>
             </FillButton>
-            <RippleButton type="button" icon="plus" onClick={() => setOpen(true)}>
+            <RippleButton
+              type="button"
+              icon="plus"
+              onClick={() => setOpen(true)}
+            >
               ثبت پرداخت
             </RippleButton>
           </>
@@ -160,9 +181,16 @@ export default function AdminPayments({ loaderData, actionData }: Route.Componen
       />
 
       {actionData?.ok ? (
-        <Toast key={toastKey(actionData)} tone="success">{actionData.message}</Toast>
+        <Toast key={toastKey(actionData)} tone="success">
+          {actionData.message}
+        </Toast>
       ) : actionData && !actionData.ok ? (
-        <Toast key={toastKey(actionData)} tone="error" position="bottom-left" autoHideMs={7000}>
+        <Toast
+          key={toastKey(actionData)}
+          tone="error"
+          position="bottom-left"
+          autoHideMs={7000}
+        >
           {actionData.error}
         </Toast>
       ) : null}
@@ -194,15 +222,34 @@ export default function AdminPayments({ loaderData, actionData }: Route.Componen
             className="col-span-2 min-w-0 sm:min-w-44 sm:flex-1"
           >
             <div className="relative">
-              <Input id="payments-search" name="q" defaultValue={filters.q} placeholder="نام، کد ملی یا صندلی" className="pl-10" />
-              <Icon name="search" className="pointer-events-none absolute left-3 top-3 h-4.5 w-4.5 text-ink-500" />
+              <Input
+                id="payments-search"
+                name="q"
+                defaultValue={filters.q}
+                placeholder="نام، کد ملی یا صندلی"
+                className="pl-10"
+              />
+              <Icon
+                name="search"
+                className="pointer-events-none absolute left-3 top-3 h-4.5 w-4.5 text-ink-500"
+              />
             </div>
           </Field>
           <Field label="از تاریخ" className="min-w-0 sm:w-44">
-            <FilterDate name="from" initial={filters.from} today={today} placeholder="بدون محدودیت" />
+            <FilterDate
+              name="from"
+              initial={filters.from}
+              today={today}
+              placeholder="بدون محدودیت"
+            />
           </Field>
           <Field label="تا تاریخ" className="min-w-0 sm:w-44">
-            <FilterDate name="to" initial={filters.to} today={today} placeholder="بدون محدودیت" />
+            <FilterDate
+              name="to"
+              initial={filters.to}
+              today={today}
+              placeholder="بدون محدودیت"
+            />
           </Field>
           {filters.studentId ? (
             <input type="hidden" name="studentId" value={filters.studentId} />
@@ -212,8 +259,15 @@ export default function AdminPayments({ loaderData, actionData }: Route.Componen
               اعمال فیلتر
             </Button>
             <Link
-              to={filters.studentId ? `/admin/payments?studentId=${filters.studentId}` : "/admin/payments"}
-              className={buttonClass({ variant: "ghost", className: "flex-1 sm:flex-none" })}
+              to={
+                filters.studentId
+                  ? `/admin/payments?studentId=${filters.studentId}`
+                  : "/admin/payments"
+              }
+              className={buttonClass({
+                variant: "ghost",
+                className: "flex-1 sm:flex-none",
+              })}
             >
               پاک‌سازی
             </Link>
@@ -228,7 +282,10 @@ export default function AdminPayments({ loaderData, actionData }: Route.Componen
           icon="card"
           action={
             filters.studentId ? (
-              <Link to="/admin/payments" className="text-[0.6875rem] font-bold text-brand-700 hover:underline">
+              <Link
+                to="/admin/payments"
+                className="text-[0.6875rem] font-bold text-brand-700 hover:underline"
+              >
                 حذف فیلتر عضو
               </Link>
             ) : null
@@ -250,19 +307,34 @@ export default function AdminPayments({ loaderData, actionData }: Route.Componen
             <table className="w-full min-w-[40rem] border-separate border-spacing-0 text-sm">
               <thead>
                 <tr className="bg-ink-50/80 text-[0.6875rem] text-ink-500">
-                  <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">عضو</th>
-                  <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">صندلی</th>
-                  <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">مبلغ</th>
-                  <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">تاریخ</th>
-                  <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">توضیحات</th>
-                  <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">عملیات</th>
+                  <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">
+                    عضو
+                  </th>
+                  <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">
+                    صندلی
+                  </th>
+                  <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">
+                    مبلغ
+                  </th>
+                  <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">
+                    تاریخ
+                  </th>
+                  <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">
+                    توضیحات
+                  </th>
+                  <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">
+                    عملیات
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.id} className="odd:bg-card even:bg-ink-50/40">
                     <td className="border-b border-ink-100 px-3 py-2.5">
-                      <Link to={`/admin/students/${row.studentId}`} className="text-xs font-bold text-ink-900 hover:text-brand-700">
+                      <Link
+                        to={`/admin/students/${row.studentId}`}
+                        className="text-xs font-bold text-ink-900 hover:text-brand-700"
+                      >
                         {row.firstName} {row.lastName}
                       </Link>
                     </td>
@@ -292,7 +364,10 @@ export default function AdminPayments({ loaderData, actionData }: Route.Componen
       {pages > 1 ? (
         <div className="mt-4 flex items-center justify-between gap-2">
           {page > 1 ? (
-            <Link to={queryFor({ page: page - 1 })} className={buttonClass({ variant: "outline", size: "sm" })}>
+            <Link
+              to={queryFor({ page: page - 1 })}
+              className={buttonClass({ variant: "outline", size: "sm" })}
+            >
               <Icon name="chevron-right" className="h-3.5 w-3.5" />
               قبلی
             </Link>
@@ -303,7 +378,10 @@ export default function AdminPayments({ loaderData, actionData }: Route.Componen
             صفحه {toPersianDigits(page)} از {toPersianDigits(pages)}
           </span>
           {page < pages ? (
-            <Link to={queryFor({ page: page + 1 })} className={buttonClass({ variant: "outline", size: "sm" })}>
+            <Link
+              to={queryFor({ page: page + 1 })}
+              className={buttonClass({ variant: "outline", size: "sm" })}
+            >
               بعدی
               <Icon name="chevron-left" className="h-3.5 w-3.5" />
             </Link>
@@ -313,7 +391,12 @@ export default function AdminPayments({ loaderData, actionData }: Route.Componen
         </div>
       ) : null}
 
-      <PaymentModal open={open} onClose={() => setOpen(false)} students={students} today={today} />
+      <PaymentModal
+        open={open}
+        onClose={() => setOpen(false)}
+        students={students}
+        today={today}
+      />
     </div>
   );
 }
@@ -354,11 +437,18 @@ function PaymentModal({
 }: {
   open: boolean;
   onClose: () => void;
-  students: Array<{ id: string; firstName: string; lastName: string; seatNo: number; isActive: boolean }>;
+  students: Array<{
+    id: string;
+    firstName: string;
+    lastName: string;
+    seatNo: number;
+    isActive: boolean;
+  }>;
   today: string;
 }) {
   const fetcher = useFetcher<ActionResult>();
   const [paidOn, setPaidOn] = useState(today);
+  const [studentId, setStudentId] = useState("");
   const busy = fetcher.state !== "idle";
   const data = fetcher.data;
   const handled = useRef<ActionResult | null>(null);
@@ -366,7 +456,9 @@ function PaymentModal({
   // Each time the modal opens, start from today's date rather than whatever
   // date was picked during a previous, cancelled attempt.
   useEffect(() => {
-    if (open) setPaidOn(today);
+    if (!open) return;
+    setPaidOn(today);
+    setStudentId("");
   }, [open, today]);
 
   useEffect(() => {
@@ -386,29 +478,35 @@ function PaymentModal({
           <DangerHoverButton type="button" onClick={onClose}>
             انصراف
           </DangerHoverButton>
-          <RippleButton type="submit" form="payment-form" loading={busy} icon="check">
+          <RippleButton
+            type="submit"
+            form="payment-form"
+            loading={busy}
+            icon="check"
+          >
             ثبت پرداخت
           </RippleButton>
         </>
       }
     >
-      <fetcher.Form
-        id="payment-form"
-        method="post"
-        className="space-y-3.5"
-      >
+      <fetcher.Form id="payment-form" method="post" className="space-y-3.5">
         <Field label="عضو" htmlFor="studentId" required>
-          <Select id="studentId" name="studentId" required defaultValue="">
-            <option value="" disabled>
-              انتخاب عضو
-            </option>
-            {students.map((student) => (
-              <option key={student.id} value={student.id}>
-                {student.firstName} {student.lastName} — صندلی {student.seatNo}
-                {student.isActive ? "" : " (غیرفعال)"}
-              </option>
-            ))}
-          </Select>
+          <Combobox
+            id="studentId"
+            name="studentId"
+            options={students.map((student) => ({
+              value: student.id,
+              label: `${student.firstName} ${student.lastName} — صندلی ${toPersianDigits(student.seatNo)}${
+                student.isActive ? "" : " (غیرفعال)"
+              }`,
+            }))}
+            value={studentId}
+            onChange={setStudentId}
+            placeholder="جست‌وجوی نام عضو…"
+            emptyText="عضوی پیدا نشد"
+            strict
+            required
+          />
         </Field>
         <Field label="مبلغ (تومان)" htmlFor="amount" required>
           <MoneyInput
@@ -419,13 +517,23 @@ function PaymentModal({
           />
         </Field>
         <Field label="تاریخ پرداخت" required>
-          <JalaliDatePicker value={paidOn} onChange={setPaidOn} name="paidOn" today={today} />
+          <JalaliDatePicker
+            value={paidOn}
+            onChange={setPaidOn}
+            name="paidOn"
+            today={today}
+          />
         </Field>
         <Field label="توضیحات" htmlFor="note">
           <Textarea id="note" name="note" placeholder="اختیاری" />
         </Field>
         {data && !data.ok ? (
-          <Toast key={toastKey(data)} tone="error" position="bottom-left" autoHideMs={7000}>
+          <Toast
+            key={toastKey(data)}
+            tone="error"
+            position="bottom-left"
+            autoHideMs={7000}
+          >
             {data.error}
           </Toast>
         ) : null}

@@ -58,6 +58,7 @@ import {
   Button,
   Card,
   CardHeader,
+  Combobox,
   Field,
   Input,
   LinkButton,
@@ -1902,19 +1903,23 @@ function CleanupSection({
         </div>
 
         <Field label="محدوده حذف" htmlFor="cleanup-student">
-          <Select
+          <Combobox
             id="cleanup-student"
+            options={[
+              { value: "", label: "همه اعضا" },
+              ...students.map((student) => ({
+                value: student.id,
+                label: `${student.firstName} ${student.lastName} — صندلی ${toPersianDigits(student.seatNo)}${
+                  student.isActive ? "" : " (غیرفعال)"
+                }`,
+              })),
+            ]}
             value={studentId}
-            onChange={(event) => setStudentId(event.target.value)}
-          >
-            <option value="">همه اعضا</option>
-            {students.map((student) => (
-              <option key={student.id} value={student.id}>
-                {student.firstName} {student.lastName} — صندلی {student.seatNo}
-                {student.isActive ? "" : " (غیرفعال)"}
-              </option>
-            ))}
-          </Select>
+            onChange={setStudentId}
+            placeholder="همه اعضا"
+            emptyText="عضوی پیدا نشد"
+            strict
+          />
         </Field>
 
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-danger-50/60 px-3 py-2.5">

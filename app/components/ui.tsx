@@ -32,6 +32,7 @@ export { ChatMessage, ChatThread } from "./ui/chat-message";
 export { ChatComposer } from "./ui/chat-composer";
 export { Tabs, TabsList, TabsTrigger, TabsContent } from "./ui/tabs";
 export { NotificationInbox } from "./ui/notification-inbox";
+export { Combobox } from "./ui/combobox";
 export { Modal, ConfirmDialog, DestructiveDialog } from "./ui/dialog";
 export { Tooltip } from "./ui/tooltip";
 export type { TooltipProps } from "./ui/tooltip";

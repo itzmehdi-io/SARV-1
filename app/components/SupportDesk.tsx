@@ -21,6 +21,7 @@ import {
   ChatComposer,
   ChatMessage,
   ChatThread,
+  Combobox,
   EmptyState,
   Field,
   Input,
@@ -225,7 +226,7 @@ export function SupportDesk({
             size="sm"
             onClick={() => {
               setNewOpen(true);
-              setNewStudentId(studentOptions[0]?.id ?? "");
+              setNewStudentId("");
               setNewSubject("");
               setNewCategory(DEFAULT_SUPPORT_TICKET_CATEGORY);
               setNewBody("");
@@ -558,22 +559,23 @@ export function SupportDesk({
           <div className="space-y-4">
             {role === "admin" ? (
               <Field label="عضو" htmlFor="ticket-student" required>
-                <Select
+                <Combobox
                   id="ticket-student"
-                  value={newStudentId}
-                  onChange={(event) => setNewStudentId(event.target.value)}
-                  required
-                >
-                  <option value="">عضو را انتخاب کنید</option>
-                  {studentOptions.map((student) => (
-                    <option key={student.id} value={student.id}>
-                      {student.firstName} {student.lastName}
-                      {student.seatNo > 0
+                  options={studentOptions.map((student) => ({
+                    value: student.id,
+                    label: `${student.firstName} ${student.lastName}${
+                      student.seatNo > 0
                         ? ` — صندلی ${toPersianDigits(student.seatNo)}`
-                        : " — بدون صندلی"}
-                    </option>
-                  ))}
-                </Select>
+                        : " — بدون صندلی"
+                    }`,
+                  }))}
+                  value={newStudentId}
+                  onChange={setNewStudentId}
+                  placeholder="جست‌وجوی نام عضو…"
+                  emptyText="عضوی پیدا نشد"
+                  strict
+                  required
+                />
               </Field>
             ) : null}
             <Field label="دسته‌بندی" htmlFor="ticket-category" required>

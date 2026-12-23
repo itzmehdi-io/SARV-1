@@ -1,7 +1,20 @@
 import type { Route } from "./+types/admin.attendance";
 import { useCallback, useState, useEffect, useId, useRef } from "react";
-import { Link, useFetcher, useNavigate, useNavigation, useSearchParams } from "react-router";
-import { requireAdmin, getParam, mutationGuard, adminMutationLimit, fail, zodFieldErrors } from "~/.server/guards";
+import {
+  Link,
+  useFetcher,
+  useNavigate,
+  useNavigation,
+  useSearchParams,
+} from "react-router";
+import {
+  requireAdmin,
+  getParam,
+  mutationGuard,
+  adminMutationLimit,
+  fail,
+  zodFieldErrors,
+} from "~/.server/guards";
 import {
   adminCreateAttendance,
   adminDeleteAttendance,
@@ -12,7 +25,10 @@ import {
   rejectPunch,
 } from "~/.server/services/attendance";
 import { listStudentOptions } from "~/.server/services/students";
-import { getSettings, setAttendanceApproval } from "~/.server/services/settings";
+import {
+  getSettings,
+  setAttendanceApproval,
+} from "~/.server/services/settings";
 import { logAudit } from "~/.server/services/audit";
 import { clientIp } from "~/.server/session";
 import {
@@ -20,7 +36,13 @@ import {
   attendanceUpdateSchema,
   punchReviewSchema,
 } from "~/shared/schemas";
-import { addDaysToDateString, formatJalali, isDateString, localTimeString, todayLocalDate } from "~/shared/date";
+import {
+  addDaysToDateString,
+  formatJalali,
+  isDateString,
+  localTimeString,
+  todayLocalDate,
+} from "~/shared/date";
 import { PUNCH_STEP_LABELS } from "~/shared/attendance";
 import { toPersianDigits } from "~/shared/persian";
 import type { ActionResult, PendingPunch } from "~/shared/types";
@@ -35,7 +57,7 @@ import {
   Input,
   Modal,
   PageHeader,
-  Select,
+  Combobox,
   Spinner,
   Stat,
   TableSkeleton,
@@ -81,9 +103,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     ? studentIdParam
     : null;
   const presetExitId =
-    rows.find(
-      (row) => row.studentId === exitStudentIdParam && !row.exitAt,
-    )?.id ?? null;
+    rows.find((row) => row.studentId === exitStudentIdParam && !row.exitAt)
+      ?.id ?? null;
 
   const completedRows = rows.filter((row) => row.minutes !== null);
   const totalMinutes = completedRows.reduce(
@@ -234,8 +255,24 @@ export function meta() {
   return [{ title: "مدیریت حضور | سرو" }];
 }
 
-export default function AdminAttendance({ loaderData, actionData }: Route.ComponentProps) {
-  const { date, today, timeZone, q, rows, pending, students, presetStudentId, presetExitId, averageMinutes, presentCount, requireApproval } = loaderData;
+export default function AdminAttendance({
+  loaderData,
+  actionData,
+}: Route.ComponentProps) {
+  const {
+    date,
+    today,
+    timeZone,
+    q,
+    rows,
+    pending,
+    students,
+    presetStudentId,
+    presetExitId,
+    averageMinutes,
+    presentCount,
+    requireApproval,
+  } = loaderData;
   const navigating = useNavigation().state !== "idle";
   const [params, setParams] = useSearchParams();
   const [createOpen, setCreateOpen] = useState(Boolean(presetStudentId));
@@ -257,7 +294,7 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
   };
 
   const exitRow = exitRowId
-    ? rows.find((row) => row.id === exitRowId && !row.exitAt) ?? null
+    ? (rows.find((row) => row.id === exitRowId && !row.exitAt) ?? null)
     : null;
 
   const closeCreate = () => {
@@ -299,9 +336,16 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
       />
 
       {actionData?.ok ? (
-        <Toast key={toastKey(actionData)} tone="success">{actionData.message ?? "عملیات انجام شد."}</Toast>
+        <Toast key={toastKey(actionData)} tone="success">
+          {actionData.message ?? "عملیات انجام شد."}
+        </Toast>
       ) : actionData && !actionData.ok ? (
-        <Toast key={toastKey(actionData)} tone="error" position="bottom-left" autoHideMs={7000}>
+        <Toast
+          key={toastKey(actionData)}
+          tone="error"
+          position="bottom-left"
+          autoHideMs={7000}
+        >
           {actionData.error}
         </Toast>
       ) : null}
@@ -374,9 +418,17 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
             row width evenly — the date field stays in the DOM (its hidden
             input still submits) but is hidden below `sm`; the weekday line
             under the form opens the calendar instead. */}
-        <form method="get" className="flex flex-wrap items-end gap-2 p-3.5 sm:p-4 max-sm:gap-1.5">
+        <form
+          method="get"
+          className="flex flex-wrap items-end gap-2 p-3.5 sm:p-4 max-sm:gap-1.5"
+        >
           <Field label="تاریخ" className="w-52 max-sm:hidden">
-            <JalaliDatePicker value={dateValue} onChange={setDateValue} name="date" today={today} />
+            <JalaliDatePicker
+              value={dateValue}
+              onChange={setDateValue}
+              name="date"
+              today={today}
+            />
           </Field>
           <Field
             label="جستجوی عضو"
@@ -384,8 +436,18 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
             className="min-w-44 max-sm:order-1 max-sm:basis-full sm:flex-1"
           >
             <div className="relative">
-              <Input key={q} id="attendance-search" name="q" defaultValue={q} placeholder="نام، کد ملی یا صندلی" className="pl-10" />
-              <Icon name="search" className="pointer-events-none absolute left-3 top-3 h-4.5 w-4.5 text-ink-500" />
+              <Input
+                key={q}
+                id="attendance-search"
+                name="q"
+                defaultValue={q}
+                placeholder="نام، کد ملی یا صندلی"
+                className="pl-10"
+              />
+              <Icon
+                name="search"
+                className="pointer-events-none absolute left-3 top-3 h-4.5 w-4.5 text-ink-500"
+              />
             </div>
           </Field>
           <Button
@@ -399,7 +461,8 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
             to={queryFor({ date: today })}
             className={buttonClass({
               variant: "secondary",
-              className: "max-sm:order-4 max-sm:flex-1 max-sm:gap-1! max-sm:px-1.5! max-sm:text-[0.6875rem]!",
+              className:
+                "max-sm:order-4 max-sm:flex-1 max-sm:gap-1! max-sm:px-1.5! max-sm:text-[0.6875rem]!",
             })}
           >
             امروز
@@ -408,7 +471,8 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
             to={queryFor({ date: dateValue })}
             className={buttonClass({
               variant: "ghost",
-              className: "max-sm:order-5 max-sm:flex-1 max-sm:gap-1! max-sm:px-1.5! max-sm:text-[0.6875rem]!",
+              className:
+                "max-sm:order-5 max-sm:flex-1 max-sm:gap-1! max-sm:px-1.5! max-sm:text-[0.6875rem]!",
             })}
           >
             پاک‌سازی
@@ -443,8 +507,18 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
       </Card>
 
       <div className="mb-4 hidden grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:grid sm:grid-cols-4">
-        <Stat label="روز انتخابی" value={formatJalali(date, "weekday")} icon="calendar" tone="brand" />
-        <Stat label="تعداد رکورد" value={toPersianDigits(rows.length)} icon="list" tone="sky" />
+        <Stat
+          label="روز انتخابی"
+          value={formatJalali(date, "weekday")}
+          icon="calendar"
+          tone="brand"
+        />
+        <Stat
+          label="تعداد رکورد"
+          value={toPersianDigits(rows.length)}
+          icon="list"
+          tone="sky"
+        />
         <Stat
           label="میانگین مدت حضور"
           value={formatMinutes(averageMinutes)}
@@ -452,15 +526,25 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
           icon="clock"
           tone="green"
         />
-        <Stat label="اعضای فعال" value={toPersianDigits(students.length)} icon="users" tone="amber" />
+        <Stat
+          label="اعضای فعال"
+          value={toPersianDigits(students.length)}
+          icon="users"
+          tone="amber"
+        />
       </div>
 
       <Card className="overflow-hidden" data-tour-id="attendance-records">
-        <CardHeader title="رکوردهای حضور" description={formatJalali(date, "weekday")} icon="clock" />
+        <CardHeader
+          title="رکوردهای حضور"
+          description={formatJalali(date, "weekday")}
+          icon="clock"
+        />
         {pending.length > 0 ? (
           <div className="border-b border-warning-200 bg-warning-50 px-4 py-2 sm:hidden">
             <p className="text-[0.6875rem] font-semibold text-warning-800">
-              {toPersianDigits(pending.length)} ثبت در انتظار تایید — بخش «در انتظار تایید» را در بالای صفحه ببینید.
+              {toPersianDigits(pending.length)} ثبت در انتظار تایید — بخش «در
+              انتظار تایید» را در بالای صفحه ببینید.
             </p>
           </div>
         ) : null}
@@ -468,7 +552,11 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
           <EmptyState
             title="رکوردی برای این روز نیست"
             icon="clock"
-            action={<Button size="sm" icon="plus" onClick={() => setCreateOpen(true)}>ثبت دستی</Button>}
+            action={
+              <Button size="sm" icon="plus" onClick={() => setCreateOpen(true)}>
+                ثبت دستی
+              </Button>
+            }
           />
         ) : navigating ? (
           <div className="p-4">
@@ -477,63 +565,91 @@ export default function AdminAttendance({ loaderData, actionData }: Route.Compon
         ) : (
           <>
             <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-sm">
-              <thead>
-                <tr className="bg-ink-50/80 text-[0.6875rem] text-ink-500">
-                  <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">عضو</th>
-                  <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">صندلی</th>
-                  <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">ورود</th>
-                  <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">خروج</th>
-                  <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">مدت</th>
-                  <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">منبع</th>
-                  <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">عملیات</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr
-                    key={row.id}
-                    onClick={openRow(row.studentId)}
-                    className="cursor-pointer odd:bg-card even:bg-ink-50/40 hover:bg-brand-50/40"
-                  >
-                    <td className="border-b border-ink-100 px-3 py-2.5">
-                      <Link to={`/admin/students/${row.studentId}`} className="text-xs font-bold text-ink-900 hover:text-brand-700">
-                        {row.firstName} {row.lastName}
-                      </Link>
-                    </td>
-                    <td className="border-b border-ink-100 px-3 py-2.5 text-center">
-                      <Badge tone="brand">{toPersianDigits(row.seatNo)}</Badge>
-                    </td>
-                    <td className="border-b border-ink-100 px-3 py-2.5 text-center text-xs tabular">
-                      {toPersianDigits(localTimeString(row.entryAt, timeZone))}
-                    </td>
-                    <td className="border-b border-ink-100 px-3 py-2.5 text-center text-xs tabular">
-                      {row.exitAt ? toPersianDigits(localTimeString(row.exitAt, timeZone)) : "—"}
-                    </td>
-                    <td className="border-b border-ink-100 px-3 py-2.5 text-center text-[0.6875rem] text-ink-600">
-                      {formatMinutes(row.minutes)}
-                    </td>
-                    <td className="border-b border-ink-100 px-3 py-2.5 text-center">
-                      {row.entryStatus === "pending" || row.exitStatus === "pending" ? (
-                        <Badge tone="amber">در انتظار تایید</Badge>
-                      ) : (
-                        <Badge tone={row.entrySource === "admin" ? "sky" : "slate"}>
-                          {row.entrySource === "admin" ? "مدیر" : "خودکار"}
-                        </Badge>
-                      )}
-                    </td>
-                    <td className="border-b border-ink-100 px-3 py-2.5">
-                      <RowMenu
-                        row={row}
-                        timeZone={timeZone}
-                        date={date}
-                        onExit={() => setExitRowId(row.id)}
-                      />
-                    </td>
+              <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-sm">
+                <thead>
+                  <tr className="bg-ink-50/80 text-[0.6875rem] text-ink-500">
+                    <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">
+                      عضو
+                    </th>
+                    <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">
+                      صندلی
+                    </th>
+                    <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">
+                      ورود
+                    </th>
+                    <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">
+                      خروج
+                    </th>
+                    <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">
+                      مدت
+                    </th>
+                    <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">
+                      منبع
+                    </th>
+                    <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">
+                      عملیات
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr
+                      key={row.id}
+                      onClick={openRow(row.studentId)}
+                      className="cursor-pointer odd:bg-card even:bg-ink-50/40 hover:bg-brand-50/40"
+                    >
+                      <td className="border-b border-ink-100 px-3 py-2.5">
+                        <Link
+                          to={`/admin/students/${row.studentId}`}
+                          className="text-xs font-bold text-ink-900 hover:text-brand-700"
+                        >
+                          {row.firstName} {row.lastName}
+                        </Link>
+                      </td>
+                      <td className="border-b border-ink-100 px-3 py-2.5 text-center">
+                        <Badge tone="brand">
+                          {toPersianDigits(row.seatNo)}
+                        </Badge>
+                      </td>
+                      <td className="border-b border-ink-100 px-3 py-2.5 text-center text-xs tabular">
+                        {toPersianDigits(
+                          localTimeString(row.entryAt, timeZone),
+                        )}
+                      </td>
+                      <td className="border-b border-ink-100 px-3 py-2.5 text-center text-xs tabular">
+                        {row.exitAt
+                          ? toPersianDigits(
+                              localTimeString(row.exitAt, timeZone),
+                            )
+                          : "—"}
+                      </td>
+                      <td className="border-b border-ink-100 px-3 py-2.5 text-center text-[0.6875rem] text-ink-600">
+                        {formatMinutes(row.minutes)}
+                      </td>
+                      <td className="border-b border-ink-100 px-3 py-2.5 text-center">
+                        {row.entryStatus === "pending" ||
+                        row.exitStatus === "pending" ? (
+                          <Badge tone="amber">در انتظار تایید</Badge>
+                        ) : (
+                          <Badge
+                            tone={row.entrySource === "admin" ? "sky" : "slate"}
+                          >
+                            {row.entrySource === "admin" ? "مدیر" : "خودکار"}
+                          </Badge>
+                        )}
+                      </td>
+                      <td className="border-b border-ink-100 px-3 py-2.5">
+                        <RowMenu
+                          row={row}
+                          timeZone={timeZone}
+                          date={date}
+                          onExit={() => setExitRowId(row.id)}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
 
             <ul className="divide-y divide-ink-100 md:hidden">
@@ -620,7 +736,9 @@ function PendingPunchRow({
   const [open, setOpen] = useState(false);
   const busy = fetcher.state !== "idle";
   const [result, setResult] = useState<ActionResult | null>(null);
-  const [submitting, setSubmitting] = useState<"approve" | "reject" | null>(null);
+  const [submitting, setSubmitting] = useState<"approve" | "reject" | null>(
+    null,
+  );
   const awaiting = useRef(false);
   const baseline = useRef<ActionResult | undefined>(undefined);
 
@@ -723,7 +841,10 @@ function PendingPunchRow({
       >
         <dl className="divide-y divide-ink-100 rounded-xl border border-ink-200 bg-card">
           {[
-            { label: "نام و نام خانوادگی", value: `${item.firstName} ${item.lastName}` },
+            {
+              label: "نام و نام خانوادگی",
+              value: `${item.firstName} ${item.lastName}`,
+            },
             { label: "صندلی", value: toPersianDigits(item.seatNo) },
             { label: "نوع درخواست", value: PUNCH_STEP_LABELS[item.action] },
             {
@@ -743,7 +864,12 @@ function PendingPunchRow({
           ))}
         </dl>
         {result && !result.ok ? (
-          <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
+          <Toast
+            key={toastKey(result)}
+            tone="error"
+            position="bottom-left"
+            autoHideMs={7000}
+          >
             {result.error}
           </Toast>
         ) : null}
@@ -775,8 +901,12 @@ function RowMenu({
   const fetcher = useFetcher<ActionResult>();
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [entryTime, setEntryTime] = useState(localTimeString(row.entryAt, timeZone));
-  const [exitTime, setExitTime] = useState(row.exitAt ? localTimeString(row.exitAt, timeZone) : "");
+  const [entryTime, setEntryTime] = useState(
+    localTimeString(row.entryAt, timeZone),
+  );
+  const [exitTime, setExitTime] = useState(
+    row.exitAt ? localTimeString(row.exitAt, timeZone) : "",
+  );
   const busy = fetcher.state !== "idle";
   const [result, setResult] = useState<ActionResult | null>(null);
   const awaiting = useRef(false);
@@ -857,35 +987,35 @@ function RowMenu({
   return (
     <>
       <div className="hidden items-center justify-center gap-1.5 md:flex">
-      {!row.exitAt ? (
+        {!row.exitAt ? (
+          <button
+            type="button"
+            onClick={onExit}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-success-50 hover:text-success-700"
+            aria-label="ثبت خروج"
+            title="ثبت خروج"
+          >
+            <Icon name="logout" className="h-5 w-5" />
+          </button>
+        ) : null}
         <button
           type="button"
-          onClick={onExit}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-success-50 hover:text-success-700"
-          aria-label="ثبت خروج"
-          title="ثبت خروج"
+          onClick={openEdit}
+          className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-ink-100 hover:text-brand-700"
+          aria-label="ویرایش"
+          title="ویرایش"
         >
-          <Icon name="logout" className="h-5 w-5" />
+          <Icon name="edit" className="h-5 w-5" />
         </button>
-      ) : null}
-      <button
-        type="button"
-        onClick={openEdit}
-        className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-ink-100 hover:text-brand-700"
-        aria-label="ویرایش"
-        title="ویرایش"
-      >
-        <Icon name="edit" className="h-5 w-5" />
-      </button>
-      <button
-        type="button"
-        onClick={openDelete}
-        className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-danger-50 hover:text-danger-600"
-        aria-label="حذف"
-        title="حذف"
-      >
-        <Icon name="trash" className="h-5 w-5" />
-      </button>
+        <button
+          type="button"
+          onClick={openDelete}
+          className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-danger-50 hover:text-danger-600"
+          aria-label="حذف"
+          title="حذف"
+        >
+          <Icon name="trash" className="h-5 w-5" />
+        </button>
       </div>
 
       {/* Phones fold row actions into a compact three-dot menu. */}
@@ -915,15 +1045,21 @@ function RowMenu({
             role="menu"
             aria-label={`عملیات ${row.firstName} ${row.lastName}`}
             dir="rtl"
-            style={menuPosition ?? { position: "fixed", top: -9999, left: -9999 }}
+            style={
+              menuPosition ?? { position: "fixed", top: -9999, left: -9999 }
+            }
             onKeyDown={(event) => {
               if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                 event.preventDefault();
                 const items = Array.from(
-                  menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [],
+                  menuRef.current?.querySelectorAll<HTMLElement>(
+                    '[role="menuitem"]',
+                  ) ?? [],
                 );
                 if (items.length === 0) return;
-                const index = items.indexOf(document.activeElement as HTMLElement);
+                const index = items.indexOf(
+                  document.activeElement as HTMLElement,
+                );
                 const next =
                   event.key === "ArrowDown"
                     ? (index + 1 + items.length) % items.length
@@ -1053,7 +1189,12 @@ function RowMenu({
           </Field>
         </div>
         {result && !result.ok ? (
-          <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
+          <Toast
+            key={toastKey(result)}
+            tone="error"
+            position="bottom-left"
+            autoHideMs={7000}
+          >
             {result.error}
           </Toast>
         ) : null}
@@ -1066,7 +1207,10 @@ function RowMenu({
         description={`${row.firstName} ${row.lastName}`}
         footer={
           <>
-            <DangerHoverButton type="button" onClick={() => setDeleteOpen(false)}>
+            <DangerHoverButton
+              type="button"
+              onClick={() => setDeleteOpen(false)}
+            >
               انصراف
             </DangerHoverButton>
             <Button
@@ -1083,10 +1227,16 @@ function RowMenu({
         }
       >
         <Alert tone="warning">
-          این رکورد برای تاریخ {formatJalali(date)} حذف می‌شود. این عملیات قابل بازگشت نیست.
+          این رکورد برای تاریخ {formatJalali(date)} حذف می‌شود. این عملیات قابل
+          بازگشت نیست.
         </Alert>
         {result && !result.ok ? (
-          <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
+          <Toast
+            key={toastKey(result)}
+            tone="error"
+            position="bottom-left"
+            autoHideMs={7000}
+          >
             {result.error}
           </Toast>
         ) : null}
@@ -1105,13 +1255,19 @@ function CreateAttendanceModal({
 }: {
   open: boolean;
   onClose: () => void;
-  students: Array<{ id: string; firstName: string; lastName: string; seatNo: number }>;
+  students: Array<{
+    id: string;
+    firstName: string;
+    lastName: string;
+    seatNo: number;
+  }>;
   date: string;
   today: string;
   presetStudentId?: string | null;
 }) {
   const fetcher = useFetcher<ActionResult>();
   const [dateValue, setDateValue] = useState(date);
+  const [studentId, setStudentId] = useState(presetStudentId ?? "");
   const [entryTime, setEntryTime] = useState("08:00");
   const [exitTime, setExitTime] = useState("");
   const busy = fetcher.state !== "idle";
@@ -1122,9 +1278,10 @@ function CreateAttendanceModal({
   useEffect(() => {
     if (!open) return;
     setDateValue(date);
+    setStudentId(presetStudentId ?? "");
     setResult(null);
     awaiting.current = false;
-  }, [open, date]);
+  }, [open, date, presetStudentId]);
 
   useEffect(() => {
     if (!awaiting.current) return;
@@ -1145,7 +1302,12 @@ function CreateAttendanceModal({
           <DangerHoverButton type="button" onClick={onClose}>
             انصراف
           </DangerHoverButton>
-          <Button type="submit" form="attendance-form" loading={busy} icon="check">
+          <Button
+            type="submit"
+            form="attendance-form"
+            loading={busy}
+            icon="check"
+          >
             ثبت
           </Button>
         </>
@@ -1163,25 +1325,29 @@ function CreateAttendanceModal({
       >
         <input type="hidden" name="intent" value="create" />
         <Field label="عضو" htmlFor="att-student" required>
-          <Select
+          <Combobox
             id="att-student"
             name="studentId"
+            options={students.map((student) => ({
+              value: student.id,
+              label: `${student.firstName} ${student.lastName} — صندلی ${toPersianDigits(student.seatNo)}`,
+            }))}
+            value={studentId}
+            onChange={setStudentId}
+            placeholder="جست‌وجوی نام عضو…"
+            emptyText="عضوی پیدا نشد"
+            strict
             required
-            defaultValue={presetStudentId ?? ""}
-          >
-            <option value="" disabled>
-              انتخاب عضو
-            </option>
-            {students.map((student) => (
-              <option key={student.id} value={student.id}>
-                {student.firstName} {student.lastName} — صندلی {student.seatNo}
-              </option>
-            ))}
-          </Select>
+          />
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="تاریخ" required>
-            <JalaliDatePicker value={dateValue} onChange={setDateValue} name="date" today={today} />
+            <JalaliDatePicker
+              value={dateValue}
+              onChange={setDateValue}
+              name="date"
+              today={today}
+            />
           </Field>
           <Field label="ساعت ورود" htmlFor="att-entry" required>
             <TimeInput24
@@ -1228,7 +1394,12 @@ function CreateAttendanceModal({
           </Field>
         </div>
         {result && !result.ok ? (
-          <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
+          <Toast
+            key={toastKey(result)}
+            tone="error"
+            position="bottom-left"
+            autoHideMs={7000}
+          >
             {result.error}
           </Toast>
         ) : null}
@@ -1361,7 +1532,12 @@ function ExitAttendanceModal({
         </p>
 
         {result && !result.ok ? (
-          <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
+          <Toast
+            key={toastKey(result)}
+            tone="error"
+            position="bottom-left"
+            autoHideMs={7000}
+          >
             {result.error}
           </Toast>
         ) : null}
