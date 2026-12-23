@@ -179,24 +179,14 @@ cmd_setup() {
 
 write_vhost() {
   local domain="$1" port="$2"
-  cat > "$NGINX_SITE" <<EOF
-# Managed by camp (deploy/camp). Re-run \`camp setup --domain $domain\` to
-# regenerate; edits made by hand will be overwritten.
-server {
-    listen 80;
-    listen [::]:80;
-    server_name $domain;
-
-    # Certbot's webroot; keep the path even when the cert already exists so
-    # renewals and HTTP-01 challenges always have somewhere to land.
-    location /.well-known/acme-challenge/ {
-        root /var/www/html;
-    }
-
-    location / {
-        return 301 https://\$host\$request_uri;
-    }
-}
+  # A fresh server has no certificate yet, and nginx refuses to start a
+  # vhost whose ssl_certificate is missing — which would abort setup at
+  # `nginx -t` before certbot ever gets a chance to run. Write the 443
+  # block only once the files are on disk; certbot adds its own on the
+  # first issuance, and a re-run then restores ours.
+  local ssl_block=""
+  if [ -f "$CERT_DIR/$domain/fullchain.pem" ]; then
+    ssl_block="$(cat <<SSL
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
@@ -233,6 +223,29 @@ server {
         proxy_send_timeout 3600s;
     }
 }
+SSL
+)"
+  fi
+  cat > "$NGINX_SITE" <<EOF
+# Managed by camp (deploy/camp). Re-run \`camp setup --domain $domain\` to
+# regenerate; edits made by hand will be overwritten.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name $domain;
+
+    # Certbot's webroot; keep the path even when the cert already exists so
+    # renewals and HTTP-01 challenges always have somewhere to land.
+    location /.well-known/acme-challenge/ {
+        root /var/www/html;
+    }
+
+    location / {
+        return 301 https://\$host\$request_uri;
+    }
+}
+$ssl_block
+
 EOF
   ln -sfn "$NGINX_SITE" "$NGINX_LINK"
 }
