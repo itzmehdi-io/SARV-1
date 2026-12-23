@@ -207,9 +207,6 @@ export function SupportWidget({
     );
   }
 
-  const headerSubtitle =
-    effectiveView === "new" ? "ارسال تیکت جدید برای پشتیبانی" : null;
-
   return (
     <>
       {fetcher.data && !fetcher.data.ok ? (
@@ -241,34 +238,27 @@ export function SupportWidget({
             aria-label="پشتیبانی"
             className="fade-in flex h-[min(70dvh,30rem)] w-[min(23rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-ink-200 bg-popover text-popover-foreground shadow-pop"
           >
-            <div className="flex shrink-0 items-start gap-2 border-b border-ink-200 px-4 py-3">
+            <div className="flex shrink-0 items-center gap-2 border-b border-ink-200 px-3 py-2">
               <button
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="بستن پشتیبانی"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cypress-600"
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cypress-600"
               >
-                <Icon name="x" className="h-4 w-4" />
+                <Icon name="x" className="h-3.5 w-3.5" />
               </button>
-              <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
-                  <Icon name="message" className="h-[1.125rem] w-[1.125rem]" />
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+                  <Icon name="message" className="h-4 w-4" />
                 </span>
-                <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-ink-900">
-                    ارتباط با پشتیبانی
-                  </p>
-                  {headerSubtitle ? (
-                    <p className="mt-0.5 text-[0.625rem] leading-4 text-ink-500">
-                      {headerSubtitle}
-                    </p>
-                  ) : null}
-                </div>
+                <p className="truncate text-xs font-extrabold text-ink-900">
+                  ارتباط با پشتیبانی
+                </p>
               </div>
             </div>
 
             {effectiveView === "list" ? (
-              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3.5">
+              <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3.5 py-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[0.6875rem] font-bold text-ink-800">
                     تیکت‌های شما{" "}
@@ -303,7 +293,7 @@ export function SupportWidget({
                           <button
                             type="button"
                             onClick={() => openTicket(ticket.id)}
-                            className="flex w-full flex-col gap-1 rounded-xl border border-ink-200 bg-card px-3 py-2.5 text-start transition-colors hover:border-brand-200 hover:bg-brand-50/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cypress-600"
+                            className="flex w-full flex-col gap-1 rounded-xl border border-ink-200 bg-card px-3 py-2 text-start transition-colors hover:border-brand-200 hover:bg-brand-50/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cypress-600"
                           >
                             <div className="flex items-start justify-between gap-2">
                               <p className="line-clamp-1 min-w-0 text-xs font-bold text-ink-900">
@@ -343,7 +333,7 @@ export function SupportWidget({
                 )}
               </div>
             ) : effectiveView === "new" ? (
-              <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-4 py-3.5">
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3.5 py-2.5">
                 {tickets.length > 0 ? (
                   <button
                     type="button"
@@ -431,16 +421,16 @@ export function SupportWidget({
               </div>
             ) : active ? (
               <div className="flex min-h-0 flex-1 flex-col">
-                <div className="shrink-0 border-b border-ink-200 px-4 py-3">
-                  <div className="flex items-center gap-2">
+                <div className="shrink-0 border-b border-ink-200 px-3 py-2">
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => setView("list")}
                       aria-label="بازگشت به تیکت‌ها"
                       title="بازگشت به تیکت‌ها"
-                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-brand-700 transition-colors hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cypress-600"
+                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-brand-700 transition-colors hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cypress-600"
                     >
-                      <Icon name="arrow-right" className="h-4 w-4" />
+                      <Icon name="arrow-right" className="h-3.5 w-3.5" />
                     </button>
                     <h3 className="min-w-0 flex-1 truncate text-xs font-extrabold text-ink-900">
                       {active.subject}
@@ -449,7 +439,7 @@ export function SupportWidget({
                       {STATUS_META[active.status].label}
                     </Badge>
                   </div>
-                  <p className="mt-1 flex items-center gap-1.5 text-[0.625rem] text-ink-500">
+                  <p className="mt-0.5 flex items-center gap-1.5 text-[0.5625rem] leading-4 text-ink-500">
                     <span className="font-semibold text-brand-700">
                       {active.category}
                     </span>
@@ -460,7 +450,7 @@ export function SupportWidget({
                   </p>
                 </div>
 
-                <ChatThread className="min-h-0 flex-1 gap-3 overflow-y-auto p-4">
+                <ChatThread className="min-h-0 flex-1 gap-2.5 overflow-y-auto px-3.5 py-3">
                   {active.messages.map((message, index, messages) => {
                     const own = message.senderRole === "student";
                     const continuation =
@@ -481,11 +471,11 @@ export function SupportWidget({
                 </ChatThread>
 
                 {active.status === "done" ? (
-                  <div className="shrink-0 border-t border-ink-200 bg-ink-50 px-4 py-3 text-center text-[0.6875rem] font-semibold text-ink-500">
+                  <div className="shrink-0 border-t border-ink-200 bg-ink-50 px-4 py-2 text-center text-[0.625rem] font-semibold text-ink-500">
                     این تیکت بسته شده است.
                   </div>
                 ) : (
-                  <div className="shrink-0 border-t border-ink-200 p-3.5">
+                  <div className="shrink-0 border-t border-ink-200 p-3">
                     <ChatComposer
                       value={reply}
                       onChange={setReply}
