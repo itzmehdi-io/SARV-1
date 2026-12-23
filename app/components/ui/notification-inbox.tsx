@@ -201,10 +201,7 @@ export function NotificationInbox({
                 </p>
               ) : (
                 groups.map(([label, list]) => (
-                  <div key={label}>
-                    <p className="px-3 pb-1 pt-2.5 text-[11px] font-bold text-ink-500">
-                      {label}
-                    </p>
+                  <div key={label} className="py-1">
                     {list.map((item) => {
                       const isUnread = !readIds.includes(item.id);
                       return (
