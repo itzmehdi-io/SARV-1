@@ -56,11 +56,9 @@ const dayPart = (iso: string) => iso.slice(0, 10);
 export function SupportDesk({
   tickets,
   role,
-  viewerName,
 }: {
   tickets: SupportTicket[];
   role: "student" | "admin";
-  viewerName: string;
 }) {
   const fetcher = useFetcher<ActionResult>();
   const busy = fetcher.state !== "idle";
@@ -146,13 +144,10 @@ export function SupportDesk({
                 <h2 className="text-sm font-extrabold text-ink-900">
                   تیکت پشتیبانی
                 </h2>
-                <Badge tone="brand">{toPersianDigits(openCount)} تیکت باز </Badge>
+                <Badge tone="brand">
+                  {toPersianDigits(openCount)} تیکت باز
+                </Badge>
               </div>
-              <p className="mt-0.5 text-[0.6875rem] text-ink-500">
-                {role === "admin"
-                  ? ""
-                  : ""}
-              </p>
             </div>
           </div>
           {role === "student" ? (
@@ -174,7 +169,7 @@ export function SupportDesk({
         <div
           className={cn(
             "grid min-h-[30rem] lg:grid-cols-[19rem_1fr]",
-            role === "admin" && "lg:grid-cols-[19rem_1fr_15rem]",
+            role === "admin" && active && "lg:grid-cols-[19rem_1fr_15rem]",
           )}
         >
           {/* Ticket list */}
@@ -442,6 +437,9 @@ export function SupportDesk({
             <>
               <DangerHoverButton
                 type="button"
+                variant="outline"
+                size="sm"
+                className="min-w-28"
                 onClick={() => setNewOpen(false)}
                 disabled={busy}
               >
@@ -451,6 +449,7 @@ export function SupportDesk({
                 type="button"
                 icon="plus"
                 size="sm"
+                className="min-w-28"
                 loading={busy}
                 disabled={!newSubject.trim() || !newBody.trim()}
                 onClick={() => {
@@ -492,9 +491,6 @@ export function SupportDesk({
                 required
               />
             </Field>
-            <p className="text-[0.625rem] text-ink-500">
-              ارسال‌کننده: {viewerName}
-            </p>
           </div>
         </Modal>
       ) : null}

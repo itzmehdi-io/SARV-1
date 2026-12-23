@@ -90,7 +90,7 @@ export default function AdminSupport({ loaderData }: Route.ComponentProps) {
         title="تیکت پشتیبانی"
         description="از این قسمت میتوانید به تیکت های ارسالی توسط اعضا رسیدگی کنید."
       />
-      <SupportDesk tickets={tickets} role="admin" viewerName="پشتیبان" />
+      <SupportDesk tickets={tickets} role="admin" />
     </div>
   );
 }

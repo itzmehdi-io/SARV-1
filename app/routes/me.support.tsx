@@ -24,7 +24,6 @@ export async function loader({ request }: Route.LoaderArgs) {
   const tickets = await listTicketsForStudent(user.studentId);
   return {
     tickets,
-    name: `${user.firstName} ${user.lastName}`.trim(),
   };
 }
 
@@ -92,14 +91,14 @@ export function meta() {
 }
 
 export default function MemberSupport({ loaderData }: Route.ComponentProps) {
-  const { tickets, name } = loaderData;
+  const { tickets } = loaderData;
   return (
     <div>
       <PageHeader
         title="تیکت پشتیبانی"
         description="سوال یا مشکلی دارید؟ به پشتیبانی تیکت بفرستید."
       />
-      <SupportDesk tickets={tickets} role="student" viewerName={name} />
+      <SupportDesk tickets={tickets} role="student" />
     </div>
   );
 }

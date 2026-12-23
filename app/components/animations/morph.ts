@@ -31,40 +31,26 @@ export function morphPanelIn(
   const origin = trigger.getBoundingClientRect();
   if (!origin.width || !origin.height) return null;
 
-  const { duration = 180, easing = "cubic-bezier(0.22,1,0.36,1)" } =
+  const { duration = 150, easing = "cubic-bezier(0.22,1,0.36,1)" } =
     options ?? {};
 
-  // Align the edge of the panel nearest the trigger (RTL header menus share
-  // their right edge; row menus share their left edge; flipped menus align to
-  // the bottom edge).
-  const alignLeft =
-    Math.abs(origin.left - target.left) <=
-    Math.abs(origin.right - target.right);
-  const alignTop = origin.top <= target.top;
-
-  const dx = Math.round(
-    alignLeft ? origin.left - target.left : origin.right - target.right,
-  );
-  const dy = Math.round(
-    alignTop ? origin.top - target.top : origin.bottom - target.bottom,
-  );
-  if (dx === 0 && dy === 0) return null;
+  // A short in-place rise + fade: moving the panel all the way from the
+  // trigger's top/bottom edge made it travel 40-60px and read as a jump.
+  // Capping the offset at a few pixels keeps the menu opening where it sits.
+  const opensBelow = target.top >= origin.bottom - 4;
+  const dy = Math.round(opensBelow ? -6 : 6);
 
   const from: Keyframe = {
-    transform: `translate(${dx}px, ${dy}px)`,
+    transform: `translateY(${dy}px)`,
     opacity: 0,
   };
   const to: Keyframe = {
-    transform: "translate(0px, 0px)",
+    transform: "translateY(0px)",
     opacity: 1,
   };
 
   return panel.animate(
-    [
-      { ...from, offset: 0 },
-      { ...from, opacity: 1, offset: 0.35 },
-      to,
-    ],
+    [{ ...from, offset: 0 }, { ...from, opacity: 1, offset: 0.35 }, to],
     { duration, easing, fill: "both" },
   );
 }

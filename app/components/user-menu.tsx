@@ -32,6 +32,7 @@ export function UserMenu({
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const nameRef = useRef<HTMLSpanElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const triggerId = useId();
@@ -60,11 +61,11 @@ export function UserMenu({
   const position = useFloatingPosition({
     open,
     triggerRef,
+    anchorRef: nameRef,
     floatingRef: menuRef,
     offset: 8,
-    // The account button sits at the inline-end (left in RTL) of the header;
-    // align the menu's start edge to it so the panel opens directly beneath
-    // the button instead of being clamped across the viewport edge.
+    // Align the menu's inline-end (left in RTL) edge with the visible name
+    // inside the account button, not with the whole pill/chevron.
     align: "end",
     minWidth: 248,
     estimatedHeight: 280,
@@ -131,7 +132,11 @@ export function UserMenu({
   }
 
   return (
-    <div ref={rootRef} className={cn("relative shrink-0", className)} data-tour-id="header-user">
+    <div
+      ref={rootRef}
+      className={cn("relative shrink-0", className)}
+      data-tour-id="header-user"
+    >
       <button
         ref={triggerRef}
         id={triggerId}
@@ -151,7 +156,9 @@ export function UserMenu({
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-brand-700 text-[0.6875rem] font-bold text-white">
           {initials}
         </span>
-        <span className="hidden truncate min-[400px]:block">{name}</span>
+        <span ref={nameRef} className="hidden truncate min-[400px]:block">
+          {name}
+        </span>
         <Icon
           name="chevron-down"
           className={cn(
@@ -180,7 +187,9 @@ export function UserMenu({
                 {initials}
               </span>
               <div className="min-w-0">
-                <p className="truncate text-xs font-bold text-ink-900">{name}</p>
+                <p className="truncate text-xs font-bold text-ink-900">
+                  {name}
+                </p>
                 <p className="mt-0.5 truncate text-[0.6875rem] text-ink-500">
                   {meta ?? (isAdmin ? "پنل مدیریت" : "پنل اعضا")}
                 </p>

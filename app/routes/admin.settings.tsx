@@ -640,12 +640,13 @@ export default function AdminSettings({ loaderData, actionData }: Route.Componen
         id="settings-form"
         key={settingsKey}
         method="post"
+        encType="multipart/form-data"
         onChange={markDirty}
         onInput={markDirty}
-        className="grid gap-4 lg:grid-cols-2"
+        className="grid gap-4 lg:grid-cols-2 lg:items-start"
       >
         <div className="flex flex-col gap-4">
-          <Card className="flex-1 overflow-hidden">
+          <Card className="overflow-hidden">
             <CardHeader title="مشخصات سامانه" icon="home" />
             <div className="space-y-3.5 p-4 sm:p-5">
               <Field label="نام سامانه" htmlFor="campName" required error={fieldErrors?.campName}>

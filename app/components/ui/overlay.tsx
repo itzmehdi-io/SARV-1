@@ -40,8 +40,9 @@ export function Portal({
   // after it is opened, so the initial render can already place it in the
   // overlay root; waiting for an effect painted the panel offscreen first and
   // delayed its measured position by a frame.
-  const [host, setHost] = useState<HTMLElement | null>(() =>
-    container ?? (typeof document !== "undefined" ? getOverlayRoot() : null),
+  const [host, setHost] = useState<HTMLElement | null>(
+    () =>
+      container ?? (typeof document !== "undefined" ? getOverlayRoot() : null),
   );
 
   useEffect(() => {
@@ -68,6 +69,7 @@ export type FloatingAlign = "start" | "end";
 export function useFloatingPosition({
   open,
   triggerRef,
+  anchorRef,
   floatingRef,
   offset = 8,
   align = "start",
@@ -77,6 +79,11 @@ export function useFloatingPosition({
 }: {
   open: boolean;
   triggerRef: RefObject<HTMLElement | null>;
+  /**
+   * Optional inner element used for horizontal alignment (e.g. the visible
+   * name in the account button). Falls back to the trigger when hidden.
+   */
+  anchorRef?: RefObject<HTMLElement | null>;
   floatingRef: RefObject<HTMLElement | null>;
   offset?: number;
   align?: FloatingAlign;
@@ -95,6 +102,11 @@ export function useFloatingPosition({
     if (!trigger || !floating) return;
 
     const rect = trigger.getBoundingClientRect();
+    const anchorCandidate = anchorRef?.current?.getBoundingClientRect();
+    const anchor =
+      anchorCandidate && anchorCandidate.width > 0 && anchorCandidate.height > 0
+        ? anchorCandidate
+        : rect;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const margin = 8;
@@ -107,11 +119,14 @@ export function useFloatingPosition({
     const startAligned = align === "start";
     let left: number;
     if (startAligned) {
-      left = rtl ? rect.right - width : rect.left;
+      left = rtl ? anchor.right - width : anchor.left;
     } else {
-      left = rtl ? rect.left : rect.right - width;
+      left = rtl ? anchor.left : anchor.right - width;
     }
-    left = Math.min(Math.max(margin, left), Math.max(margin, vw - width - margin));
+    left = Math.min(
+      Math.max(margin, left),
+      Math.max(margin, vw - width - margin),
+    );
 
     let top = rect.bottom + offset;
     const fitsBelow = top + height <= vh - margin;
@@ -139,7 +154,16 @@ export function useFloatingPosition({
         ? prev
         : next,
     );
-  }, [align, estimatedHeight, matchWidth, minWidth, offset, floatingRef, triggerRef]);
+  }, [
+    align,
+    anchorRef,
+    estimatedHeight,
+    matchWidth,
+    minWidth,
+    offset,
+    floatingRef,
+    triggerRef,
+  ]);
 
   useLayoutEffect(() => {
     if (!open) {
