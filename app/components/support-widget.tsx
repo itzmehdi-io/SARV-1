@@ -239,9 +239,9 @@ export function SupportWidget({
             id={panelId}
             role="dialog"
             aria-label="پشتیبانی"
-            className="fade-in flex max-h-[min(78dvh,34rem)] w-[min(23rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-ink-200 bg-popover text-popover-foreground shadow-pop"
+            className="fade-in flex h-[min(70dvh,30rem)] w-[min(23rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-ink-200 bg-popover text-popover-foreground shadow-pop"
           >
-            <div className="flex items-start gap-2 border-b border-ink-200 px-4 py-3">
+            <div className="flex shrink-0 items-start gap-2 border-b border-ink-200 px-4 py-3">
               <button
                 type="button"
                 onClick={() => setOpen(false)}
@@ -431,7 +431,7 @@ export function SupportWidget({
               </div>
             ) : active ? (
               <div className="flex min-h-0 flex-1 flex-col">
-                <div className="border-b border-ink-200 px-4 py-3">
+                <div className="shrink-0 border-b border-ink-200 px-4 py-3">
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
@@ -460,7 +460,7 @@ export function SupportWidget({
                   </p>
                 </div>
 
-                <ChatThread className="min-h-[10rem] flex-1 gap-3 overflow-y-auto p-4">
+                <ChatThread className="min-h-0 flex-1 gap-3 overflow-y-auto p-4">
                   {active.messages.map((message, index, messages) => {
                     const own = message.senderRole === "student";
                     const continuation =
@@ -480,11 +480,11 @@ export function SupportWidget({
                 </ChatThread>
 
                 {active.status === "done" ? (
-                  <div className="border-t border-ink-200 bg-ink-50 px-4 py-3 text-center text-[0.6875rem] font-semibold text-ink-500">
+                  <div className="shrink-0 border-t border-ink-200 bg-ink-50 px-4 py-3 text-center text-[0.6875rem] font-semibold text-ink-500">
                     این تیکت بسته شده است.
                   </div>
                 ) : (
-                  <div className="border-t border-ink-200 p-3.5">
+                  <div className="shrink-0 border-t border-ink-200 p-3.5">
                     <ChatComposer
                       value={reply}
                       onChange={setReply}
