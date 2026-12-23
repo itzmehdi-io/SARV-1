@@ -63,13 +63,6 @@ export function ChatMessage({
   }
   return (
     <div className={cn("flex items-end justify-end gap-2", className)}>
-      {continuation ? (
-        <span className="size-8 shrink-0" aria-hidden="true" />
-      ) : (
-        <div className="mb-0.5 flex size-8 shrink-0 items-center justify-center rounded-full border border-ink-200 bg-card text-brand-700">
-          <Icon name="user" className="size-4" />
-        </div>
-      )}
       <div className="min-w-0 max-w-[85%]">
         {!continuation && name ? (
           <p className="mb-1 text-xs text-ink-500">
@@ -77,9 +70,6 @@ export function ChatMessage({
           </p>
         ) : null}
         <div className="flex items-end gap-1.5">
-          <div className="w-fit max-w-full whitespace-pre-wrap break-words rounded-2xl rounded-ss-md border border-ink-200 bg-ink-50 px-4 py-2.5 text-sm leading-7 text-ink-800">
-            {children}
-          </div>
           {time ? (
             <time
               dateTime={time.toISOString()}
@@ -88,8 +78,18 @@ export function ChatMessage({
               {clock(time)}
             </time>
           ) : null}
+          <div className="w-fit max-w-full whitespace-pre-wrap break-words rounded-2xl rounded-ss-md border border-ink-200 bg-ink-50 px-4 py-2.5 text-sm leading-7 text-ink-800">
+            {children}
+          </div>
         </div>
       </div>
+      {continuation ? (
+        <span className="size-8 shrink-0" aria-hidden="true" />
+      ) : (
+        <div className="mb-0.5 flex size-8 shrink-0 items-center justify-center rounded-full border border-ink-200 bg-card text-brand-700">
+          <Icon name="user" className="size-4" />
+        </div>
+      )}
     </div>
   );
 }
