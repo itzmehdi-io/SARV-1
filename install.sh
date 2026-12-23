@@ -173,7 +173,13 @@ install_cli() {
 # while nobody could sign in. Ask up front; when the script is piped from
 # curl, stdin belongs to the script, so the prompt reads /dev/tty directly —
 # and pressing Enter simply defers to the printed instruction afterwards.
-if [ -z "$ADMIN_USER" ] && [ -z "$ADMIN_PASS" ] && [ -e /dev/tty ]; then
+# /dev/tty is a device node on every Linux box, even with no terminal behind
+# it (docker, cloud-init, ssh without -t). Opening it there fails with ENXIO —
+# and under `set -e` that aborts the whole install — so probe that it can
+# actually be opened (the idiom tests read access; prompts only read anyway).
+has_tty() { ( : < /dev/tty ) 2>/dev/null; }
+
+if [ -z "$ADMIN_USER" ] && [ -z "$ADMIN_PASS" ] && has_tty; then
   printf 'First administrator username [admin]: ' > /dev/tty
   read -r ADMIN_USER < /dev/tty || ADMIN_USER=""
   ADMIN_USER="${ADMIN_USER:-admin}"

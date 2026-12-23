@@ -122,21 +122,10 @@ cmd_setup() {
       "/etc/systemd/system/$UNIT"
   fi
   systemctl daemon-reload
-  systemctl enable --now "$UNIT" >/dev/null 2>&1 || true
+  # Enabled, not started yet: the database is migrated first so the very first
+  # boot of a fresh install finds its tables instead of erroring.
+  systemctl enable "$UNIT" >/dev/null 2>&1 || true
   log "systemd unit installed and enabled"
-
-  # --- nginx vhost ----------------------------------------------------------
-  write_vhost "$domain" "$PORT"
-  nginx -t >/dev/null 2>&1 || die "nginx configuration test failed"
-  systemctl reload nginx
-  log "nginx vhost installed for $domain"
-
-  # --- TLS ------------------------------------------------------------------
-  if [ "$skip_cert" -eq 0 ]; then
-    issue_cert "$domain" "$email"
-  else
-    warn "skipping certificate issuance (--no-cert)"
-  fi
 
   # --- database -------------------------------------------------------------
   if [ -f "$REPO_DIR/scripts/migrate.ts" ]; then
@@ -161,9 +150,42 @@ cmd_setup() {
     warn "create one with:  cd $REPO_DIR && ADMIN_PASSWORD=… $NODE_BIN scripts/create-admin.ts <username>"
   fi
 
+  # Both scripts above run as root; the service is unprivileged (UMask 0077)
+  # and only data/ is writable to it, so hand the files — the database
+  # together with any -wal/-shm siblings and the vault key — back to it.
+  chown -R "$SERVICE_USER:$SERVICE_USER" "$REPO_DIR/data"
+  chmod 700 "$REPO_DIR/data" 2>/dev/null || true
+
+  # --- nginx vhost ----------------------------------------------------------
+  write_vhost "$domain" "$PORT"
+  nginx -t >/dev/null 2>&1 || die "nginx configuration test failed"
+  systemctl reload nginx
+  log "nginx vhost installed for $domain"
+
+  # --- TLS ------------------------------------------------------------------
+  if [ "$skip_cert" -eq 0 ]; then
+    issue_cert "$domain" "$email"
+  else
+    warn "skipping certificate issuance (--no-cert)"
+  fi
+
+  # --- start / restart -------------------------------------------------------
+  # `restart` rather than `enable --now`: on a re-run the unit or the schema
+  # may have changed under the running process. On a fresh install this is
+  # the first start, now that the database and the admin account exist.
+  systemctl restart "$UNIT" >/dev/null 2>&1 \
+    || warn "could not start $UNIT — run 'camp logs'"
+
   # --- verify ---------------------------------------------------------------
-  local code
-  code="$(http_code "$(health_url)")"
+  # The process needs a moment to bind the port, so poll instead of checking
+  # once; a slow first boot must not read as a failed install.
+  local code="" tries=0
+  while [ "$tries" -lt 15 ]; do
+    code="$(http_code "$(health_url)")"
+    [ "$code" = "200" ] && break
+    sleep 1
+    tries=$((tries + 1))
+  done
   if [ "$code" = "200" ]; then
     log "site is up (HTTP 200) on $(health_url)"
   else

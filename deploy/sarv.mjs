@@ -45,9 +45,9 @@ const SECTIONS = [
   {
     title: "Operations",
     items: [
-      { id: "status", label: "System status", hint: "service · disk · memory · cert · git", run: () => run([CAMP, ["status"]], { raw: true }) },
+      { id: "status", label: "System status", hint: "service · disk · cert · git", run: () => run([CAMP, ["status"]], { raw: true }) },
       { id: "doctor", label: "Diagnose & repair", hint: "find problems and fix them", children: "repair" },
-      { id: "update", label: "Full update", hint: "git pull → npm ci → build → restart", danger: true, run: () => run(["npm", ["run", "build"]], {}) },
+      { id: "update", label: "Full update", hint: "git pull → npm ci → build → restart", danger: true, run: () => run([CAMP, ["update"]], { raw: true }) },
     ],
   },
   {
@@ -145,8 +145,17 @@ function run([cmd, args], opts = {}) {
       env: opts.env ?? process.env,
       stdio: opts.raw ? "inherit" : ["ignore", "pipe", "pipe"],
     });
+    let settled = false;
+    const finish = (ok) => { if (!settled) { settled = true; done(ok); } };
+    // A command that cannot be started at all (missing binary, no execute
+    // permission) emits 'error' and never 'exit' — without this listener the
+    // whole menu dies with an unhandled error event.
+    p.on("error", (e) => {
+      print(`${C.red}✗ could not run ${cmd}: ${e.code ?? e.message}${C.reset}`);
+      finish(false);
+    });
     if (opts.raw) {
-      p.on("exit", (code) => done(code === 0));
+      p.on("exit", (code) => finish(code === 0));
       return;
     }
     let out = "";
@@ -154,7 +163,7 @@ function run([cmd, args], opts = {}) {
     p.stderr.on("data", (d) => (out += d));
     p.on("exit", (code) => {
       print((out.trim() || "(no output)") + (code === 0 ? "" : `\n${C.red}exit ${code}${C.reset}`));
-      done(code === 0);
+      finish(code === 0);
     });
   });
 }
@@ -229,6 +238,10 @@ async function choose(item) {
   }
   print(`\n${C.dim}any key to return to the menu${C.reset}`);
   await readKey();
+  // loop() returned choose(...), so without this the menu would exit after a
+  // single action; redraw the current level of the stack.
+  cursor = 0;
+  return loop();
 }
 
 // ------------------------------------------------------------------- input
@@ -258,18 +271,29 @@ function cleanup() {
 // ------------------------------------------------------------------- entry
 const cmd = process.argv[2];
 
-if (!cmd) {
+function startMenu(title, items, foot, usage) {
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
-    print("interactive mode needs a TTY. Subcommands:");
-    print("  " + [...SECTIONS.flatMap((s) => s.items.map((i) => i.id)), "repair"].join(" · "));
+    print(`${title} needs a TTY. Subcommands:`);
+    print("  " + usage);
     process.exit(1);
   }
   process.stdout.write("\x1b[?25l");
   process.stdin.setRawMode?.(true);
-  menu("Main menu", [
-    ...SECTIONS.map((s) => ({ id: s.id, label: s.title, hint: `${s.items.length} items`, section: s })),
-    { id: "quit", label: "Quit", hint: "q", quit: true },
-  ]).catch(() => {});
+  menu(title, items, foot).catch(() => {});
+}
+
+if (!cmd) {
+  startMenu(
+    "Main menu",
+    [
+      ...SECTIONS.map((s) => ({ id: s.id, label: s.title, hint: `${s.items.length} items`, section: s })),
+      { id: "quit", label: "Quit", hint: "q", quit: true },
+    ],
+    "↑↓ move · Enter select · q quit",
+    [...SECTIONS.flatMap((s) => s.items.map((i) => i.id)), "repair"].join(" · "),
+  );
+} else if (cmd === "repair") {
+  startMenu("Repair", REPAIR, "Esc back · ↑↓ move · Enter run", REPAIR.map((i) => i.id).join(" · "));
 } else if (cmd === "help" || cmd === "-h" || cmd === "--help") {
   print("sarv — server operations menu\n");
   for (const s of SECTIONS) {
@@ -282,5 +306,5 @@ if (!cmd) {
   const all = [...SECTIONS.flatMap((s) => s.items), ...REPAIR];
   const found = all.find((i) => i.id === cmd);
   if (!found) { print(`unknown: ${cmd} — ` + `sarv help`); process.exit(1); }
-  found.run().then(() => process.exit(0));
+  found.run().then((ok) => process.exit(ok ? 0 : 1));
 }
