@@ -22,7 +22,7 @@ import {
 } from "~/components/ui/button-styles";
 import { cn } from "~/components/ui/cn";
 
-type FillState = { x: number; y: number; on: boolean };
+type FillState = { x: number; y: number; size: number; on: boolean };
 
 type FillButtonBaseProps = {
   variant?: Variant;
@@ -74,8 +74,16 @@ export function FillButton({
   ...props
 }: FillButtonProps) {
   const ref = useRef<HTMLElement>(null);
-  const [fill, setFill] = useState<FillState>({ x: 50, y: 50, on: false });
+  const [fill, setFill] = useState<FillState>({
+    x: 0,
+    y: 0,
+    size: 0,
+    on: false,
+  });
 
+  // Work in exact pixels with a circle large enough to reach every corner from
+  // any entry point. Percentage sizing + aspect-ratio could leave corners
+  // uncovered or glitch while the compositor clipped a resizing layer.
   const at = (event: PointerEvent<HTMLElement>, on: boolean) => {
     const node = ref.current;
     if (!node) {
@@ -83,13 +91,29 @@ export function FillButton({
       return;
     }
     const rect = node.getBoundingClientRect();
+    const size = Math.max(
+      Math.ceil(Math.hypot(rect.width, rect.height) * 2),
+      48,
+    );
     setFill({
-      x: rect.width
-        ? ((event.clientX - rect.left) / rect.width) * 100
-        : 50,
-      y: rect.height
-        ? ((event.clientY - rect.top) / rect.height) * 100
-        : 50,
+      x: event.clientX - rect.left,
+      y: event.clientY - rect.top,
+      size,
+      on,
+    });
+  };
+
+  const centerFill = (on: boolean) => {
+    const node = ref.current;
+    if (!node) {
+      setFill((current) => ({ ...current, on }));
+      return;
+    }
+    const rect = node.getBoundingClientRect();
+    setFill({
+      x: rect.width / 2,
+      y: rect.height / 2,
+      size: Math.max(Math.ceil(Math.hypot(rect.width, rect.height) * 2), 48),
       on,
     });
   };
@@ -105,7 +129,7 @@ export function FillButton({
     },
     onFocus: (event: FocusEvent<HTMLElement>) => {
       if (event.currentTarget.matches(":focus-visible")) {
-        setFill({ x: 50, y: 50, on: true });
+        centerFill(true);
       }
       onFocus?.(event as FocusEvent<HTMLButtonElement>);
     },
@@ -134,18 +158,20 @@ export function FillButton({
       <span
         aria-hidden="true"
         className={cn(
-          "pointer-events-none absolute -z-10 aspect-square w-[220%] rounded-full transition-transform duration-300 ease-out",
+          "pointer-events-none absolute z-0 rounded-full transition-transform duration-300 ease-out will-change-transform motion-reduce:transition-none",
           resolvedFill,
         )}
         style={{
-          left: `${fill.x}%`,
-          top: `${fill.y}%`,
+          left: fill.x,
+          top: fill.y,
+          width: fill.size,
+          height: fill.size,
           transform: `translate(-50%, -50%) scale(${fill.on ? 1 : 0})`,
         }}
       />
       <span
         className={cn(
-          "relative z-10 inline-flex items-center justify-center gap-[inherit] transition-colors duration-200",
+          "pointer-events-none relative z-10 inline-flex items-center justify-center gap-[inherit] transition-colors duration-200",
           fill.on && activeTextClassName,
         )}
       >
