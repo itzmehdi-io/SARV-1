@@ -445,7 +445,10 @@ export async function action({ request }: Route.ActionArgs) {
     orgLogo = rawDataUrl;
   } else {
     const existing = String(form.get("orgLogoExisting") ?? "").trim();
-    orgLogo = existing || null;
+    // The hidden field is client-controlled, so it gets the same check as a
+    // fresh upload: a tampered value would otherwise be stored as the logo
+    // and later rendered as an image source.
+    orgLogo = existing && isOrgLogoDataUrl(existing) ? existing : null;
   }
 
   const parsed = settingsSchema.safeParse({
