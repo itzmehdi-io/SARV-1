@@ -27,13 +27,19 @@ export async function loader({ request }: Route.LoaderArgs) {
   const { listStudentOptions } = await import("~/.server/services/students");
   const url = new URL(request.url);
   const rawCategory = url.searchParams.get("category") ?? "all";
-  const category = (SUPPORT_TICKET_CATEGORIES as readonly string[]).includes(
-    rawCategory,
-  )
-    ? rawCategory
-    : "all";
+  const category =
+    rawCategory === "unread" ||
+    (SUPPORT_TICKET_CATEGORIES as readonly string[]).includes(rawCategory)
+      ? rawCategory
+      : "all";
   const [tickets, studentOptions] = await Promise.all([
-    listTicketsForAdmin(category === "all" ? undefined : category),
+    listTicketsForAdmin(
+      category === "all"
+        ? {}
+        : category === "unread"
+          ? { unread: true }
+          : { category },
+    ),
     listStudentOptions(true),
   ]);
   return { tickets, category, studentOptions };
@@ -157,6 +163,7 @@ export default function AdminSupport({ loaderData }: Route.ComponentProps) {
         >
           <TabsList aria-label="دسته‌بندی تیکت‌ها">
             <TabsTrigger value="all">همه</TabsTrigger>
+            <TabsTrigger value="unread">خوانده نشده</TabsTrigger>
             {SUPPORT_TICKET_CATEGORIES.map((item) => (
               <TabsTrigger key={item} value={item}>
                 {item}

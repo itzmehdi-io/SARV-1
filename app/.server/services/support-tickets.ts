@@ -98,17 +98,30 @@ export async function listTicketsForStudent(
 }
 
 export async function listTicketsForAdmin(
-  category?: string,
+  filters: { category?: string; unread?: boolean } = {},
 ): Promise<SupportTicket[]> {
-  const filters = category ? "WHERE t.category = ?" : "";
+  const clauses: string[] = [];
+  const params: string[] = [];
+  if (filters.category) {
+    clauses.push("t.category = ?");
+    params.push(filters.category);
+  }
+  if (filters.unread) {
+    clauses.push(
+      "t.status = 'open' AND (t.admin_read_at IS NULL OR t.admin_read_at < t.updated_at)",
+    );
+  }
+  const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
   const stmt = env.DB.prepare(
     `${TICKET_SELECT}
-     ${filters}
+     ${where}
      ORDER BY CASE t.status WHEN 'open' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END,
               t.updated_at DESC
      LIMIT 100`,
   );
-  const result = await (category ? stmt.bind(category) : stmt).all<TicketRow>();
+  const result = await (
+    params.length ? stmt.bind(...params) : stmt
+  ).all<TicketRow>();
   return withMessages(result.results);
 }
 
