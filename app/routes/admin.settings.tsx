@@ -837,10 +837,10 @@ export default function AdminSettings({
         encType="multipart/form-data"
         onChange={markDirty}
         onInput={markDirty}
-        className="grid gap-4 lg:grid-cols-2 lg:items-start"
+        className="grid gap-4 lg:grid-cols-2"
       >
         <div className="flex flex-col gap-4">
-          <Card className="overflow-hidden">
+          <Card className="flex-auto overflow-hidden">
             <CardHeader title="مشخصات سامانه" icon="home" />
             <div className="space-y-3.5 p-4 sm:p-5">
               <Field
@@ -1039,7 +1039,7 @@ export default function AdminSettings({
         </div>
 
         <div className="flex flex-col gap-4">
-          <Card className="shrink-0" data-tour-id="settings-halls">
+          <Card className="flex-auto min-h-fit" data-tour-id="settings-halls">
             <CardHeader
               title="دسترسی سالن‌ها"
               description="با غیر فعال کردن هر یک از سالن ها، انتخاب صندلی در آنها غیرفعال می شود."
@@ -1128,7 +1128,7 @@ export default function AdminSettings({
           </Card>
 
           <Card
-            className="shrink-0 overflow-hidden"
+            className="flex-auto min-h-fit overflow-hidden"
             data-tour-id="settings-approval"
           >
             <CardHeader title="امنیت و نشست‌ها" icon="shield" />
@@ -1199,7 +1199,7 @@ export default function AdminSettings({
           </Card>
 
           <Card
-            className="shrink-0 overflow-hidden"
+            className="flex-auto min-h-fit overflow-hidden"
             data-tour-id="settings-public"
           >
             <CardHeader
