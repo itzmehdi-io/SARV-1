@@ -353,9 +353,13 @@ export async function replyToTicket(input: {
       input.body.trim(),
       now,
     ),
-    env.DB.prepare(
-      "UPDATE support_tickets SET status = ?, updated_at = ? WHERE id = ?",
-    ).bind(nextStatus, now, ticket.id),
+    input.admin
+      ? env.DB.prepare(
+          "UPDATE support_tickets SET status = ?, updated_at = ?, admin_read_at = ? WHERE id = ?",
+        ).bind(nextStatus, now, now, ticket.id)
+      : env.DB.prepare(
+          "UPDATE support_tickets SET status = ?, updated_at = ? WHERE id = ?",
+        ).bind(nextStatus, now, ticket.id),
   ]);
 
   if (input.admin) {
@@ -379,10 +383,20 @@ export async function setTicketStatus(input: {
   const ticket = await getTicket(input.ticketId);
   if (!ticket) return false;
   const now = new Date().toISOString();
+  // Status changes (closing or reopening) are admin actions on a ticket the
+  // admin is already looking at, so they also clear its unread marker.
   const result = await env.DB.prepare(
-    "UPDATE support_tickets SET status = ?, closed_at = ?, updated_at = ? WHERE id = ?",
+    `UPDATE support_tickets
+     SET status = ?, closed_at = ?, updated_at = ?, admin_read_at = ?
+     WHERE id = ?`,
   )
-    .bind(input.status, input.status === "done" ? now : null, now, ticket.id)
+    .bind(
+      input.status,
+      input.status === "done" ? now : null,
+      now,
+      now,
+      ticket.id,
+    )
     .run();
   if ((result.meta?.changes ?? 0) > 0) {
     await logAudit({
