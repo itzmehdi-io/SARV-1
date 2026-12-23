@@ -42,7 +42,7 @@ export function ChatMessage({
 }: ChatMessageProps) {
   if (role === "user") {
     return (
-      <div className={cn("flex flex-col items-start gap-1", className)}>
+      <div className={cn("flex items-end justify-start gap-1.5", className)}>
         <span className="sr-only">شما:</span>
         <div
           dir="auto"
@@ -53,7 +53,7 @@ export function ChatMessage({
         {time ? (
           <time
             dateTime={time.toISOString()}
-            className="px-1 text-[11px] text-ink-500"
+            className="mb-0.5 shrink-0 px-0.5 text-[11px] text-ink-500 tabular"
           >
             {clock(time)}
           </time>
@@ -62,29 +62,32 @@ export function ChatMessage({
     );
   }
   return (
-    <div className={cn("flex gap-3", className)}>
+    <div className={cn("flex items-end justify-end gap-2", className)}>
       {continuation ? (
         <span className="size-8 shrink-0" aria-hidden="true" />
       ) : (
-        <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full border border-ink-200 bg-card text-brand-700">
+        <div className="mb-0.5 flex size-8 shrink-0 items-center justify-center rounded-full border border-ink-200 bg-card text-brand-700">
           <Icon name="user" className="size-4" />
         </div>
       )}
-      <div className="min-w-0 flex-1">
-        {(!continuation && name) || time ? (
-          <p className="mb-1 flex items-center gap-2 text-xs text-ink-500">
-            {!continuation ? (
-              <span className="font-bold text-ink-800">
-                {name ?? "پشتیبان"}
-              </span>
-            ) : null}
-            {time ? (
-              <time dateTime={time.toISOString()}>{clock(time)}</time>
-            ) : null}
+      <div className="min-w-0 max-w-[85%]">
+        {!continuation && name ? (
+          <p className="mb-1 text-xs text-ink-500">
+            <span className="font-bold text-ink-800">{name ?? "پشتیبان"}</span>
           </p>
         ) : null}
-        <div className="w-fit max-w-full whitespace-pre-wrap break-words rounded-2xl rounded-ss-md border border-ink-200 bg-ink-50 px-4 py-2.5 text-sm leading-7 text-ink-800">
-          {children}
+        <div className="flex items-end gap-1.5">
+          <div className="w-fit max-w-full whitespace-pre-wrap break-words rounded-2xl rounded-ss-md border border-ink-200 bg-ink-50 px-4 py-2.5 text-sm leading-7 text-ink-800">
+            {children}
+          </div>
+          {time ? (
+            <time
+              dateTime={time.toISOString()}
+              className="mb-0.5 shrink-0 px-0.5 text-[11px] text-ink-500 tabular"
+            >
+              {clock(time)}
+            </time>
+          ) : null}
         </div>
       </div>
     </div>
