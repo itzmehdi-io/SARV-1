@@ -31,7 +31,8 @@ export type PreviewKind =
   | "card"
   | "requests"
   | "seats"
-  | "reports";
+  | "reports"
+  | "support";
 
 /** The real membership card data shown in the panel guide's card slide. */
 export type OnboardingCard = {

@@ -53,6 +53,19 @@ export const ADMIN_SLIDES: WelcomeSlide[] = [
     ],
     preview: "reports",
   },
+  {
+    id: "admin-support",
+    eyebrow: "پشتیبانی",
+    title: "تیکت‌های پشتیبانی",
+    body: "سوالات و مشکلات اعضا در بخش تیکت پشتیبانی جمع می‌شود؛ می‌توانید تیکت‌ها را دسته‌بندی و فیلتر کنید، پاسخ دهید یا برای عضو تیکت جدید بسازید.",
+    icon: "message",
+    points: [
+      "فیلتر تیکت‌ها بر اساس دسته‌بندی و خوانده‌نشده",
+      "پاسخ‌دهی، تغییر وضعیت و بستن تیکت",
+      "ایجاد تیکت جدید برای عضو",
+    ],
+    preview: "support",
+  },
 ];
 
 export const ADMIN_STEPS: TourStep[] = [
@@ -192,6 +205,15 @@ export const ADMIN_STEPS: TourStep[] = [
     target: "messages-list",
     title: "پیام به اعضا",
     body: "پیام کوتاه بساز و آن را برای همه، اعضا یا افراد مشخص منتشر کن؛ در بالای پنل اعضا دیده می‌شود.",
+    icon: "message",
+    placement: "auto",
+  },
+  {
+    id: "admin-support",
+    route: "/admin/support",
+    target: "support-desk",
+    title: "تیکت‌های پشتیبانی",
+    body: "تیکت‌های ارسالی اعضا اینجاست؛ با تب‌های دسته‌بندی و «خوانده نشده» فیلتر کنید، به تیکت‌ها پاسخ دهید، وضعیت را تغییر دهید یا برای یک عضو تیکت جدید بسازید.",
     icon: "message",
     placement: "auto",
   },

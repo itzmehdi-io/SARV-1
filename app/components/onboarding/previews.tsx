@@ -62,7 +62,9 @@ function Row({
       <span className="min-w-0 flex-1 truncate text-[0.625rem] font-medium text-white/70">
         {label}
       </span>
-      <span className="text-[0.625rem] font-bold tabular text-white/90">{value}</span>
+      <span className="text-[0.625rem] font-bold tabular text-white/90">
+        {value}
+      </span>
     </div>
   );
 }
@@ -71,10 +73,13 @@ function TimelinePreview() {
   return (
     <div className="onboard-float relative w-full max-w-[260px] rounded-2xl border border-white/15 bg-white/10 p-3.5 shadow-2xl backdrop-blur-md">
       <div className="mb-3 flex items-center justify-between">
-        <span className="text-[0.6875rem] font-bold text-white">وضعیت حضور امروز</span>
+        <span className="text-[0.6875rem] font-bold text-white">
+          وضعیت حضور امروز
+        </span>
         <span className="flex items-center gap-1 rounded-full bg-success-400/20 px-2 py-0.5 text-[0.5625rem] font-bold text-success-200">
           <span className="live-dot h-1.5 w-1.5 rounded-full bg-success-300" />
-        شنبه</span>
+          شنبه
+        </span>
       </div>
       <div className="space-y-2.5">
         <Row icon="check" label="ورود اول" value="۰۷:۵۸" tone="green" active />
@@ -115,7 +120,7 @@ function PunchPreview() {
       </div>
       <div className="onboard-float-slow absolute -bottom-6 -left-3 flex items-center gap-1.5 rounded-xl border border-white/15 bg-navy-900/90 px-2.5 py-1.5 text-[0.5625rem] font-bold text-navy-200 shadow-xl">
         <Icon name="clock" className="h-3 w-3" />
-       درخواست حضور شما تایید شد
+        درخواست حضور شما تایید شد
       </div>
     </div>
   );
@@ -180,7 +185,9 @@ function RequestsPreview() {
   return (
     <div className="onboard-float w-full max-w-[270px] rounded-2xl border border-white/15 bg-white/10 p-3.5 shadow-2xl backdrop-blur-md">
       <div className="mb-3 flex items-center justify-between">
-        <span className="text-[0.6875rem] font-bold text-white">درخواست‌ها</span>
+        <span className="text-[0.6875rem] font-bold text-white">
+          درخواست‌ها
+        </span>
         <span className="rounded-full bg-warning-400/20 px-2 py-0.5 text-[0.5625rem] font-bold text-warning-200">
           ۳ در انتظار
         </span>
@@ -220,10 +227,30 @@ function RequestsPreview() {
 
 function SeatsPreview() {
   const cells = [
-    "present", "reserved", "empty", "present", "empty", "reserved",
-    "reserved", "present", "empty", "empty", "reserved", "present",
-    "empty", "reserved", "present", "present", "empty", "reserved",
-    "reserved", "empty", "empty", "present", "reserved", "empty",
+    "present",
+    "reserved",
+    "empty",
+    "present",
+    "empty",
+    "reserved",
+    "reserved",
+    "present",
+    "empty",
+    "empty",
+    "reserved",
+    "present",
+    "empty",
+    "reserved",
+    "present",
+    "present",
+    "empty",
+    "reserved",
+    "reserved",
+    "empty",
+    "empty",
+    "present",
+    "reserved",
+    "empty",
   ] as const;
   const tone: Record<string, string> = {
     present: "bg-success-400/80",
@@ -233,8 +260,12 @@ function SeatsPreview() {
   return (
     <div className="onboard-float w-full max-w-[270px] rounded-2xl border border-white/15 bg-white/10 p-3.5 shadow-2xl backdrop-blur-md">
       <div className="mb-2.5 flex items-center justify-between">
-        <span className="text-[0.6875rem] font-bold text-white">سالن مطالعه ۱</span>
-        <span className="text-[0.5625rem] font-bold text-success-200">۲۴ حاضر</span>
+        <span className="text-[0.6875rem] font-bold text-white">
+          سالن مطالعه ۱
+        </span>
+        <span className="text-[0.5625rem] font-bold text-success-200">
+          ۲۴ حاضر
+        </span>
       </div>
       <div className="grid grid-cols-6 gap-1.5">
         {cells.map((cell, i) => (
@@ -266,12 +297,57 @@ function SeatsPreview() {
   );
 }
 
+function SupportPreview() {
+  return (
+    <div className="onboard-float w-full max-w-[270px] rounded-2xl border border-white/15 bg-white/10 p-3.5 shadow-2xl backdrop-blur-md">
+      <div className="mb-3 flex items-center justify-between">
+        <span className="text-[0.6875rem] font-bold text-white">
+          ارتباط با پشتیبانی
+        </span>
+        <span className="rounded-full bg-brand-400/20 px-2 py-0.5 text-[0.5625rem] font-bold text-brand-100">
+          ۲ تیکت فعال
+        </span>
+      </div>
+      <div className="space-y-2">
+        <div className="rounded-xl border border-white/10 bg-white/5 px-2.5 py-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[0.625rem] font-bold text-white">
+              مشکل در پرداخت
+            </span>
+            <span className="rounded-full bg-warning-400/20 px-1.5 py-0.5 text-[0.5rem] font-bold text-warning-200">
+              در انتظار پاسخ
+            </span>
+          </div>
+          <p className="mt-1 text-[0.5rem] text-white/55">
+            دسته: حسابداری · TK-۱۰۰۲
+          </p>
+        </div>
+        <div className="flex items-end gap-2">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-400/20 text-brand-100">
+            <Icon name="message" className="h-3 w-3" />
+          </span>
+          <p className="rounded-2xl rounded-ss-md border border-white/10 bg-white/10 px-2.5 py-1.5 text-[0.5625rem] leading-4 text-white/85">
+            سلام، مشکل شما بررسی شد.
+          </p>
+        </div>
+        <div className="flex items-end justify-end">
+          <p className="rounded-2xl rounded-se-md bg-brand-500/80 px-2.5 py-1.5 text-[0.5625rem] leading-4 text-white">
+            ممنون از پیگیری‌تون
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ReportsPreview() {
   const bars = [42, 68, 55, 88, 74, 96, 62];
   return (
     <div className="onboard-float w-full max-w-[270px] rounded-2xl border border-white/15 bg-white/10 p-3.5 shadow-2xl backdrop-blur-md">
       <div className="mb-3 flex items-center justify-between">
-        <span className="text-[0.6875rem] font-bold text-white">گزارش هفتگی</span>
+        <span className="text-[0.6875rem] font-bold text-white">
+          گزارش هفتگی
+        </span>
         <span className="flex items-center gap-1 rounded-full bg-success-400/20 px-2 py-0.5 text-[0.5rem] font-bold text-success-200">
           <Icon name="download" className="h-2.5 w-2.5" />
           XLSX
@@ -292,7 +368,9 @@ function ReportsPreview() {
       <div className="mt-3 grid grid-cols-2 gap-2">
         <div className="rounded-lg bg-white/5 px-2 py-1.5">
           <p className="text-[0.5rem] text-white/50">مجموع حضور</p>
-          <p className="text-[0.625rem] font-bold tabular text-white">۱۲۸ ساعت</p>
+          <p className="text-[0.625rem] font-bold tabular text-white">
+            ۱۲۸ ساعت
+          </p>
         </div>
         <div className="rounded-lg bg-white/5 px-2 py-1.5">
           <p className="text-[0.5rem] text-white/50">اعضای فعال</p>
@@ -318,10 +396,13 @@ export function Preview({
       <div className="relative z-10 flex w-full justify-center">
         {kind === "timeline" ? <TimelinePreview /> : null}
         {kind === "punch" ? <PunchPreview /> : null}
-        {kind === "card" ? <CardPreview userName={userName} card={card} /> : null}
+        {kind === "card" ? (
+          <CardPreview userName={userName} card={card} />
+        ) : null}
         {kind === "requests" ? <RequestsPreview /> : null}
         {kind === "seats" ? <SeatsPreview /> : null}
         {kind === "reports" ? <ReportsPreview /> : null}
+        {kind === "support" ? <SupportPreview /> : null}
       </div>
     </div>
   );
