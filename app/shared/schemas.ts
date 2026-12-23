@@ -450,6 +450,11 @@ export const supportTicketCreateSchema = z.object({
     .max(2000, "متن پیام بیش از حد طولانی است"),
 });
 
+/** Admin-created ticket on behalf of a member. */
+export const adminTicketCreateSchema = supportTicketCreateSchema.extend({
+  studentId: z.string().min(1, "عضو را انتخاب کنید."),
+});
+
 export const supportTicketReplySchema = z.object({
   ticketId: z.string().min(1),
   body: z

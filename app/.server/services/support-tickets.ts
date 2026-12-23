@@ -163,54 +163,73 @@ export async function markTicketAsRead(input: {
   return (result.meta?.changes ?? 0) > 0;
 }
 
-export async function createTicket(input: {
-  student: StudentSessionUser;
+type TicketStudent = Pick<
+  StudentSessionUser,
+  "studentId" | "username" | "firstName" | "lastName"
+>;
+
+async function insertTicket(input: {
+  student: TicketStudent;
+  actor: AdminSessionUser | StudentSessionUser;
   category?: string;
   subject: string;
   body: string;
   ip?: string;
 }): Promise<string> {
+  const admin = input.actor.role === "admin" ? input.actor : null;
   const next = await env.DB.prepare(
     "SELECT COALESCE(MAX(CAST(code AS INTEGER)), 1000) + 1 AS code FROM support_tickets",
   ).first<{ code: number }>();
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
-  const senderName =
-    `${input.student.firstName} ${input.student.lastName}`.trim();
+  const senderName = admin
+    ? admin.displayName
+    : `${input.student.firstName} ${input.student.lastName}`.trim();
+  const senderRole = admin ? "admin" : "student";
+  const senderId = admin ? admin.adminId : input.student.studentId;
+  // Admin-opened tickets start as waiting for the member's reply and are
+  // already marked read by their creator.
+  const status = admin ? "waiting" : "open";
   await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO support_tickets
-       (id, code, student_id, subject, category, status, created_at, updated_at, closed_at)
-       VALUES (?, ?, ?, ?, ?, 'open', ?, ?, NULL)`,
+       (id, code, student_id, subject, category, status, created_at, updated_at, closed_at, admin_read_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
     ).bind(
       id,
       String(next?.code ?? 1001),
       input.student.studentId,
       input.subject.trim(),
       input.category || DEFAULT_SUPPORT_TICKET_CATEGORY,
+      status,
       now,
       now,
+      admin ? now : null,
     ),
     env.DB.prepare(
       `INSERT INTO support_ticket_messages
        (id, ticket_id, sender_role, sender_id, sender_name, body, created_at)
-       VALUES (?, ?, 'student', ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
       crypto.randomUUID(),
       id,
-      input.student.studentId,
+      senderRole,
+      senderId,
       senderName,
       input.body.trim(),
       now,
     ),
   ]);
+  const actor = admin
+    ? admin
+    : {
+        role: "student" as const,
+        studentId: input.student.studentId,
+        username: input.student.username,
+        displayName: senderName,
+      };
   await logAudit({
-    actor: {
-      role: "student",
-      studentId: input.student.studentId,
-      username: input.student.username,
-      displayName: senderName,
-    },
+    actor,
     action: "support_ticket.create",
     targetType: "support_ticket",
     targetId: id,
@@ -218,6 +237,35 @@ export async function createTicket(input: {
     ip: input.ip,
   });
   return id;
+}
+
+export async function createTicket(input: {
+  student: StudentSessionUser;
+  category?: string;
+  subject: string;
+  body: string;
+  ip?: string;
+}): Promise<string> {
+  return insertTicket({ ...input, actor: input.student });
+}
+
+/** An admin opens a ticket on behalf of a member; the first message is the admin's. */
+export async function createAdminTicket(input: {
+  student: TicketStudent;
+  admin: AdminSessionUser;
+  category?: string;
+  subject: string;
+  body: string;
+  ip?: string;
+}): Promise<string> {
+  return insertTicket({
+    student: input.student,
+    actor: input.admin,
+    category: input.category,
+    subject: input.subject,
+    body: input.body,
+    ip: input.ip,
+  });
 }
 
 async function getTicket(ticketId: string): Promise<{

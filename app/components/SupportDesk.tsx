@@ -68,12 +68,23 @@ function isUnread(ticket: SupportTicket, viewer: "student" | "admin"): boolean {
  * Three columns on desktop: ticket list, conversation thread and (for admins)
  * the case-status panel. Members can open new tickets; admins reply and close.
  */
+export type TicketStudentOption = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  seatNo: number;
+  isActive: boolean;
+};
+
 export function SupportDesk({
   tickets,
   role,
+  studentOptions = [],
 }: {
   tickets: SupportTicket[];
   role: "student" | "admin";
+  /** Members selectable by an admin when opening a ticket on their behalf. */
+  studentOptions?: TicketStudentOption[];
 }) {
   const fetcher = useFetcher<ActionResult>();
   const readFetcher = useFetcher<ActionResult>();
@@ -83,6 +94,7 @@ export function SupportDesk({
   const [activeId, setActiveId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [newOpen, setNewOpen] = useState(false);
+  const [newStudentId, setNewStudentId] = useState("");
   const [newSubject, setNewSubject] = useState("");
   const [newCategory, setNewCategory] = useState<SupportTicketCategory>(
     DEFAULT_SUPPORT_TICKET_CATEGORY,
@@ -207,20 +219,20 @@ export function SupportDesk({
               </div>
             </div>
           </div>
-          {role === "student" ? (
-            <Button
-              type="button"
-              icon="plus"
-              size="sm"
-              onClick={() => {
-                setNewOpen(true);
-                setNewSubject("");
-                setNewBody("");
-              }}
-            >
-              تیکت جدید
-            </Button>
-          ) : null}
+          <Button
+            type="button"
+            icon="plus"
+            size="sm"
+            onClick={() => {
+              setNewOpen(true);
+              setNewStudentId(studentOptions[0]?.id ?? "");
+              setNewSubject("");
+              setNewCategory(DEFAULT_SUPPORT_TICKET_CATEGORY);
+              setNewBody("");
+            }}
+          >
+            تیکت جدید
+          </Button>
         </div>
 
         <div
@@ -480,7 +492,7 @@ export function SupportDesk({
         </div>
       </Card>
 
-      {role === "student" ? (
+      {role === "student" || studentOptions.length > 0 ? (
         <Modal
           open={newOpen}
           onClose={() => {
@@ -488,7 +500,9 @@ export function SupportDesk({
             setNewOpen(false);
           }}
           busy={busy}
-          title="تیکت پشتیبانی جدید"
+          title={
+            role === "admin" ? "ایجاد تیکت برای عضو" : "تیکت پشتیبانی جدید"
+          }
           footer={
             <>
               <DangerHoverButton
@@ -507,12 +521,27 @@ export function SupportDesk({
                 size="sm"
                 className="min-w-28"
                 loading={busy}
-                disabled={!newSubject.trim() || !newBody.trim()}
+                disabled={
+                  !newSubject.trim() ||
+                  !newBody.trim() ||
+                  (role === "admin" && !newStudentId) ||
+                  busy
+                }
                 onClick={() => {
-                  if (!newSubject.trim() || !newBody.trim() || busy) return;
+                  if (
+                    !newSubject.trim() ||
+                    !newBody.trim() ||
+                    (role === "admin" && !newStudentId) ||
+                    busy
+                  ) {
+                    return;
+                  }
                   fetcher.submit(
                     {
                       intent: "create",
+                      ...(role === "admin"
+                        ? { studentId: newStudentId }
+                        : null),
                       category: newCategory,
                       subject: newSubject.trim(),
                       body: newBody.trim(),
@@ -521,12 +550,32 @@ export function SupportDesk({
                   );
                 }}
               >
-                ارسال تیکت
+                {role === "admin" ? "ایجاد تیکت" : "ارسال تیکت"}
               </Button>
             </>
           }
         >
           <div className="space-y-4">
+            {role === "admin" ? (
+              <Field label="عضو" htmlFor="ticket-student" required>
+                <Select
+                  id="ticket-student"
+                  value={newStudentId}
+                  onChange={(event) => setNewStudentId(event.target.value)}
+                  required
+                >
+                  <option value="">عضو را انتخاب کنید</option>
+                  {studentOptions.map((student) => (
+                    <option key={student.id} value={student.id}>
+                      {student.firstName} {student.lastName}
+                      {student.seatNo > 0
+                        ? ` — صندلی ${toPersianDigits(student.seatNo)}`
+                        : " — بدون صندلی"}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            ) : null}
             <Field label="دسته‌بندی" htmlFor="ticket-category" required>
               <Select
                 id="ticket-category"

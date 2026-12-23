@@ -12,6 +12,7 @@ import {
 } from "~/.server/guards";
 import { clientIp } from "~/.server/session";
 import {
+  adminTicketCreateSchema,
   supportTicketReplySchema,
   supportTicketStatusSchema,
 } from "~/shared/schemas";
@@ -23,6 +24,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const { listTicketsForAdmin } = await import(
     "~/.server/services/support-tickets"
   );
+  const { listStudentOptions } = await import("~/.server/services/students");
   const url = new URL(request.url);
   const rawCategory = url.searchParams.get("category") ?? "all";
   const category = (SUPPORT_TICKET_CATEGORIES as readonly string[]).includes(
@@ -30,10 +32,11 @@ export async function loader({ request }: Route.LoaderArgs) {
   )
     ? rawCategory
     : "all";
-  const tickets = await listTicketsForAdmin(
-    category === "all" ? undefined : category,
-  );
-  return { tickets, category };
+  const [tickets, studentOptions] = await Promise.all([
+    listTicketsForAdmin(category === "all" ? undefined : category),
+    listStudentOptions(true),
+  ]);
+  return { tickets, category, studentOptions };
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -66,6 +69,33 @@ export async function action({ request }: Route.ActionArgs) {
 
   const limited = await adminMutationLimit(admin);
   if (limited) return limited;
+
+  if (intent === "create") {
+    const parsed = adminTicketCreateSchema.safeParse(body);
+    if (!parsed.success) {
+      return fail("اطلاعات تیکت معتبر نیست.", zodFieldErrors(parsed.error));
+    }
+    const { getTicketStudent } = await import("~/.server/services/students");
+    const student = await getTicketStudent(parsed.data.studentId);
+    if (!student) return fail("عضو پیدا نشد.");
+    const { createAdminTicket } = await import(
+      "~/.server/services/support-tickets"
+    );
+    await createAdminTicket({
+      student: {
+        studentId: student.id,
+        username: student.username,
+        firstName: student.firstName,
+        lastName: student.lastName,
+      },
+      admin,
+      category: parsed.data.category,
+      subject: parsed.data.subject,
+      body: parsed.data.body,
+      ip,
+    });
+    return ok("تیکت برای عضو ایجاد شد.");
+  }
 
   if (intent === "reply") {
     const parsed = supportTicketReplySchema.safeParse(body);
@@ -110,7 +140,7 @@ export function meta() {
 }
 
 export default function AdminSupport({ loaderData }: Route.ComponentProps) {
-  const { tickets, category } = loaderData;
+  const { tickets, category, studentOptions } = loaderData;
   const navigate = useNavigate();
   return (
     <div>
@@ -135,7 +165,11 @@ export default function AdminSupport({ loaderData }: Route.ComponentProps) {
           </TabsList>
         </Tabs>
       </div>
-      <SupportDesk tickets={tickets} role="admin" />
+      <SupportDesk
+        tickets={tickets}
+        role="admin"
+        studentOptions={studentOptions}
+      />
     </div>
   );
 }

@@ -1,9 +1,10 @@
 import { env } from "~/.server/env";
-import { buildSortKey, normalizeName, searchLikePattern } from "~/shared/persian";
-import type {
-  AdminSessionUser,
-  StudentListItem,
-} from "~/shared/types";
+import {
+  buildSortKey,
+  normalizeName,
+  searchLikePattern,
+} from "~/shared/persian";
+import type { AdminSessionUser, StudentListItem } from "~/shared/types";
 import { hashPassword } from "../password";
 import { decryptSecret, encryptSecret } from "../password-vault";
 import { logAudit } from "./audit";
@@ -113,7 +114,10 @@ export async function listStudents(filters: StudentFilters): Promise<{
   pages: number;
 }> {
   const page = Math.max(1, Math.floor(filters.page ?? 1));
-  const pageSize = Math.min(100, Math.max(5, Math.floor(filters.pageSize ?? 25)));
+  const pageSize = Math.min(
+    100,
+    Math.max(5, Math.floor(filters.pageSize ?? 25)),
+  );
   const where: string[] = ["1 = 1"];
   const params: Array<string | number> = [];
 
@@ -278,7 +282,37 @@ export async function listMessageRecipients(): Promise<
   }));
 }
 
-export async function listStudentOptions(): Promise<
+/** Minimal member identity needed to open a support ticket on their behalf. */
+export async function getTicketStudent(id: string): Promise<{
+  id: string;
+  firstName: string;
+  lastName: string;
+  username: string;
+} | null> {
+  const row = await env.DB.prepare(
+    `SELECT s.id, s.first_name, s.last_name, COALESCE(a.username, '') AS username
+     FROM students s
+     LEFT JOIN student_accounts a ON a.student_id = s.id
+     WHERE s.id = ?`,
+  )
+    .bind(id)
+    .first<{
+      id: string;
+      first_name: string;
+      last_name: string;
+      username: string;
+    }>();
+  return row
+    ? {
+        id: row.id,
+        firstName: row.first_name,
+        lastName: row.last_name,
+        username: row.username,
+      }
+    : null;
+}
+
+export async function listStudentOptions(includeUnseated = false): Promise<
   Array<{
     id: string;
     firstName: string;
@@ -289,7 +323,8 @@ export async function listStudentOptions(): Promise<
 > {
   const result = await env.DB.prepare(
     `SELECT id, first_name, last_name, seat_no, is_active
-     FROM students WHERE seat_no > 0 ORDER BY name_sort_key, seat_no`,
+     FROM students ${includeUnseated ? "" : "WHERE seat_no > 0"}
+     ORDER BY name_sort_key, seat_no LIMIT 500`,
   ).all<{
     id: string;
     first_name: string;
@@ -425,7 +460,8 @@ export async function selfRegisterStudent(
   if (existing) {
     return {
       ok: false,
-      error: "عضوی با این کد ملی قبلاً ثبت شده است. اگر قبلاً حساب ساخته‌اید وارد شوید.",
+      error:
+        "عضوی با این کد ملی قبلاً ثبت شده است. اگر قبلاً حساب ساخته‌اید وارد شوید.",
       field: "nationalId",
     };
   }
@@ -583,7 +619,8 @@ export async function setStudentActive(
   if (active && !before.isActive && (await seatTaken(before.seatNo, id))) {
     return {
       ok: false,
-      error: "شماره صندلی این عضو اکنون توسط عضو فعال دیگری استفاده می‌شود. ابتدا شماره صندلی را تغییر دهید.",
+      error:
+        "شماره صندلی این عضو اکنون توسط عضو فعال دیگری استفاده می‌شود. ابتدا شماره صندلی را تغییر دهید.",
     };
   }
 
@@ -595,7 +632,10 @@ export async function setStudentActive(
       .bind(active ? 1 : 0, active ? null : now, now, id)
       .run();
   } catch (error) {
-    if (String(error).includes("students_seat") || String(error).includes("seat")) {
+    if (
+      String(error).includes("students_seat") ||
+      String(error).includes("seat")
+    ) {
       return {
         ok: false,
         error:
@@ -656,7 +696,9 @@ export async function resetStudentPassword(
   return { ok: true, data: undefined };
 }
 
-export async function getStudentAttendanceDays(studentId: string): Promise<number> {
+export async function getStudentAttendanceDays(
+  studentId: string,
+): Promise<number> {
   const row = await env.DB.prepare(
     `SELECT COUNT(DISTINCT local_date) AS days
      FROM attendance_sessions
@@ -683,10 +725,16 @@ export async function deleteStudent(
       `DELETE FROM receipt_files
        WHERE request_id IN (SELECT id FROM registration_requests WHERE student_id = ?)`,
     ).bind(id),
-    env.DB.prepare("DELETE FROM registration_requests WHERE student_id = ?").bind(id),
-    env.DB.prepare("DELETE FROM attendance_sessions WHERE student_id = ?").bind(id),
+    env.DB.prepare(
+      "DELETE FROM registration_requests WHERE student_id = ?",
+    ).bind(id),
+    env.DB.prepare("DELETE FROM attendance_sessions WHERE student_id = ?").bind(
+      id,
+    ),
     env.DB.prepare("DELETE FROM payments WHERE student_id = ?").bind(id),
-    env.DB.prepare("DELETE FROM student_accounts WHERE student_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM student_accounts WHERE student_id = ?").bind(
+      id,
+    ),
     env.DB.prepare("DELETE FROM students WHERE id = ?").bind(id),
   ]);
 
