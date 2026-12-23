@@ -195,7 +195,7 @@ export function SupportWidget({
     effectiveView === "new"
       ? "ارسال تیکت جدید برای پشتیبانی"
       : effectiveView === "chat"
-        ? "گفت‌وگو با پشتیبانی"
+        ? null
         : "سوال یا مشکلی دارید؟ برای مدیر پیام بگذارید.";
 
   return (
@@ -244,11 +244,13 @@ export function SupportWidget({
                 </span>
                 <div className="min-w-0">
                   <p className="text-xs font-extrabold text-ink-900">
-                    پشتیبانی
+                    ارتباط با پشتیبانی
                   </p>
-                  <p className="mt-0.5 text-[0.625rem] leading-4 text-ink-500">
-                    {headerSubtitle}
-                  </p>
+                  {headerSubtitle ? (
+                    <p className="mt-0.5 text-[0.625rem] leading-4 text-ink-500">
+                      {headerSubtitle}
+                    </p>
+                  ) : null}
                 </div>
               </div>
             </div>
