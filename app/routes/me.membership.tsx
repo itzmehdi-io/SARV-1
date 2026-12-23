@@ -910,67 +910,71 @@ export function MembershipPage({
                     />
                   </div>
 
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <Field
-                      label="شماره صندلی"
-                      htmlFor="seatNo"
-                      required
-                      error={
-                        (data && !data.ok
-                          ? data.fieldErrors?.seatNo
-                          : undefined) ??
-                        (selectedSeatInvalid ||
-                        clientError === SEAT_NOT_ALLOWED_MESSAGE
-                          ? SEAT_NOT_ALLOWED_MESSAGE
-                          : selectedSeatDisabled ||
-                              clientError === DISABLED_HALL_MESSAGE
-                            ? DISABLED_HALL_MESSAGE
-                            : undefined)
-                      }
-                    >
-                      <Input
-                        id="seatNo"
-                        name="seatNo"
-                        type="number"
-                        min={1}
-                        max={MAX_SEAT_NUMBER}
-                        dir="ltr"
-                        className="text-left tabular"
-                        value={seatNo ?? ""}
-                        onChange={(event) => {
-                          const value = Number(event.target.value);
-                          setSeatNo(
-                            Number.isFinite(value) && value > 0 ? value : null,
-                          );
-                          setClientError(null);
-                        }}
+                  <div className="mx-auto w-full max-w-2xl space-y-4">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field
+                        label="شماره صندلی"
+                        htmlFor="seatNo"
                         required
-                      />
-                    </Field>
+                        error={
+                          (data && !data.ok
+                            ? data.fieldErrors?.seatNo
+                            : undefined) ??
+                          (selectedSeatInvalid ||
+                          clientError === SEAT_NOT_ALLOWED_MESSAGE
+                            ? SEAT_NOT_ALLOWED_MESSAGE
+                            : selectedSeatDisabled ||
+                                clientError === DISABLED_HALL_MESSAGE
+                              ? DISABLED_HALL_MESSAGE
+                              : undefined)
+                        }
+                      >
+                        <Input
+                          id="seatNo"
+                          name="seatNo"
+                          type="number"
+                          min={1}
+                          max={MAX_SEAT_NUMBER}
+                          dir="ltr"
+                          className="text-left tabular"
+                          value={seatNo ?? ""}
+                          onChange={(event) => {
+                            const value = Number(event.target.value);
+                            setSeatNo(
+                              Number.isFinite(value) && value > 0
+                                ? value
+                                : null,
+                            );
+                            setClientError(null);
+                          }}
+                          required
+                        />
+                      </Field>
 
-                    <Field label="توضیحات (اختیاری)" htmlFor="note">
-                      <Input
-                        id="note"
-                        name="note"
-                        value={note}
-                        onChange={(event) => setNote(event.target.value)}
-                        placeholder="مثلا : پرداخت شهریه دی ماه"
-                        maxLength={300}
-                      />
-                    </Field>
-                  </div>
+                      <Field label="توضیحات (اختیاری)" htmlFor="note">
+                        <Input
+                          id="note"
+                          name="note"
+                          value={note}
+                          onChange={(event) => setNote(event.target.value)}
+                          placeholder="مثلا : پرداخت شهریه دی ماه"
+                          maxLength={300}
+                        />
+                      </Field>
+                    </div>
 
-                  <div className="flex justify-end border-t border-ink-100 pt-4">
-                    <Button
-                      type="submit"
-                      size="lg"
-                      icon="chevron-left"
-                      disabled={
-                        !seatNo || selectedSeatDisabled || selectedSeatInvalid
-                      }
-                    >
-                      ادامه و بارگذاری رسید پرداخت
-                    </Button>
+                    <div className="flex justify-end border-t border-ink-100 pt-4">
+                      <Button
+                        type="submit"
+                        size="lg"
+                        icon="chevron-left"
+                        disabled={
+                          !seatNo || selectedSeatDisabled || selectedSeatInvalid
+                        }
+                      >
+                        ادامه و بارگذاری رسید پرداخت
+                      </Button>
+                    </div>
                   </div>
                 </>
               ) : (
@@ -1196,10 +1200,8 @@ export function MembershipPage({
               : "در انتظار تایید",
       }}
     >
-      <div className="mx-auto w-full max-w-3xl">
-        {content}
-        {mobileLogout}
-      </div>
+      {content}
+      {mobileLogout}
       <SupportWidget tickets={supportTickets} action="/apply" />
     </AuthLayout>
   ) : (
