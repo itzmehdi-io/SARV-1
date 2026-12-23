@@ -59,7 +59,7 @@ http_code() {
 
 cmd_setup() {
   need_root
-  local domain="" email="" skip_cert=0
+  local domain="" email="" skip_cert=0 admin_user="" admin_pass=""
 
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -68,6 +68,8 @@ cmd_setup() {
       --port)     PORT="${2:?--port needs a value}"; shift 2 ;;
       --no-cert)  skip_cert=1; shift ;;
       --no-migrate) shift ;;   # accepted for install.sh compatibility
+      --admin-user) admin_user="${2:?--admin-user needs a value}"; shift 2 ;;
+      --admin-pass) admin_pass="${2:?--admin-pass needs a value}"; shift 2 ;;
       *) die "setup: unknown option $1" ;;
     esac
   done
@@ -140,6 +142,22 @@ cmd_setup() {
     (cd "$REPO_DIR" && "$NODE_BIN" scripts/migrate.ts >/dev/null) \
       && log "database migrations applied" \
       || warn "migrations reported a problem — check 'camp logs'"
+  fi
+
+  # --- first administrator --------------------------------------------------
+  # A fresh database has no accounts at all, so without this step the site
+  # comes up looking healthy while nobody can sign in. The password travels
+  # through ADMIN_PASSWORD so it never lands in `ps` or shell history.
+  if [ -n "$admin_user" ] && [ -n "$admin_pass" ]; then
+    if (cd "$REPO_DIR" && ADMIN_PASSWORD="$admin_pass" \
+        "$NODE_BIN" scripts/create-admin.ts "$admin_user" >/dev/null 2>&1); then
+      log "administrator '$admin_user' ready"
+    else
+      warn "could not create the administrator — run: camp logs"
+    fi
+  else
+    warn "no administrator yet — the site will load but no one can sign in."
+    warn "create one with:  cd $REPO_DIR && ADMIN_PASSWORD=… $NODE_BIN scripts/create-admin.ts <username>"
   fi
 
   # --- verify ---------------------------------------------------------------

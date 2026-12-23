@@ -19,6 +19,8 @@
 # Options:
 #   --domain NAME      public hostname (required)
 #   --email ADDR       address Let's Encrypt registers (optional)
+#   --admin-user NAME  first administrator (prompted when omitted)
+#   --admin-pass PWD   administrator password  (prompted when omitted)
 #   --repo URL         git URL to clone (default: this repository)
 #   --branch NAME      branch to track (default: main)
 #   --port N           internal port for the app (default: 3000)
@@ -33,11 +35,37 @@ EMAIL=""
 PORT="3000"
 NO_CERT=0
 SKIP_DEPS=0
+ADMIN_USER=""
+ADMIN_PASS=""
 REPO_DIR="/srv/camp-attendance"
 
 log()  { printf '\033[1;32m✓\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31m✗\033[0m %s\n' "$*" >&2; exit 1; }
+
+# Piped from curl, $0 is the shell rather than this file, so the help text is
+# written out here instead of being scraped from the header comment.
+usage() {
+  cat <<'USAGE'
+camp-attendance — one-line installer
+
+  curl -fsSL https://raw.githubusercontent.com/mhm-hossein/camp-attendance/main/install.sh \
+    | sudo bash -s -- --domain example.com --email you@example.com
+
+Options:
+  --domain NAME      public hostname (required)
+  --email ADDR       address Let's Encrypt registers (optional)
+  --admin-user NAME  first administrator (prompted when omitted)
+  --admin-pass PWD   administrator password  (prompted when omitted)
+  --repo URL         git URL to clone (default: this repository)
+  --branch NAME      branch to track (default: main)
+  --port N           internal port for the app (default: 3000)
+  --no-cert          skip certificate issuance (behind an existing proxy)
+  --skip-deps        do not touch packages (prerequisites already present)
+
+Day-to-day afterwards: camp status | camp update | camp backup | camp doctor
+USAGE
+}
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -48,7 +76,9 @@ while [ $# -gt 0 ]; do
     --port)     PORT="${2:?--port needs a value}"; shift 2 ;;
     --no-cert)  NO_CERT=1; shift ;;
     --skip-deps) SKIP_DEPS=1; shift ;;
-    -h|--help)  awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "$0"; exit 0 ;;
+    --admin-user) ADMIN_USER="${2:?--admin-user needs a value}"; shift 2 ;;
+    --admin-pass) ADMIN_PASS="${2:?--admin-pass needs a value}"; shift 2 ;;
+    -h|--help)  usage; exit 0 ;;
     *) die "unknown option: $1 (try --help)" ;;
   esac
 done
@@ -136,6 +166,22 @@ install_cli() {
   log "installed the camp CLI → /usr/local/bin/camp"
 }
 
+# ------------------------------------------------------- first administrator
+# A fresh database has no accounts, so the site would come up looking healthy
+# while nobody could sign in. Ask up front; when the script is piped from
+# curl, stdin belongs to the script, so the prompt reads /dev/tty directly —
+# and pressing Enter simply defers to the printed instruction afterwards.
+if [ -z "$ADMIN_USER" ] && [ -z "$ADMIN_PASS" ] && [ -e /dev/tty ]; then
+  printf 'First administrator username [admin]: ' > /dev/tty
+  read -r ADMIN_USER < /dev/tty || ADMIN_USER=""
+  ADMIN_USER="${ADMIN_USER:-admin}"
+  printf 'Password (leave empty to set it later): ' > /dev/tty
+  stty -echo < /dev/tty 2>/dev/null || true
+  read -r ADMIN_PASS < /dev/tty || ADMIN_PASS=""
+  stty echo < /dev/tty 2>/dev/null || true
+  printf '\n' > /dev/tty
+fi
+
 # ---------------------------------------------------------------------- main
 
 echo "=== camp-attendance installer ==="
@@ -153,6 +199,7 @@ install_cli
 setup_args=(--domain "$DOMAIN" --port "$PORT")
 [ -n "$EMAIL" ]     && setup_args+=(--email "$EMAIL")
 [ "$NO_CERT" -eq 1 ] && setup_args+=(--no-cert)
+[ -n "$ADMIN_USER" ] && [ -n "$ADMIN_PASS" ] && setup_args+=(--admin-user "$ADMIN_USER" --admin-pass "$ADMIN_PASS")
 
 echo
 log "running camp setup"
@@ -162,6 +209,12 @@ if camp setup "${setup_args[@]}"; then
   echo "  site     : https://$DOMAIN"
   echo "  CLI      : camp status | camp update | camp backup | camp doctor"
   echo "  logs     : camp logs -f"
+  if [ -z "$ADMIN_PASS" ]; then
+    echo
+    echo "  ⚠ no administrator yet — create one before signing in:"
+    echo "      cd $REPO_DIR && ADMIN_PASSWORD='<password>' \\"
+    echo "        node scripts/create-admin.ts <username>"
+  fi
 else
   echo
   warn "setup finished with warnings — run 'camp doctor' for details"

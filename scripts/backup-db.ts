@@ -16,13 +16,14 @@
  */
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
   statSync,
   unlinkSync,
 } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { openSqlite } from "../app/.server/db/sqlite.ts";
 
 const configured = process.env.DATABASE_PATH ?? "data/camp-attendance.db";
@@ -65,6 +66,23 @@ try {
     `  restore: stop the server first, remove ${source}-wal/-shm if present, then cp ${output} ${source}`,
   );
 
+  // The snapshot holds AES-GCM ciphertext, so it is only readable with the
+  // vault key. Ship a copy next to it: a database restored without its key
+  // leaves every member password unrecoverable, and this is exactly the file
+  // an operator is least likely to think of copying.
+  const keySource =
+    process.env.PASSWORD_KEY_FILE ?? join(dirname(source), ".password-key");
+  if (existsSync(keySource)) {
+    const keyOutput = `${output}.key`;
+    copyFileSync(keySource, keyOutput);
+    chmodSync(keyOutput, 0o600);
+    console.log(`✓ vault key copied alongside as ${keyOutput}`);
+  } else {
+    console.warn(
+      `! no vault key at ${keySource} — member passwords will not decrypt after a restore`,
+    );
+  }
+
   // Keep a small, bounded history so encrypted snapshots do not accumulate
   // forever. Only files this script created are considered.
   const configuredKeep = process.env.BACKUP_KEEP;
@@ -79,6 +97,11 @@ try {
       .sort((a, b) => b.mtime - a.mtime);
     for (const old of backups.slice(keep)) {
       unlinkSync(join(dir, old.name));
+      // The vault key travels with its snapshot; drop it in the same pass so
+      // orphaned keys do not outlive the database they belong to. Older
+      // snapshots predate this file, hence the existence check.
+      const key = join(dir, `${old.name}.key`);
+      if (existsSync(key)) unlinkSync(key);
     }
   }
 } catch (error) {
