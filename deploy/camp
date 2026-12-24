@@ -134,15 +134,21 @@ cmd_setup() {
 
   # --- systemd unit ---------------------------------------------------------
   install -m 644 "$REPO_DIR/deploy/$UNIT" "/etc/systemd/system/$UNIT"
+  # Only a --no-cert install serves plain HTTP, so only that one may list an
+  # http origin; keeping it on a certified install would let a downgrade
+  # satisfy the CSRF check.
+  local origin_list="https://$domain"
+  [ "$skip_cert" -eq 1 ] && origin_list="https://$domain,http://$domain"
+
   # Point the unit at this server's port and pin the origin the CSRF guard
   # and generated links use. Both lines are rewritten in place, so re-running
   # setup with a different domain or port updates them instead of appending.
   sed -i \
     -e "s#^Environment=PORT=.*#Environment=PORT=$PORT#" \
-    -e "s#^Environment=PUBLIC_ORIGIN=.*#Environment=PUBLIC_ORIGIN=https://$domain,http://$domain#" \
+    -e "s#^Environment=PUBLIC_ORIGIN=.*#Environment=PUBLIC_ORIGIN=$origin_list#" \
     "/etc/systemd/system/$UNIT"
   if ! grep -q '^Environment=PUBLIC_ORIGIN=' "/etc/systemd/system/$UNIT"; then
-    sed -i "/^Environment=PORT=/a Environment=PUBLIC_ORIGIN=https://$domain,http://$domain" \
+    sed -i "/^Environment=PORT=/a Environment=PUBLIC_ORIGIN=$origin_list" \
       "/etc/systemd/system/$UNIT"
   fi
   systemctl daemon-reload
@@ -404,8 +410,10 @@ cmd_update() {
   npm run build >/dev/null
 
   log "backing up before migrating"
+  # Continuing without a snapshot is how a bad migration becomes
+  # unrecoverable: the schema moves and nothing can be restored from.
   "$NODE_BIN" scripts/backup-db.ts >/dev/null \
-    || warn "backup failed — check 'camp logs' before continuing"
+    || die "backup failed — refusing to migrate without a snapshot (see 'camp logs')"
 
   log "applying migrations"
   if ! "$NODE_BIN" scripts/migrate.ts >/dev/null; then

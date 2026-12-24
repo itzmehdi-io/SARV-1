@@ -28,7 +28,7 @@
 npm install
 cp .env.example .env          # اختیاری؛ مقادیر پیشفرض برای توسعه کافیاند
 
-npm run db:migrate            # اعمال می‌کند مهاجرتهای drizzle/ (آخرین: 0014)
+npm run db:migrate            # اعمال می‌کند مهاجرتهای drizzle/ (آخرین: 0016)
 ADMIN_PASSWORD=... node scripts/create-admin.ts admin1 "مدیر کمپ"
 npm run dev                   # http://localhost:5173
 # یا
@@ -201,7 +201,7 @@ app/
   components/    رابط کاربری (شامل dui و onboarding)
   shared/        کد مشترک (اعتبارسنجی، تاریخ، چیدمان صندلی)
   hooks/         اتصال زنده
-drizzle/         مهاجرتهای SQL (0000 … 0014)
+drizzle/         مهاجرتهای SQL (0000 … 0016)
 scripts/         مهاجرت، پشتیبان، ساخت ادمین، ایمپورت D1، e2e زنده
 deploy/          واحد systemd و نمونه nginx
 .github/workflows/ci.yml   بررسی typecheck/test/build روی Node 22.18
@@ -212,7 +212,7 @@ server.mjs       سرور HTTP، هدرها، محدودیتها و ارتقای
 
 ```bash
 npm run typecheck   #react-router typegen + tsc -b
-npm test            # 174 تست Vitest
+npm test            # 186 تست Vitest
 
 ## استقرار (روی سرور)
 
