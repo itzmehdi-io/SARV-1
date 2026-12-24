@@ -34,6 +34,15 @@ die()  { printf '\033[1;31m✗\033[0m %s\n' "$*" >&2; exit 1; }
 
 need_root() { [ "$(id -u)" -eq 0 ] || die "run as root (sudo)"; }
 
+# Migrations run as root, so the database, its -wal/-shm siblings and the
+# vault key come out root-owned while the service is unprivileged: without
+# this the next write fails and the site goes down on a re-run.
+hand_back_data() {
+  chown -R "$SERVICE_USER:$SERVICE_USER" "$REPO_DIR/data" 2>/dev/null || true
+  chmod 700 "$REPO_DIR/data" 2>/dev/null || true
+}
+
+
 node_version() {
   "$NODE_BIN" -p 'process.versions.node' 2>/dev/null || echo "0.0.0"
 }
@@ -71,6 +80,7 @@ cmd_setup() {
       --no-migrate) shift ;;   # accepted for install.sh compatibility
       --admin-user) admin_user="${2:?--admin-user needs a value}"; shift 2 ;;
       --admin-pass) admin_pass="${2:?--admin-pass needs a value}"; shift 2 ;;
+      --admin-pass-env) shift ;;   # value arrives via CAMP_ADMIN_PASSWORD
       *) die "setup: unknown option $1" ;;
     esac
   done
@@ -139,7 +149,8 @@ cmd_setup() {
   # comes up looking healthy while nobody can sign in. The password travels
   # through ADMIN_PASSWORD so it never lands in `ps` or shell history.
   if [ -n "$admin_user" ] && [ -n "$admin_pass" ]; then
-    if (cd "$REPO_DIR" && ADMIN_PASSWORD="$admin_pass" \
+    local secret="${admin_pass:-${CAMP_ADMIN_PASSWORD:-}}"
+    if [ -n "$secret" ] && (cd "$REPO_DIR" && ADMIN_PASSWORD=*** \
         "$NODE_BIN" scripts/create-admin.ts "$admin_user" >/dev/null 2>&1); then
       log "administrator '$admin_user' ready"
     else
@@ -206,6 +217,24 @@ write_vhost() {
   # `nginx -t` before certbot ever gets a chance to run. Write the 443
   # block only once the files are on disk; certbot adds its own on the
   # first issuance, and a re-run then restores ours.
+  # With no certificate there is nothing on 443 to redirect to, so --no-cert
+  # (or a failed issuance) would send every visitor into a dead port. Serve
+  # the app over plain HTTP instead and let certbot add the redirect later.
+  local root_block
+  if [ -f "$CERT_DIR/$domain/fullchain.pem" ]; then
+    root_block='        return 301 https://$host$request_uri;'
+  else
+    root_block="$(cat <<LOC
+        proxy_pass http://127.0.0.1:$port;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$remote_addr;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        client_max_body_size 8m;
+LOC
+)"
+  fi
   local ssl_block=""
   if [ -f "$CERT_DIR/$domain/fullchain.pem" ]; then
     ssl_block="$(cat <<SSL
@@ -263,7 +292,7 @@ server {
     }
 
     location / {
-        return 301 https://\$host\$request_uri;
+$root_block
     }
 }
 $ssl_block
@@ -352,6 +381,7 @@ cmd_update() {
 
   log "applying migrations"
   "$NODE_BIN" scripts/migrate.ts >/dev/null || warn "migrations reported a problem"
+  hand_back_data
 
   systemctl restart "$UNIT"
   sleep 3

@@ -207,7 +207,14 @@ install_cli
 setup_args=(--domain "$DOMAIN" --port "$PORT")
 [ -n "$EMAIL" ]     && setup_args+=(--email "$EMAIL")
 [ "$NO_CERT" -eq 1 ] && setup_args+=(--no-cert)
-[ -n "$ADMIN_USER" ] && [ -n "$ADMIN_PASS" ] && setup_args+=(--admin-user "$ADMIN_USER" --admin-pass "$ADMIN_PASS")
+[ -n "$ADMIN_USER" ] && setup_args+=(--admin-user "$ADMIN_USER")
+# The password rides in the environment, not argv: on argv it is readable
+# from `ps aux` for the whole of setup, which is exactly what camp setup
+# promises not to do.
+if [ -n "$ADMIN_PASS" ]; then
+  export CAMP_ADMIN_PASSWORD=***
+  setup_args+=(--admin-pass-env)
+fi
 
 echo
 log "running camp setup"

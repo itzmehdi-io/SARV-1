@@ -123,6 +123,7 @@ async function cleanDisk() {
     ["apt-get", ["clean"]],
     ["journalctl", ["--vacuum-time=3d"]],
     ["find", [join(REPO, "backups"), "-name", "*.db", "-mtime", "+14", "-delete"]],
+    ["find", [join(REPO, "backups"), "-name", "*.db.key", "-mtime", "+14", "-delete"]],
   ]) await run([c, a], {});
   const df = await sh("df", ["-h", "/"]);
   print(df.split("\n").slice(-1)[0]);
@@ -306,5 +307,19 @@ if (!cmd) {
   const all = [...SECTIONS.flatMap((s) => s.items), ...REPAIR];
   const found = all.find((i) => i.id === cmd);
   if (!found) { print(`unknown: ${cmd} — ` + `sarv help`); process.exit(1); }
-  found.run().then((ok) => process.exit(ok ? 0 : 1));
+  if (typeof found.run !== "function") {
+    // A section entry such as `doctor` is a submenu, not an action: calling
+    // it used to throw `found.run is not a function` and dump a stack trace.
+    const kids = found.children === "repair" ? REPAIR : (found.section?.items ?? []);
+    print(`${found.label} is a submenu — ids:`);
+    for (const k of kids) print(`  ${k.id.padEnd(10)} ${k.label}`);
+    process.exit(0);
+  }
+  // Actions like integrity, backups, rebuild and logs return nothing when
+  // they succeed, so only an explicit `false` is a failure — otherwise every
+  // successful run exited 1 and misled anything scripting against it.
+  Promise.resolve()
+    .then(() => found.run())
+    .then((ok) => process.exit(ok === false ? 1 : 0))
+    .catch((e) => { print(`✗ ${e?.message ?? e}`); process.exit(1); });
 }
