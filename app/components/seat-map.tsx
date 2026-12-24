@@ -217,7 +217,10 @@ export function SeatMapGrid({
           const interactive = Boolean(onSelect) && !disabled;
           const compactCell = compact || fluid;
           const className = cn(
-            "flex min-w-0 items-center justify-center rounded border px-0.5 py-0.5 text-center transition",
+            "flex min-w-0 items-center rounded border px-0.5 py-0.5 text-center transition",
+            printMode && cell.tone === "empty"
+              ? "justify-start"
+              : "justify-center",
             compactCell ? "gap-0.5" : "gap-0.5 sm:gap-1 sm:rounded-md sm:px-1",
             isSelected
               ? "border-brand-500 bg-brand-50 ring-2 ring-brand-500/30"
