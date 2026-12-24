@@ -110,6 +110,13 @@ export const ALLOWED_RECEIPT_TYPES = [
 export const MAX_SUPPORT_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 export const MAX_SUPPORT_ATTACHMENTS = 5;
 
+/**
+ * Total bytes one member may keep in ticket attachments. The per-message cap
+ * bounds a single message, not a member: without this a determined account
+ * could grow the database — and every backup of it — without limit.
+ */
+export const MAX_MEMBER_ATTACHMENT_BYTES = 50 * 1024 * 1024;
+
 /** Categories a member can pick when opening a support ticket. */
 export const SUPPORT_TICKET_CATEGORIES = [
   "حسابداری",

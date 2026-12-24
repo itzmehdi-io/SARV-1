@@ -1,5 +1,5 @@
 import { env } from "~/.server/env";
-import { DEFAULT_SUPPORT_TICKET_CATEGORY } from "~/shared/constants";
+import { DEFAULT_SUPPORT_TICKET_CATEGORY, MAX_MEMBER_ATTACHMENT_BYTES } from "~/shared/constants";
 import { logAudit } from "./audit";
 import { prepareSupportAttachments } from "./support-attachments";
 import type {
@@ -416,6 +416,28 @@ export async function replyToTicket(input: {
   const body = input.body.trim();
   const attachments = prepareSupportAttachments(input.attachments);
   if (!attachments.ok) return { ok: false, error: attachments.error };
+
+  // Only replies carry files, and only a member's own uploads count against
+  // them — an admin attaching a screenshot is not the member's budget.
+  if (input.student && attachments.data.length > 0) {
+    const incoming = attachments.data.reduce((sum, file) => sum + file.size, 0);
+    const row = await env.DB.prepare(
+      `SELECT COALESCE(SUM(a.size), 0) AS used
+         FROM support_ticket_attachments a
+         JOIN support_tickets t ON t.id = a.ticket_id
+        WHERE t.student_id = ?`,
+    )
+      .bind(input.student.studentId)
+      .first<{ used: number }>();
+    const used = row?.used ?? 0;
+    if (used + incoming > MAX_MEMBER_ATTACHMENT_BYTES) {
+      return {
+        ok: false,
+        error:
+          "سهمیهٔ فایل شما پر شده است؛ از فایل‌های قبلی کم کنید یا با پشتیبانی تماس بگیرید.",
+      };
+    }
+  }
   if (!body && attachments.data.length === 0) {
     return { ok: false, error: "متن پیام یا فایل پیوست الزامی است." };
   }
