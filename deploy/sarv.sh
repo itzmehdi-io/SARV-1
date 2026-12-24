@@ -20,7 +20,14 @@ set -euo pipefail
 REPO_DIR="${CAMP_REPO_DIR:-/srv/camp-attendance}"
 UNIT="camp-attendance.service"
 SERVICE_USER="camp-attendance"
-NODE_BIN="${CAMP_NODE_BIN:-/usr/local/bin/node}"
+# A fresh server gets node from nodesource at /usr/bin/node; the copy at
+# /usr/local/bin/node only exists on machines that were hand-set up, and
+# hard-coding it made every migrate, admin creation and doctor check fail.
+NODE_BIN="${CAMP_NODE_BIN:-}"
+if [ -z "$NODE_BIN" ]; then
+  NODE_BIN="$(command -v node 2>/dev/null || true)"
+  [ -n "$NODE_BIN" ] || NODE_BIN="/usr/local/bin/node"
+fi
 PORT="${CAMP_PORT:-3000}"
 NGINX_SITE="/etc/nginx/sites-available/camp-attendance.conf"
 NGINX_LINK="/etc/nginx/sites-enabled/camp-attendance.conf"
@@ -189,6 +196,14 @@ cmd_setup() {
   # together with any -wal/-shm siblings and the vault key — back to it.
   chown -R "$SERVICE_USER:$SERVICE_USER" "$REPO_DIR/data"
   chmod 700 "$REPO_DIR/data" 2>/dev/null || true
+
+  # The vhost passes $connection_upgrade, which only exists if nginx loads
+  # the map that defines it. The snippet ships in deploy/ but nothing
+  # installed it, so `nginx -t` failed on a fresh server with an unknown
+  # variable and setup stopped before the certificate was ever requested.
+  install -m 644 "$REPO_DIR/deploy/nginx-connection-upgrade.conf" \
+    /etc/nginx/conf.d/00-connection-upgrade.conf
+  log "nginx websocket map installed"
 
   # --- nginx vhost ----------------------------------------------------------
   write_vhost "$domain" "$PORT"
