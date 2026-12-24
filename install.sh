@@ -212,7 +212,7 @@ setup_args=(--domain "$DOMAIN" --port "$PORT")
 # from `ps aux` for the whole of setup, which is exactly what camp setup
 # promises not to do.
 if [ -n "$ADMIN_PASS" ]; then
-  export CAMP_ADMIN_PASSWORD=***
+  export CAMP_ADMIN_PASSWORD="***"
   setup_args+=(--admin-pass-env)
 fi
 

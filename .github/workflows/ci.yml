@@ -34,3 +34,18 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # install.sh and deploy/camp are the deployment path; a fresh-install
+      # bug escaped because nothing ever read them.
+      - name: shellcheck
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
+          shellcheck -S warning install.sh deploy/camp
+      - name: scripts parse
+        run: |
+          bash -n install.sh && bash -n deploy/camp
+          node --check deploy/sarv.mjs

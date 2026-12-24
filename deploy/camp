@@ -167,7 +167,7 @@ cmd_setup() {
   # environment instead, so testing admin_pass here silently skipped account
   # creation on a fresh install that used it.
   if [ -n "$admin_user" ] && [ -n "$secret" ]; then
-    if [ -n "$secret" ] && (cd "$REPO_DIR" && ADMIN_PASSWORD=*** \
+    if [ -n "$secret" ] && (cd "$REPO_DIR" && ADMIN_PASSWORD="***" \
         "$NODE_BIN" scripts/create-admin.ts "$admin_user" >/dev/null 2>&1); then
       log "administrator '$admin_user' ready"
     else
@@ -175,7 +175,7 @@ cmd_setup() {
     fi
   else
     warn "no administrator yet — the site will load but no one can sign in."
-    warn "create one with:  cd $REPO_DIR && ADMIN_PASSWORD=… $NODE_BIN scripts/create-admin.ts <username>"
+    warn "create one with:  cd $REPO_DIR && ADMIN_PASSWORD='<password>' $NODE_BIN scripts/create-admin.ts <username>"
   fi
 
   # Both scripts above run as root; the service is unprivileged (UMask 0077)
@@ -403,8 +403,17 @@ cmd_update() {
   log "building"
   npm run build >/dev/null
 
+  log "backing up before migrating"
+  "$NODE_BIN" scripts/backup-db.ts >/dev/null \
+    || warn "backup failed — check 'camp logs' before continuing"
+
   log "applying migrations"
-  "$NODE_BIN" scripts/migrate.ts >/dev/null || warn "migrations reported a problem"
+  if ! "$NODE_BIN" scripts/migrate.ts >/dev/null; then
+    hand_back_data
+    # Restarting onto a half-migrated schema takes the site down for
+    # something a backup can undo — stop here and say so.
+    die "migrations failed — a snapshot is in $REPO_DIR/backups; nothing was restarted"
+  fi
   hand_back_data
 
   systemctl restart "$UNIT"

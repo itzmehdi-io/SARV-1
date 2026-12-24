@@ -168,7 +168,7 @@ type TicketStudent = Pick<
   "studentId" | "username" | "firstName" | "lastName"
 >;
 
-async function insertTicket(input: {
+async function insertTicketOnce(input: {
   student: TicketStudent;
   actor: AdminSessionUser | StudentSessionUser;
   category?: string;
@@ -237,6 +237,25 @@ async function insertTicket(input: {
     ip: input.ip,
   });
   return id;
+}
+
+// Two members opening a ticket at the same moment both read the same
+// MAX(code) + 1; the loser hits the UNIQUE index on code. Nothing was
+// caught, so the member saw a 500. Read a fresh maximum and try again —
+// after a few passes the row exists and the code moves on.
+async function insertTicket(input: Parameters<typeof insertTicketOnce>[0]) {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      return await insertTicketOnce(input);
+    } catch (error) {
+      lastError = error;
+      if (!/unique/i.test(String((error as { message?: string })?.message ?? error))) {
+        throw error;
+      }
+    }
+  }
+  throw lastError;
 }
 
 export async function createTicket(input: {

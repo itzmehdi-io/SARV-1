@@ -6,7 +6,7 @@
 - بسته: `ir.dastgheib.campscanner`
 - ارتباط: مستقیم با `POST /api/admin/scan` روی سایت (با کوکی نشست ادمین و
   هدر `Origin`)؛ بدون هیچ واسطه یا سرویس بیرونی
-- مجوزها: فقط `INTERNET` و `CAMERA`
+- مجوزها: فقط `INTERNET · `ACCESS_NETWORK_STATE`` و `CAMERA`
 - حداقل اندروید: 5.0 (API 21)
 
 ## ساختار
