@@ -130,6 +130,10 @@ export function SupportDesk({
     DEFAULT_SUPPORT_TICKET_CATEGORY,
   );
   const [newBody, setNewBody] = useState("");
+  const [newTicketNotice, setNewTicketNotice] = useState<{
+    id: number;
+    text: string;
+  } | null>(null);
   const handled = useRef<ActionResult | null>(null);
   const handledRead = useRef<ActionResult | null>(null);
   const readAttemptRef = useRef<string | null>(null);
@@ -271,6 +275,16 @@ export function SupportDesk({
           {fetcher.data.error}
         </Toast>
       ) : null}
+      {newTicketNotice ? (
+        <Toast
+          key={toastKey(newTicketNotice)}
+          tone="warning"
+          position="bottom-left"
+          autoHideMs={7000}
+        >
+          {newTicketNotice.text}
+        </Toast>
+      ) : null}
 
       <Card className="overflow-hidden" data-tour-id="support-desk">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-300 px-4 py-3 sm:px-5">
@@ -332,6 +346,14 @@ export function SupportDesk({
             icon="plus"
             size="sm"
             onClick={() => {
+              if (role === "admin" && studentOptions.length === 0) {
+                setNewTicketNotice({
+                  id: Date.now(),
+                  text: "هیچ عضو فعالی وجود ندارد؛ ابتدا یک عضو فعال اضافه کنید.",
+                });
+                return;
+              }
+              setNewTicketNotice(null);
               setNewOpen(true);
               setNewStudentId("");
               setNewSubject("");
