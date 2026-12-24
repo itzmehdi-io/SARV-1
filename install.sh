@@ -10,11 +10,11 @@
 #   2. clones the repository to /srv/camp-attendance and installs dependencies
 #   3. builds the app
 #   4. installs the `camp` CLI to /usr/local/bin/camp
-#   5. runs `camp setup` — service user, systemd unit, nginx vhost, TLS
+#   5. runs `sarv setup` — service user, systemd unit, nginx vhost, TLS
 #      certificate with automatic renewal, database migrations, health check
 #
-# After that, day-to-day operations are `camp update`, `camp status`,
-# `camp backup`, `camp cert`, `camp logs` and `camp doctor`.
+# After that, day-to-day operations are `sarv update`, `sarv status`,
+# `sarv backup`, `sarv cert`, `sarv logs` and `sarv doctor`.
 #
 # Options:
 #   --domain NAME      public hostname (required)
@@ -207,7 +207,7 @@ setup_args=(--domain "$DOMAIN" --port "$PORT")
 [ "$NO_CERT" -eq 1 ] && setup_args+=(--no-cert)
 [ -n "$ADMIN_USER" ] && setup_args+=(--admin-user "$ADMIN_USER")
 # The password rides in the environment, not argv: on argv it is readable
-# from `ps aux` for the whole of setup, which is exactly what camp setup
+# from `ps aux` for the whole of setup, which is exactly what sarv setup
 # promises not to do.
 if [ -n "$ADMIN_PASS" ]; then
   export CAMP_ADMIN_PASSWORD="***"
@@ -215,13 +215,13 @@ if [ -n "$ADMIN_PASS" ]; then
 fi
 
 echo
-log "running camp setup"
+log "running sarv setup"
 if bash "$REPO_DIR/deploy/sarv.sh" setup "${setup_args[@]}"; then
   echo
   echo "=== installed ==="
   echo "  site     : https://$DOMAIN"
   echo "  CLI      : sarv status | sarv update | sarv backup | sarv doctor"
-  echo "  logs     : camp logs -f"
+  echo "  logs     : sarv logs -f"
   if [ -z "$ADMIN_PASS" ]; then
     echo
     echo "  ⚠ no administrator yet — create one before signing in:"
@@ -230,6 +230,6 @@ if bash "$REPO_DIR/deploy/sarv.sh" setup "${setup_args[@]}"; then
   fi
 else
   echo
-  warn "setup finished with warnings — run 'camp doctor' for details"
+  warn "setup finished with warnings — run 'sarv doctor' for details"
   exit 1
 fi

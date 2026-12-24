@@ -21,7 +21,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const guess = resolve(HERE, "..");
 const REPO =
   process.env.CAMP_REPO_DIR ??
-  (existsSync(join(guess, "deploy", "camp")) ? guess : "/srv/camp-attendance");
+  (existsSync(join(guess, "deploy", "sarv.sh")) ? guess : "/srv/camp-attendance");
 const UNIT = "camp-attendance.service";
 const CAMP = join(REPO, "deploy", "sarv.sh");
 const DB = process.env.DATABASE_PATH ?? join(REPO, "data", "camp-attendance.db");
@@ -55,7 +55,7 @@ const SECTIONS = [
     items: [
       { id: "deps", label: "System packages", hint: "nginx · certbot · git · build tools", run: () => run(["apt-get", ["install", "-y", "--no-install-recommends", "git", "curl", "ca-certificates", "nginx", "certbot", "python3-certbot-nginx", "python3", "make", "g++", "pkg-config"]], {}) },
       { id: "npm", label: "Node dependencies", hint: "npm ci", run: () => run(["npm", ["ci", "--silent"]], { cwd: REPO }) },
-      { id: "migrate", label: "Run migrations", hint: "drizzle → sqlite", run: () => run(["node", ["scripts/migrate.ts"]], { cwd: REPO, env: { ...process.env, DATABASE_PATH: DB } }) },
+      { id: "migrate", label: "Run migrations", hint: "drizzle → sqlite", run: () => safeMigrate() },
     ],
   },
   {
@@ -83,12 +83,28 @@ const REPAIR = [
   { id: "r-doctor", label: "Diagnose (doctor)", hint: "run every check", run: () => run([CAMP, ["doctor"]], { raw: true }) },
   { id: "r-restart", label: "Restart service", hint: "unstick a hung process", run: () => run(["systemctl", ["restart", UNIT]], {}) },
   { id: "r-perms", label: "Fix ownership of data/", hint: "service user", run: () => run(["chown", ["-R", "camp-attendance:camp-attendance", join(REPO, "data")]], {}) },
-  { id: "r-migrate", label: "Re-run migrations", hint: "when a column is missing", run: () => run(["node", ["scripts/migrate.ts"]], { cwd: REPO, env: { ...process.env, DATABASE_PATH: DB } }) },
+  { id: "r-migrate", label: "Re-run migrations", hint: "when a column is missing", run: () => safeMigrate() },
   { id: "r-rebuild", label: "Clean & rebuild", hint: "when the output looks wrong", danger: true, run: rebuild },
   { id: "r-disk", label: "Clean disk", hint: "apt cache · journal · old backups", run: cleanDisk },
 ];
 
 // ------------------------------------------------------------------ actions
+
+// `sarv update` will not migrate without a snapshot, and migrations run as
+// root — so the menu has to do both or it leaves a root-owned database the
+// unprivileged unit cannot write to.
+async function safeMigrate() {
+  const env = { ...process.env, DATABASE_PATH: DB };
+  const backed = await run(["node", ["scripts/backup-db.ts"]], { cwd: REPO, env });
+  if (backed === false) {
+    print("✗ backup failed — refusing to migrate without a snapshot");
+    return false;
+  }
+  const ok = await run(["node", ["scripts/migrate.ts"]], { cwd: REPO, env });
+  await run(["chown", ["-R", "camp-attendance:camp-attendance", join(REPO, "data")]], {});
+  return ok;
+}
+
 async function integrity() {
   const out = await sh("node", ["-e",
     `const D=require("better-sqlite3");const db=new D(process.env.DATABASE_PATH,{readonly:true});
@@ -175,6 +191,7 @@ const print = (s) => process.stdout.write(String(s) + "\n");
 // CLI, not a failure worth a stack trace.
 process.stdout.on("error", (e) => { if (e.code === "EPIPE") process.exit(0); });
 process.stderr.on("error", (e) => { if (e.code === "EPIPE") process.exit(0); });
+const ENGINE_COMMANDS = new Set(["setup","update","status","backup","cert","logs","doctor"]);
 let menuStack = [];
 let cursor = 0;
 
@@ -304,16 +321,31 @@ if (!cmd) {
   }
   print(`  repair       repair submenu`);
 } else {
+  // Commands the bash engine implements but the menu does not list (setup,
+  // and anything passed with extra arguments) go straight to it — checked
+  // before the menu lookup, which would call them unknown.
+  if (ENGINE_COMMANDS.has(cmd)) {
+    const e = spawn("bash", [join(REPO, "deploy", "sarv.sh"), cmd, ...process.argv.slice(3)],
+                    { stdio: "inherit" });
+    e.on("exit", (code) => process.exit(code ?? 0));
+  } else {
   const all = [...SECTIONS.flatMap((s) => s.items), ...REPAIR];
   const found = all.find((i) => i.id === cmd);
   if (!found) { print(`unknown: ${cmd} — ` + `sarv help`); process.exit(1); }
   if (typeof found.run !== "function") {
-    // A section entry such as `doctor` is a submenu, not an action: calling
-    // it used to throw `found.run is not a function` and dump a stack trace.
+    // A section entry such as `doctor` has no menu action of its own, but the
+    // engine behind it does — run it rather than printing an error, so
+    // `sarv doctor` diagnoses and `sarv setup` is a real command.
+    if (ENGINE_COMMANDS.has(found.id)) {
+      const e = spawn("bash", [join(REPO, "deploy", "sarv.sh"), found.id, ...process.argv.slice(3)],
+                      { stdio: "inherit" });
+      e.on("exit", (code) => process.exit(code ?? 0));
+    } else {
     const kids = found.children === "repair" ? REPAIR : (found.section?.items ?? []);
     print(`${found.label} is a submenu — ids:`);
-    for (const k of kids) print(`  ${k.id.padEnd(10)} ${k.label}`);
-    process.exit(0);
+      for (const k of kids) print(`  ${k.id.padEnd(10)} ${k.label}`);
+      process.exit(0);
+    }
   }
   // Actions like integrity, backups, rebuild and logs return nothing when
   // they succeed, so only an explicit `false` is a failure — otherwise every
@@ -322,4 +354,5 @@ if (!cmd) {
     .then(() => found.run())
     .then((ok) => process.exit(ok === false ? 1 : 0))
     .catch((e) => { print(`✗ ${e?.message ?? e}`); process.exit(1); });
+  }
 }

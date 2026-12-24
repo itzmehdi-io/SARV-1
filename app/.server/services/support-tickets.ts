@@ -424,8 +424,9 @@ export async function replyToTicket(input: {
     const row = await env.DB.prepare(
       `SELECT COALESCE(SUM(a.size), 0) AS used
          FROM support_ticket_attachments a
+         JOIN support_ticket_messages m ON m.id = a.message_id
          JOIN support_tickets t ON t.id = a.ticket_id
-        WHERE t.student_id = ?`,
+        WHERE t.student_id = ? AND m.sender_role = 'student'`,
     )
       .bind(input.student.studentId)
       .first<{ used: number }>();
@@ -434,7 +435,7 @@ export async function replyToTicket(input: {
       return {
         ok: false,
         error:
-          "سهمیهٔ فایل شما پر شده است؛ از فایل‌های قبلی کم کنید یا با پشتیبانی تماس بگیرید.",
+          "سهمیهٔ فایل شما پر شده است؛ برای ادامه با پشتیبانی تماس بگیرید.",
       };
     }
   }
