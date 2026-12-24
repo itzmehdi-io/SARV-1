@@ -1,8 +1,12 @@
 import { env } from "~/.server/env";
 import { toPersianDigits } from "~/shared/persian";
-import type { AppNotification } from "~/shared/types";
+import type { AppNotification, SupportTicketMessage } from "~/shared/types";
 import { listActiveMessages } from "./messages";
 import { listTicketsForAdmin, listTicketsForStudent } from "./support-tickets";
+
+function messagePreview(message: SupportTicketMessage): string {
+  return message.body || (message.attachments.length > 0 ? "فایل پیوست" : "");
+}
 
 const sortRecent = (items: AppNotification[]) =>
   items.sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 100);
@@ -46,10 +50,15 @@ export async function getStudentNotifications(
       .reverse()
       .find((entry) => entry.senderRole === "admin");
     if (!reply) continue;
+    // Opening the ticket marks the reply as read; a later status change
+    // (closing and reopening) must not bring the same reply back as unread.
+    if (ticket.studentReadAt && ticket.studentReadAt >= reply.createdAt) {
+      continue;
+    }
     items.push({
-      id: `ticket:${ticket.id}:${ticket.updatedAt}`,
+      id: `ticket:${ticket.id}:${reply.id}`,
       title: `پاسخ پشتیبانی به «${ticket.subject}»`,
-      description: reply.body,
+      description: messagePreview(reply),
       date: reply.createdAt,
       href: `/me/support?ticket=${ticket.id}`,
       icon: "message",
@@ -120,21 +129,23 @@ export async function getAdminNotifications(): Promise<AppNotification[]> {
   }
 
   for (const ticket of tickets) {
-    // Only member activity is news for the admin: skip closed tickets,
-    // tickets awaiting the member, and tickets an admin opened themselves
-    // (their first message belongs to the admin).
-    if (ticket.status === "done") continue;
+    // Only unread member activity is news for the admin: skip closed tickets,
+    // tickets awaiting the member, tickets an admin opened themselves, and
+    // tickets already read after the latest update. Closing and reopening a
+    // ticket is an admin action, so it must not notify the admin about itself.
+    if (ticket.status !== "open") continue;
+    if (ticket.adminReadAt && ticket.adminReadAt >= ticket.updatedAt) continue;
     const last = ticket.messages[ticket.messages.length - 1];
     if (!last || last.senderRole !== "student") continue;
-    const hasAdminReply = ticket.messages.some(
-      (message) => message.senderRole === "admin",
-    );
+    // Only the very first student message is a new ticket; any later member
+    // message (even before the admin has replied) is a reply to that ticket.
+    const isNewTicket = ticket.messages.length === 1;
     items.push({
-      id: `ticket:${ticket.id}:${ticket.updatedAt}`,
-      title: hasAdminReply
-        ? `پاسخ عضو به تیکت: ${ticket.subject}`
-        : `تیکت پشتیبانی جدید: ${ticket.subject}`,
-      description: `${ticket.studentName}: ${last.body}`,
+      id: `ticket:${ticket.id}:${last.id}`,
+      title: isNewTicket
+        ? `تیکت پشتیبانی جدید: ${ticket.subject}`
+        : `پاسخ عضو به تیکت: ${ticket.subject}`,
+      description: `${ticket.studentName}: ${messagePreview(last)}`,
       date: last.createdAt,
       href: `/admin/support?ticket=${ticket.id}`,
       icon: "message",

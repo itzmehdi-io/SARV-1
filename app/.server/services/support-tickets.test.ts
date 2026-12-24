@@ -16,6 +16,10 @@ let countWaitingTicketsForStudent: typeof import("./support-tickets").countWaiti
 let markTicketAsRead: typeof import("./support-tickets").markTicketAsRead;
 let replyToTicket: typeof import("./support-tickets").replyToTicket;
 let setTicketStatus: typeof import("./support-tickets").setTicketStatus;
+let getSupportAttachment: typeof import("./support-attachments").getSupportAttachment;
+let prepareSupportAttachments: typeof import("./support-attachments").prepareSupportAttachments;
+let getAdminNotifications: typeof import("./notifications").getAdminNotifications;
+let getStudentNotifications: typeof import("./notifications").getStudentNotifications;
 
 let seq = 0;
 
@@ -76,6 +80,12 @@ beforeAll(async () => {
     replyToTicket,
     setTicketStatus,
   } = await import("./support-tickets"));
+  ({ getSupportAttachment, prepareSupportAttachments } = await import(
+    "./support-attachments"
+  ));
+  ({ getAdminNotifications, getStudentNotifications } = await import(
+    "./notifications"
+  ));
 });
 
 beforeEach(() => {
@@ -238,5 +248,204 @@ describe("support tickets", () => {
     const reopened = (await listTicketsForStudent(studentId))[0];
     expect(reopened.status).toBe("open");
     expect(reopened.closedAt).toBeNull();
+  });
+
+  it("records close and reopen events with their timestamps", async () => {
+    const studentId = await makeStudent();
+    const ticketId = await createTicket({
+      student: student(studentId),
+      subject: "رویداد وضعیت",
+      body: "متن اولیه تیکت.",
+    });
+
+    await setTicketStatus({ ticketId, status: "done", admin });
+    vi.setSystemTime(new Date("2026-12-22T10:30:00.000Z"));
+    await setTicketStatus({ ticketId, status: "open", admin });
+    vi.setSystemTime(new Date("2026-12-22T10:45:00.000Z"));
+    await setTicketStatus({ ticketId, status: "done", admin });
+
+    const ticket = (await listTicketsForStudent(studentId))[0];
+    expect(ticket.statusEvents.map((event) => event.type)).toEqual([
+      "closed",
+      "reopened",
+      "closed",
+    ]);
+    expect(ticket.statusEvents.map((event) => event.createdAt)).toEqual([
+      "2026-12-22T10:00:00.000Z",
+      "2026-12-22T10:30:00.000Z",
+      "2026-12-22T10:45:00.000Z",
+    ]);
+  });
+
+  it("stores attachments on replies and restricts oversized files", async () => {
+    const studentId = await makeStudent();
+    const ticketId = await createTicket({
+      student: student(studentId),
+      subject: "پیوست",
+      body: "متن اولیه تیکت.",
+    });
+    const data = btoa("hello attachment");
+
+    const result = await replyToTicket({
+      ticketId,
+      body: "",
+      attachments: [{ name: "report.txt", mime: "text/plain", data }],
+      student: student(studentId),
+    });
+    expect(result).toEqual({ ok: true });
+
+    const ticket = (await listTicketsForStudent(studentId))[0];
+    const message = ticket.messages[ticket.messages.length - 1];
+    expect(message.body).toBe("");
+    expect(message.attachments).toHaveLength(1);
+    expect(message.attachments[0]).toMatchObject({
+      name: "report.txt",
+      mime: "text/plain",
+      size: "hello attachment".length,
+    });
+    const stored = await getSupportAttachment(message.attachments[0].id);
+    expect(stored).toMatchObject({
+      studentId,
+      name: "report.txt",
+      data,
+    });
+
+    const oversized = prepareSupportAttachments([
+      {
+        name: "large.bin",
+        mime: "application/octet-stream",
+        data: "A".repeat(7_000_000),
+      },
+    ]);
+    expect(oversized.ok).toBe(false);
+  });
+
+  it("labels member follow-ups on open tickets as replies, not new tickets", async () => {
+    const studentId = await makeStudent();
+    const subject = "پیگیری بدون پاسخ ادمین";
+    const ticketId = await createTicket({
+      student: student(studentId),
+      subject,
+      body: "ایجاد تیکت در پیام اول.",
+    });
+
+    const initial = await getAdminNotifications();
+    expect(
+      initial.find((item) => item.id.startsWith(`ticket:${ticketId}:`))?.title,
+    ).toBe(`تیکت پشتیبانی جدید: ${subject}`);
+
+    vi.setSystemTime(new Date("2026-12-22T10:10:00.000Z"));
+    await replyToTicket({
+      ticketId,
+      body: "پیام دوم قبل از پاسخ ادمین",
+      student: student(studentId),
+    });
+
+    const afterReply = await getAdminNotifications();
+    expect(
+      afterReply.find((item) => item.id.startsWith(`ticket:${ticketId}:`))
+        ?.title,
+    ).toBe(`پاسخ عضو به تیکت: ${subject}`);
+  });
+
+  it("does not notify the admin when they close and reopen a ticket", async () => {
+    const studentId = await makeStudent();
+    const subject = "بستن و بازگشایی";
+    const ticketId = await createTicket({
+      student: student(studentId),
+      subject,
+      body: "تیکت آزمایشی برای بستن و بازگشایی.",
+    });
+
+    const before = await getAdminNotifications();
+    const beforeItem = before.find((item) =>
+      item.id.startsWith(`ticket:${ticketId}:`),
+    );
+    expect(beforeItem?.title).toBe(`تیکت پشتیبانی جدید: ${subject}`);
+
+    vi.setSystemTime(new Date("2026-12-22T10:05:00.000Z"));
+    expect(await setTicketStatus({ ticketId, status: "done", admin })).toBe(
+      true,
+    );
+    expect(
+      (await getAdminNotifications()).some((item) =>
+        item.id.startsWith(`ticket:${ticketId}:`),
+      ),
+    ).toBe(false);
+
+    vi.setSystemTime(new Date("2026-12-22T10:10:00.000Z"));
+    expect(await setTicketStatus({ ticketId, status: "open", admin })).toBe(
+      true,
+    );
+    expect(
+      (await getAdminNotifications()).some((item) =>
+        item.id.startsWith(`ticket:${ticketId}:`),
+      ),
+    ).toBe(false);
+    expect(
+      (await listTicketsForAdmin({ unread: true })).some(
+        (ticket) => ticket.id === ticketId,
+      ),
+    ).toBe(false);
+
+    // A new member message still makes the reopened ticket unread/news.
+    vi.setSystemTime(new Date("2026-12-22T10:15:00.000Z"));
+    await replyToTicket({
+      ticketId,
+      body: "پیگیری بعد از بازگشایی",
+      student: student(studentId),
+    });
+    expect(
+      (await getAdminNotifications()).find((item) =>
+        item.id.startsWith(`ticket:${ticketId}:`),
+      )?.title,
+    ).toBe(`پاسخ عضو به تیکت: ${subject}`);
+  });
+
+  it("does not create a new member notification for close/reopen events", async () => {
+    const studentId = await makeStudent();
+    const ticketId = await createTicket({
+      student: student(studentId),
+      subject: "رویداد بدون پاسخ جدید",
+      body: "متن اولیه تیکت.",
+    });
+
+    vi.setSystemTime(new Date("2026-12-22T10:05:00.000Z"));
+    await replyToTicket({ ticketId, body: "پاسخ مدیر", admin });
+
+    const afterReply = await getStudentNotifications(studentId);
+    const replyItem = afterReply.find((item) =>
+      item.id.startsWith(`ticket:${ticketId}:`),
+    );
+    expect(replyItem?.title).toBe(`پاسخ پشتیبانی به «رویداد بدون پاسخ جدید»`);
+
+    vi.setSystemTime(new Date("2026-12-22T10:10:00.000Z"));
+    await setTicketStatus({ ticketId, status: "done", admin });
+    vi.setSystemTime(new Date("2026-12-22T10:15:00.000Z"));
+    await setTicketStatus({ ticketId, status: "open", admin });
+
+    const afterReopen = await getStudentNotifications(studentId);
+    const reopenedItems = afterReopen.filter((item) =>
+      item.id.startsWith(`ticket:${ticketId}:`),
+    );
+    expect(reopenedItems).toHaveLength(1);
+    expect(reopenedItems[0].id).toBe(replyItem?.id);
+    expect(reopenedItems[0].date).toBe(replyItem?.date);
+
+    // Once the member reads the ticket, close/reopen must not bring the
+    // notification back as unread.
+    await markTicketAsRead({ ticketId, student: student(studentId) });
+    expect(
+      (await getStudentNotifications(studentId)).some((item) =>
+        item.id.startsWith(`ticket:${ticketId}:`),
+      ),
+    ).toBe(false);
+    await setTicketStatus({ ticketId, status: "done", admin });
+    await setTicketStatus({ ticketId, status: "open", admin });
+    expect(
+      (await getStudentNotifications(studentId)).some((item) =>
+        item.id.startsWith(`ticket:${ticketId}:`),
+      ),
+    ).toBe(false);
   });
 });

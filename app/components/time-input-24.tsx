@@ -6,7 +6,7 @@ export const MAX_CLOCK_HOUR = 24;
 export const MAX_CLOCK_MINUTE = 59;
 
 function split(value: string): [string, string] {
-  const [hour = "", minute = ""] = (value || "").split(":");
+  const [hour = "", minute = ""] = toAsciiDigits(value || "").split(":");
   return [
     hour.replace(/\D/g, "").slice(0, 2),
     minute.replace(/\D/g, "").slice(0, 2),
@@ -27,17 +27,18 @@ function sanitize(raw: string, max: number): string {
 function normalize(value: string): string {
   const [hour, minute] = split(value);
   const nextHour = hour === "" ? "00" : pad(hour);
-  const nextMinute = nextHour === "24" ? "00" : minute === "" ? "00" : pad(minute);
+  const nextMinute =
+    nextHour === "24" ? "00" : minute === "" ? "00" : pad(minute);
   return `${nextHour}:${nextMinute}`;
 }
 
 const inputClass =
-  "w-7 rounded-md bg-transparent text-center text-sm font-bold tabular text-ink-800 outline-none placeholder:font-medium placeholder:text-ink-500 disabled:text-ink-500";
+  "h-11 w-14 rounded-xl border border-ink-300 bg-card text-center text-base font-extrabold tabular text-ink-900 outline-none transition-colors placeholder:text-sm placeholder:font-medium placeholder:text-ink-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 disabled:cursor-not-allowed disabled:border-ink-200 disabled:bg-ink-50 disabled:text-ink-400 sm:w-16";
 
 /**
- * ورودی ساعت ۲۴ ساعته و فشرده.
- * دو کادر عددی (ساعت و دقیقه) که با کیبورد پر می‌شوند؛ ساعت بین ۰ تا ۲۴ و دقیقه بین ۰ تا ۵۹.
- * با پر شدن دو رقم ساعت، فوکوس خودکار به دقیقه می‌رود.
+ * ورودی ساعت ۲۴ ساعته با دو کادر مستقل و بزرگ برای ساعت و دقیقه.
+ * ساعت بین ۰ تا ۲۴ و دقیقه بین ۰ تا ۵۹؛ با پر شدن دو رقم ساعت، فوکوس خودکار
+ * به کادر دقیقه می‌رود.
  */
 export function TimeInput24({
   value,
@@ -90,17 +91,14 @@ export function TimeInput24({
       const [rawHour, rawMinute] = raw.split(":");
       const nextHour = sanitize(rawHour ?? "", MAX_CLOCK_HOUR);
       const nextMinute =
-        nextHour === "24"
-          ? "00"
-          : sanitize(rawMinute ?? "", MAX_CLOCK_MINUTE);
+        nextHour === "24" ? "00" : sanitize(rawMinute ?? "", MAX_CLOCK_MINUTE);
       setParts(nextHour, nextMinute);
       commit(nextHour, nextMinute);
       return;
     }
 
     const nextHour = sanitize(raw, MAX_CLOCK_HOUR);
-    const nextMinute =
-      nextHour === "24" ? "00" : minuteValue.current;
+    const nextMinute = nextHour === "24" ? "00" : minuteValue.current;
     setParts(nextHour, nextMinute);
     commit(nextHour, nextMinute);
 
@@ -142,51 +140,64 @@ export function TimeInput24({
     commit(currentHour, nextMinute);
   };
 
+  const fieldId = id ?? (name ? `${name}-hour` : undefined);
+
   return (
     <div
       dir="ltr"
       role="group"
       aria-label={ariaLabel}
-      className="inline-flex items-center gap-0.5 rounded-xl border border-ink-300 bg-card px-1.5 py-1 shadow-sm transition focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-500/10"
+      className="inline-flex items-end gap-1.5"
     >
       {name ? (
         <input type="hidden" name={name} value={normalize(value)} />
       ) : null}
-      <input
-        id={id}
-        type="text"
-        inputMode="numeric"
-        autoComplete="off"
-        pattern="[0-9۰-۹٠-٩]*"
-        maxLength={2}
-        value={toPersianDigits(hour)}
-        placeholder="۰۰"
-        disabled={disabled}
-        aria-label={`${ariaLabel} — ساعت (۰ تا ۲۴)`}
-        onChange={(event) => changeHour(event.target.value)}
-        onFocus={(event) => event.currentTarget.select()}
-        onBlur={(event) => blurHour(event.target.value)}
-        className={inputClass}
-      />
-      <span aria-hidden="true" className="text-sm font-bold text-ink-500">
+      <label className="flex flex-col items-center gap-1">
+        <span className="text-[0.625rem] font-semibold text-ink-500">ساعت</span>
+        <input
+          id={fieldId}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          pattern="[0-9۰-۹٠-٩]*"
+          maxLength={2}
+          value={toPersianDigits(hour)}
+          placeholder="۰۰"
+          disabled={disabled}
+          aria-label={`${ariaLabel} — ساعت (۰ تا ۲۴)`}
+          onChange={(event) => changeHour(event.target.value)}
+          onFocus={(event) => event.currentTarget.select()}
+          onBlur={(event) => blurHour(event.target.value)}
+          className={inputClass}
+        />
+      </label>
+      <span
+        aria-hidden="true"
+        className="flex h-11 items-center text-lg font-black text-ink-400"
+      >
         :
       </span>
-      <input
-        ref={minuteRef}
-        type="text"
-        inputMode="numeric"
-        autoComplete="off"
-        pattern="[0-9۰-۹٠-٩]*"
-        maxLength={2}
-        value={toPersianDigits(minute)}
-        placeholder="۰۰"
-        disabled={disabled || hour === "24"}
-        aria-label={`${ariaLabel} — دقیقه (۰ تا ۵۹)`}
-        onChange={(event) => changeMinute(event.target.value)}
-        onFocus={(event) => event.currentTarget.select()}
-        onBlur={(event) => blurMinute(event.target.value)}
-        className={inputClass}
-      />
+      <label className="flex flex-col items-center gap-1">
+        <span className="text-[0.625rem] font-semibold text-ink-500">
+          دقیقه
+        </span>
+        <input
+          ref={minuteRef}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          pattern="[0-9۰-۹٠-٩]*"
+          maxLength={2}
+          value={toPersianDigits(minute)}
+          placeholder="۰۰"
+          disabled={disabled || hour === "24"}
+          aria-label={`${ariaLabel} — دقیقه (۰ تا ۵۹)`}
+          onChange={(event) => changeMinute(event.target.value)}
+          onFocus={(event) => event.currentTarget.select()}
+          onBlur={(event) => blurMinute(event.target.value)}
+          className={inputClass}
+        />
+      </label>
     </div>
   );
 }

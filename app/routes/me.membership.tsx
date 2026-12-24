@@ -21,9 +21,11 @@ import {
 } from "~/.server/services/registrations";
 import { parseReceiptFile } from "~/.server/services/receipts";
 import { listTicketsForStudent } from "~/.server/services/support-tickets";
+import { getStudentNotifications } from "~/.server/services/notifications";
 import { clientIp } from "~/.server/session";
 import { consumeRateLimit } from "~/.server/realtime/rate-limit";
 import { registrationRequestSchema } from "~/shared/schemas";
+import { toAsciiDigits, toPersianDigits } from "~/shared/persian";
 import { todayLocalDate, formatJalali } from "~/shared/date";
 import {
   membershipEndDateText,
@@ -31,11 +33,11 @@ import {
   membershipState,
 } from "~/shared/membership";
 import { REQUEST_KIND_LABEL, REQUEST_STATUS_META } from "~/shared/registration";
-import { toPersianDigits } from "~/shared/persian";
 import { SEAT_HALLS, SEAT_SLOTS, hallForSeat } from "~/shared/seat-layout";
 import { MAX_RECEIPT_BYTES, MAX_SEAT_NUMBER } from "~/shared/constants";
 import type {
   ActionResult,
+  AppNotification,
   RegistrationRequestListItem,
   RegistrationRequestStatus,
 } from "~/shared/types";
@@ -49,6 +51,7 @@ import {
   EmptyState,
   Field,
   Input,
+  NumericInput,
   PageHeader,
   Progress,
   Steps,
@@ -82,12 +85,14 @@ const SEAT_NOT_ALLOWED_MESSAGE = "شما مجاز به انتخاب این صن�
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireStudent(request);
   const settings = await getSettings();
-  const [membership, takenSeats, requests, supportTickets] = await Promise.all([
-    getMembership(user.studentId),
-    getTakenSeats(user.studentId),
-    listRegistrationRequests({ studentId: user.studentId }),
-    listTicketsForStudent(user.studentId),
-  ]);
+  const [membership, takenSeats, requests, supportTickets, notifications] =
+    await Promise.all([
+      getMembership(user.studentId),
+      getTakenSeats(user.studentId),
+      listRegistrationRequests({ studentId: user.studentId }),
+      listTicketsForStudent(user.studentId),
+      getStudentNotifications(user.studentId),
+    ]);
   const today = todayLocalDate(settings.timezone);
   return {
     user,
@@ -95,6 +100,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     takenSeats,
     requests,
     supportTickets,
+    notifications,
     pending: requests.find((row) => row.status === "pending") ?? null,
     today,
     timezone: settings.timezone,
@@ -236,6 +242,7 @@ export function MembershipPage({
     takenSeats,
     requests,
     supportTickets,
+    notifications,
     pending,
     today,
     disabledHalls,
@@ -290,6 +297,9 @@ export function MembershipPage({
     }
     if (changed) setSearchParams(next, { replace: true });
   }, [newPayment, welcome, searchParams, setSearchParams]);
+  const [requestedSupportTicketId, setRequestedSupportTicketId] = useState<
+    string | null
+  >(null);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [submitted, setSubmitted] = useState<{
@@ -311,6 +321,18 @@ export function MembershipPage({
   const hallName = seatNo
     ? (SEAT_HALLS.find((hall) => hall.id === hallForSeat(seatNo))?.name ?? null)
     : null;
+
+  // The standalone /apply page keeps the member on the renewal screen, so a
+  // ticket notification opens the floating support widget instead of
+  // navigating to /me/support (which would redirect back to /apply).
+  function handleNotificationSelect(item: AppNotification): boolean {
+    if (!item.href.startsWith("/me/support?ticket=")) return false;
+    const query = item.href.split("?")[1] ?? "";
+    const ticketId = new URLSearchParams(query).get("ticket");
+    if (!ticketId) return false;
+    setRequestedSupportTicketId(ticketId);
+    return true;
+  }
 
   function refreshStatus() {
     pendingBeforeRefresh.current = pending?.id ?? null;
@@ -893,19 +915,21 @@ export function MembershipPage({
                             : undefined)
                       }
                     >
-                      <Input
+                      <NumericInput
                         id="seatNo"
                         name="seatNo"
-                        type="number"
-                        min={1}
-                        max={MAX_SEAT_NUMBER}
-                        dir="ltr"
-                        className="text-left tabular"
+                        maxLength={4}
                         value={seatNo ?? ""}
                         onChange={(event) => {
-                          const value = Number(event.target.value);
+                          const raw = toAsciiDigits(event.target.value).replace(
+                            /\D/g,
+                            "",
+                          );
+                          const value = Number(raw);
                           setSeatNo(
-                            Number.isFinite(value) && value > 0 ? value : null,
+                            raw !== "" && Number.isFinite(value) && value > 0
+                              ? value
+                              : null,
                           );
                           setClientError(null);
                         }}
@@ -1113,6 +1137,9 @@ export function MembershipPage({
   return standalone ? (
     <AuthLayout
       aside={false}
+      notifications={notifications}
+      notificationKey={`student:${user.studentId}`}
+      onNotificationSelect={handleNotificationSelect}
       account={{
         name: `${user.firstName} ${user.lastName}`,
         role: "student",
@@ -1126,7 +1153,12 @@ export function MembershipPage({
     >
       {content}
       {mobileLogout}
-      <SupportWidget tickets={supportTickets} action="/apply" />
+      <SupportWidget
+        tickets={supportTickets}
+        action="/apply"
+        requestedTicketId={requestedSupportTicketId}
+        onRequestedTicketHandled={() => setRequestedSupportTicketId(null)}
+      />
     </AuthLayout>
   ) : (
     content

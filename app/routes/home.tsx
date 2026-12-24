@@ -23,11 +23,7 @@ import { Icon, type IconName } from "~/components/icons";
 import { Badge, buttonClass, Card, Carousel, cn } from "~/components/ui";
 import { MessageBanners } from "~/components/message-banners";
 import { AnimatedNumber } from "~/components/animated-number";
-import {
-  FillButton,
-  HeroIntro,
-  TextSwap,
-} from "~/components/animations";
+import { FillButton, HeroIntro, TextSwap } from "~/components/animations";
 import { campIntroBoxWidthClass } from "~/shared/camp-intro";
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -106,7 +102,9 @@ function HomeSectionHeader({
         </div>
       </div>
       {action ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {action}
+        </div>
       ) : null}
     </div>
   );
@@ -165,15 +163,19 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
   const statusMeta =
     live.status === "live"
-      ? { label: "به‌روزرسانی زنده", tone: "green" as const, dot: "bg-cypress-soft" }
+      ? {
+          label: "به‌روزرسانی زنده",
+          tone: "green" as const,
+          dot: "bg-cypress-soft",
+        }
       : live.status === "connecting"
-        ? { label: "در حال اتصال", tone: "amber" as const, dot: "bg-warning-300" }
+        ? {
+            label: "در حال اتصال",
+            tone: "amber" as const,
+            dot: "bg-warning-300",
+          }
         : { label: "اتصال مجدد…", tone: "slate" as const, dot: "bg-navy-200" };
-  const statusOptions = [
-    "به‌روزرسانی زنده",
-    "در حال اتصال",
-    "اتصال مجدد…",
-  ];
+  const statusOptions = ["به‌روزرسانی زنده", "در حال اتصال", "اتصال مجدد…"];
 
   const activeHalls = SEAT_HALLS.filter(
     (hall) => (hallCounts[hall.id] ?? 0) > 0,
@@ -193,8 +195,19 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           className="sarv-stars pointer-events-none absolute inset-0 opacity-[0.05]"
         />
         <div className="relative mx-auto flex min-w-0 flex-nowrap items-center gap-2 px-3 py-2.5 sm:max-w-[96rem] sm:gap-3 sm:px-5">
-          <BrandLogo compact smallText light className="sm:hidden" imgClassName="h-11" />
-          <BrandLogo light subtitle={campName} className="hidden sm:flex" imgClassName="h-14" />
+          <BrandLogo
+            compact
+            smallText
+            light
+            className="sm:hidden"
+            imgClassName="h-11"
+          />
+          <BrandLogo
+            light
+            subtitle={campName}
+            className="hidden sm:flex"
+            imgClassName="h-14"
+          />
           <div className="ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
             {user ? (
               <UserMenu
@@ -351,9 +364,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             />
           </div>
 
-          {/* Desktop hero: assembles in sequence with a pointer spotlight. */}
+          {/* Desktop hero: assembles in sequence without a pointer spotlight. */}
           <div className="hidden lg:block">
             <HeroIntro
+              spotlight={false}
               className="px-10! py-12!"
               eyebrow={
                 <div className="flex flex-wrap items-center justify-center gap-3">
@@ -455,7 +469,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               icon="users"
               action={
                 <>
-                  <Badge tone="slate">{toPersianDigits(live.rows.length)} نفر</Badge>
+                  <Badge tone="slate">
+                    {toPersianDigits(live.rows.length)} نفر
+                  </Badge>
                   <Badge tone={statusMeta.tone} dot>
                     {statusMeta.label}
                   </Badge>
@@ -567,7 +583,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             ) : null}
           </Card>
         ) : null}
-
       </main>
     </div>
   );

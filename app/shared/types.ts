@@ -273,11 +273,31 @@ export type MembershipSnapshot = {
 export type SupportTicketStatus = "open" | "waiting" | "done";
 export type SupportSenderRole = "student" | "admin";
 
+export type SupportTicketAttachment = {
+  id: string;
+  name: string;
+  mime: string;
+  size: number;
+};
+
+export type SupportAttachmentUpload = {
+  name: string;
+  mime: string;
+  data: string;
+};
+
 export type SupportTicketMessage = {
   id: string;
   senderRole: SupportSenderRole;
   senderName: string;
   body: string;
+  createdAt: string;
+  attachments: SupportTicketAttachment[];
+};
+
+export type SupportTicketStatusEvent = {
+  id: string;
+  type: "closed" | "reopened";
   createdAt: string;
 };
 
@@ -297,6 +317,7 @@ export type SupportTicket = {
   studentReadAt: string | null;
   adminReadAt: string | null;
   messages: SupportTicketMessage[];
+  statusEvents: SupportTicketStatusEvent[];
 };
 
 export type AppNotificationIcon =

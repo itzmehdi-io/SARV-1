@@ -9,6 +9,7 @@ export default [
   route("pass/:token", "routes/pass.$token.tsx"),
   route("log", "routes/log.tsx"),
   route("design", "routes/design.tsx"),
+  route("support/attachments/:id", "routes/support.attachments.$id.ts"),
 
   route("me", "routes/me.tsx", [
     index("routes/me.dashboard.tsx"),
@@ -50,6 +51,10 @@ export default [
   route("api/me/punch", "routes/api.me.punch.ts"),
   route("api/admin/export", "routes/api.admin.export.ts"),
   route("api/admin/scan", "routes/api.admin.scan.ts"),
+  route(
+    "api/admin/attendance-session",
+    "routes/api.admin.attendance-session.ts",
+  ),
 
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

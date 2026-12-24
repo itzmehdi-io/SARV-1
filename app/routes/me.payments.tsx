@@ -107,10 +107,6 @@ export default function StudentPayments({ loaderData }: Route.ComponentProps) {
           </ul>
         )}
       </Card>
-
-      <p className="mt-4 text-[0.625rem] leading-5 text-ink-500">
-        در صورت مشاهده اختلاف در مبالغ، با مدیر کمپ تماس بگیرید.
-      </p>
     </div>
   );
 }

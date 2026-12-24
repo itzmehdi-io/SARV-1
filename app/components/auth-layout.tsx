@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
-import type { AdminMessage } from "~/shared/types";
+import { Link } from "react-router";
+import type { AdminMessage, AppNotification } from "~/shared/types";
 import { BrandLogo } from "./shell";
 import { Icon } from "./icons";
 import { Banner } from "./ui/banner";
+import { NotificationInbox } from "./ui/notification-inbox";
 import { UserMenu } from "./user-menu";
 import { GuestAuthButtons } from "./guest-auth-buttons";
 
@@ -17,11 +19,20 @@ export function AuthLayout({
   aside = true,
   account = null,
   messages = [],
+  notifications = [],
+  notificationKey,
+  onNotificationSelect,
 }: {
   children: ReactNode;
   wide?: boolean;
   aside?: boolean;
   messages?: AdminMessage[];
+  /** Header bell items for signed-in screens outside the portal shell. */
+  notifications?: AppNotification[];
+  /** Per-account key shared with the portal notification inbox. */
+  notificationKey?: string;
+  /** Handle a notification click in place; return true to keep the page. */
+  onNotificationSelect?: (item: AppNotification) => boolean;
   /**
    * Set on screens a signed-in member can still reach (e.g. the pending
    * registration step). The header then shows the account dropdown with the
@@ -39,13 +50,29 @@ export function AuthLayout({
       <main className="min-h-screen bg-ink-100 px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-8">
         <div className="mx-auto w-full max-w-[96rem]">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-            <BrandLogo compact imgClassName="h-11 sm:h-12" />
+            <Link
+              to="/"
+              aria-label="صفحه اصلی"
+              prefetch="intent"
+              className="min-w-0 rounded-lg transition-opacity hover:opacity-90"
+            >
+              <BrandLogo compact imgClassName="h-11 sm:h-12" />
+            </Link>
             {account ? (
-              <UserMenu
-                role={account.role ?? "student"}
-                name={account.name}
-                meta={account.meta}
-              />
+              <div className="flex items-center gap-2">
+                <NotificationInbox
+                  items={notifications}
+                  storageKey={
+                    notificationKey ?? `${account.role}:${account.name}`
+                  }
+                  onSelect={onNotificationSelect}
+                />
+                <UserMenu
+                  role={account.role ?? "student"}
+                  name={account.name}
+                  meta={account.meta}
+                />
+              </div>
             ) : (
               <GuestAuthButtons />
             )}

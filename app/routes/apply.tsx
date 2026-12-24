@@ -84,14 +84,18 @@ async function handleSupportAction(request: Request) {
       return fail("اطلاعات تیکت معتبر نیست.", zodFieldErrors(parsed.error));
     }
     const { createTicket } = await import("~/.server/services/support-tickets");
-    await createTicket({
+    const ticketId = await createTicket({
       student: user,
       category: parsed.data.category,
       subject: parsed.data.subject,
       body: parsed.data.body,
       ip,
     });
-    return ok("تیکت شما ارسال شد.");
+    return {
+      ok: true as const,
+      message: "تیکت شما ارسال شد.",
+      data: { ticketId },
+    };
   }
 
   const parsed = supportTicketReplySchema.safeParse(body);
@@ -102,6 +106,7 @@ async function handleSupportAction(request: Request) {
   const result = await replyToTicket({
     ticketId: parsed.data.ticketId,
     body: parsed.data.body,
+    attachments: parsed.data.attachments,
     student: user,
     ip,
   });

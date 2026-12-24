@@ -1,14 +1,15 @@
 import type { Route } from "./+types/login";
 import { Link, redirect } from "react-router";
-import { normalizeNationalId } from "~/shared/persian";
+import { normalizeNationalId, toAsciiDigits } from "~/shared/persian";
 import { loginSchema } from "~/shared/schemas";
 import { env } from "~/.server/env";
-import { DUMMY_PASSWORD_HASH, hashPassword, needsRehash, verifyPassword } from "~/.server/password";
 import {
-  clientIp,
-  createSession,
-  getSessionUser,
-} from "~/.server/session";
+  DUMMY_PASSWORD_HASH,
+  hashPassword,
+  needsRehash,
+  verifyPassword,
+} from "~/.server/password";
+import { clientIp, createSession, getSessionUser } from "~/.server/session";
 import {
   consumeRateLimit,
   resetRateLimit,
@@ -82,7 +83,17 @@ export async function action({ request }: Route.ActionArgs) {
   const url = new URL(request.url);
   const { username, password } = parsed.data;
   const normalized = normalizeNationalId(username);
-  const lower = username.toLowerCase();
+  const lower = toAsciiDigits(username).toLowerCase();
+  // Default member passwords are national IDs stored as ASCII; accept a
+  // Persian/Arabic-digit password that maps to the same digits.
+  const verifyPasswordDigits = async (hash: string): Promise<string | null> => {
+    if (await verifyPassword(password, hash)) return password;
+    const ascii = toAsciiDigits(password);
+    if (ascii !== password && (await verifyPassword(ascii, hash))) {
+      return ascii;
+    }
+    return null;
+  };
   const next = safeNext(
     typeof body.next === "string" ? body.next : url.searchParams.get("next"),
   );
@@ -126,24 +137,20 @@ export async function action({ request }: Route.ActionArgs) {
     }>();
 
   if (admin) {
-    const passwordOk = await verifyPassword(password, admin.password_hash);
-    if (!admin.is_active || !passwordOk) {
+    const matched = await verifyPasswordDigits(admin.password_hash);
+    if (!admin.is_active || !matched) {
       return fail("نام کاربری یا رمز عبور اشتباه است.");
     }
     const session = await createSession("admin", admin.id, request);
-    await env.DB.prepare(
-      "UPDATE admins SET last_login_at = ? WHERE id = ?",
-    )
+    await env.DB.prepare("UPDATE admins SET last_login_at = ? WHERE id = ?")
       .bind(new Date().toISOString(), admin.id)
       .run();
     if (needsRehash(admin.password_hash)) {
       // Upgrade a legacy/weaker hash now that the plaintext is at hand. A
       // failure here must not block an otherwise valid login.
       try {
-        await env.DB.prepare(
-          "UPDATE admins SET password_hash = ? WHERE id = ?",
-        )
-          .bind(await hashPassword(password), admin.id)
+        await env.DB.prepare("UPDATE admins SET password_hash = ? WHERE id = ?")
+          .bind(await hashPassword(matched), admin.id)
           .run();
       } catch (error) {
         console.error("admin password rehash failed", error);
@@ -171,8 +178,8 @@ export async function action({ request }: Route.ActionArgs) {
     await verifyPassword(password, DUMMY_PASSWORD_HASH);
     return fail("نام کاربری یا رمز عبور اشتباه است.");
   }
-  const passwordOk = await verifyPassword(password, student.password_hash);
-  if (!passwordOk) {
+  const matched = await verifyPasswordDigits(student.password_hash);
+  if (!matched) {
     return fail("نام کاربری یا رمز عبور اشتباه است.");
   }
   if (!student.is_active) {
@@ -192,7 +199,7 @@ export async function action({ request }: Route.ActionArgs) {
       await env.DB.prepare(
         "UPDATE student_accounts SET password_hash = ? WHERE student_id = ?",
       )
-        .bind(await hashPassword(password), student.id)
+        .bind(await hashPassword(matched), student.id)
         .run();
     } catch (error) {
       console.error("student password rehash failed", error);
@@ -256,9 +263,7 @@ export default function LoginPage({ loaderData }: Route.ComponentProps) {
             ورود به حساب کاربری
           </h1>
         </div>
-        <p className="mt-1.5 text-[0.8125rem] leading-6 text-ink-500">
-
-        </p>
+        <p className="mt-1.5 text-[0.8125rem] leading-6 text-ink-500"></p>
       </div>
 
       {intent === "entry" || intent === "exit" ? (
@@ -269,7 +274,12 @@ export default function LoginPage({ loaderData }: Route.ComponentProps) {
       ) : null}
 
       {result && !result.ok ? (
-        <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
+        <Toast
+          key={toastKey(result)}
+          tone="error"
+          position="bottom-left"
+          autoHideMs={7000}
+        >
           {result.error}
         </Toast>
       ) : null}
@@ -278,7 +288,9 @@ export default function LoginPage({ loaderData }: Route.ComponentProps) {
         <Field
           label="نام کاربری / کد ملی"
           htmlFor="username"
-          error={result && !result.ok ? result.fieldErrors?.username : undefined}
+          error={
+            result && !result.ok ? result.fieldErrors?.username : undefined
+          }
         >
           <div className="relative">
             <Input
@@ -301,7 +313,9 @@ export default function LoginPage({ loaderData }: Route.ComponentProps) {
         <Field
           label="رمز عبور"
           htmlFor="password"
-          error={result && !result.ok ? result.fieldErrors?.password : undefined}
+          error={
+            result && !result.ok ? result.fieldErrors?.password : undefined
+          }
           hint="رمز عبور پیش‌فرض، همان کد ملی است."
         >
           <div className="relative">
@@ -328,13 +342,20 @@ export default function LoginPage({ loaderData }: Route.ComponentProps) {
           </div>
         </Field>
 
-        <RippleButton type="submit" className="mt-2 w-full" size="lg" loading={busy}>
+        <RippleButton
+          type="submit"
+          className="mt-2 w-full"
+          size="lg"
+          loading={busy}
+        >
           ورود به سامانه
         </RippleButton>
       </form>
 
       <div className="mt-6 flex items-center justify-center gap-2 border-t border-ink-100 pt-4 text-[0.6875rem]">
-        <span className="font-medium text-ink-500">حساب کاربری ندارید؟ همین حالا ثبت نام کنید</span>
+        <span className="font-medium text-ink-500">
+          حساب کاربری ندارید؟ همین حالا ثبت نام کنید
+        </span>
         <FillButton asChild variant="outline" size="sm">
           <Link to="/register">
             <Icon name="user" className="h-3.5 w-3.5" />

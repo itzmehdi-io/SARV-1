@@ -115,6 +115,7 @@ export async function action({ request }: Route.ActionArgs) {
     const result = await replyToTicket({
       ticketId: parsed.data.ticketId,
       body: parsed.data.body,
+      attachments: parsed.data.attachments,
       admin,
       ip,
     });

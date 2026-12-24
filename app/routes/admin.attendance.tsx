@@ -75,6 +75,10 @@ import { Icon } from "~/components/icons";
 import { DangerHoverButton } from "~/components/animations";
 import { useMorphPanelIn } from "~/components/animations/morph";
 import { JalaliDatePicker } from "~/components/jalali-date-picker";
+import {
+  AttendanceTimePanel,
+  type AttendanceTimeMode,
+} from "~/components/attendance-time-panel";
 import { TimeInput24 } from "~/components/time-input-24";
 import { isRowNavigationClick } from "~/lib/row-click";
 import { formatMinutes } from "~/lib/format";
@@ -278,6 +282,7 @@ export default function AdminAttendance({
   const [createOpen, setCreateOpen] = useState(Boolean(presetStudentId));
   const [exitRowId, setExitRowId] = useState<string | null>(presetExitId);
   const [dateValue, setDateValue] = useState(date);
+  const [searchValue, setSearchValue] = useState(q);
   const approvalFetcher = useFetcher<ActionResult>();
   const navigate = useNavigate();
 
@@ -286,6 +291,11 @@ export default function AdminAttendance({
   useEffect(() => {
     setDateValue(date);
   }, [date]);
+
+  // Keep the search field in step with loader navigations (submit, clear).
+  useEffect(() => {
+    setSearchValue(q);
+  }, [q]);
 
   // Clicking a record row (outside its controls) opens the member page.
   const openRow = (studentId: string) => (event: React.MouseEvent) => {
@@ -329,9 +339,67 @@ export default function AdminAttendance({
       <PageHeader
         title="مدیریت حضور"
         actions={
-          <Button type="button" icon="plus" onClick={() => setCreateOpen(true)}>
-            ثبت دستی حضور
-          </Button>
+          <>
+            <Card
+              className="w-full p-2.5 sm:w-auto sm:max-w-full"
+              data-tour-id="attendance-approval"
+            >
+              <div className="flex items-center justify-between gap-2.5">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span
+                    className={
+                      requireApproval
+                        ? "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-success-50 text-success-700 ring-1 ring-inset ring-success-200"
+                        : "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ink-100 text-ink-500 ring-1 ring-inset ring-ink-200"
+                    }
+                  >
+                    <Icon name="shield" className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 sm:whitespace-nowrap">
+                    <p
+                      className="font-bold leading-4 text-ink-900"
+                      style={{
+                        fontSize:
+                          "clamp(0.6875rem, 0.3vw + 0.55rem, 0.8125rem)",
+                      }}
+                    >
+                      الزام تایید ورود و خروج توسط مدیر
+                    </p>
+                    <p
+                      className="mt-0.5 leading-4 text-ink-500"
+                      style={{
+                        fontSize: "clamp(0.625rem, 0.28vw + 0.48rem, 0.75rem)",
+                      }}
+                    >
+                      {requireApproval
+                        ? "فعال است: ثبت ورود و خروج نیازمند تایید مدیر است."
+                        : "غیرفعال است: ورود و خروج اعضا بلافاصله ثبت و در آمار لحاظ می‌شود."}
+                    </p>
+                  </div>
+                </div>
+                <approvalFetcher.Form method="post" className="shrink-0">
+                  <input type="hidden" name="intent" value="toggle-approval" />
+                  <Button
+                    type="submit"
+                    size="sm"
+                    variant={requireApproval ? "outline" : "success"}
+                    icon={requireApproval ? "x" : "check"}
+                    loading={approvalFetcher.state !== "idle"}
+                    className="gap-1! px-2! text-[0.625rem]!"
+                  >
+                    {requireApproval ? "غیرفعال کردن تایید" : "فعال کردن تایید"}
+                  </Button>
+                </approvalFetcher.Form>
+              </div>
+            </Card>
+            <Button
+              type="button"
+              icon="plus"
+              onClick={() => setCreateOpen(true)}
+            >
+              ثبت دستی حضور
+            </Button>
+          </>
         }
       />
 
@@ -373,46 +441,6 @@ export default function AdminAttendance({
         </Card>
       ) : null}
 
-      <Card
-        className="mb-4 flex flex-wrap items-center justify-between gap-3 p-3.5 max-sm:gap-2 max-sm:[&>div:first-child>span]:hidden"
-        data-tour-id="attendance-approval"
-      >
-        <div className="flex min-w-0 items-start gap-3 max-sm:items-center max-sm:gap-2">
-          <span
-            className={
-              requireApproval
-                ? "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-success-50 text-success-700 ring-1 ring-inset ring-success-200"
-                : "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-ink-100 text-ink-500 ring-1 ring-inset ring-ink-200"
-            }
-          >
-            <Icon name="shield" className="h-4.5 w-4.5" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-xs font-bold text-ink-900 max-sm:truncate max-sm:text-[0.6875rem]">
-              الزام تایید ورود و خروج توسط مدیر
-            </p>
-            <p className="mt-0.5 hidden text-[0.6875rem] leading-5 text-ink-500 sm:block">
-              {requireApproval
-                ? "فعال است: ثبت ورود و خروج نیازمند تایید مدیر است."
-                : "غیرفعال است: ورود و خروج اعضا بلافاصله ثبت و در آمار لحاظ می‌شود."}
-            </p>
-          </div>
-        </div>
-        <approvalFetcher.Form method="post">
-          <input type="hidden" name="intent" value="toggle-approval" />
-          <Button
-            type="submit"
-            size="sm"
-            variant={requireApproval ? "outline" : "success"}
-            icon={requireApproval ? "x" : "check"}
-            loading={approvalFetcher.state !== "idle"}
-            className="max-sm:gap-1! max-sm:px-2! max-sm:text-[0.625rem]!"
-          >
-            {requireApproval ? "غیرفعال کردن تایید" : "فعال کردن تایید"}
-          </Button>
-        </approvalFetcher.Form>
-      </Card>
-
       <Card className="mb-4 overflow-hidden">
         {/* Mobile: search on top, then «نمایش / امروز / پاک‌سازی» sharing the
             row width evenly — the date field stays in the DOM (its hidden
@@ -437,10 +465,10 @@ export default function AdminAttendance({
           >
             <div className="relative">
               <Input
-                key={q}
                 id="attendance-search"
                 name="q"
-                defaultValue={q}
+                value={searchValue}
+                onChange={(event) => setSearchValue(event.target.value)}
                 placeholder="نام، کد ملی یا صندلی"
                 className="pl-10"
               />
@@ -468,7 +496,8 @@ export default function AdminAttendance({
             امروز
           </Link>
           <Link
-            to={queryFor({ date: dateValue })}
+            to={queryFor({ date: dateValue, q: undefined })}
+            onClick={() => setSearchValue("")}
             className={buttonClass({
               variant: "ghost",
               className:
@@ -708,6 +737,7 @@ export default function AdminAttendance({
         students={students}
         date={date}
         today={today}
+        timeZone={timeZone}
         presetStudentId={presetStudentId}
       />
 
@@ -1245,12 +1275,31 @@ function RowMenu({
   );
 }
 
+type AttendanceDayRow = {
+  id: string;
+  slot: number;
+  entryTime: string;
+  exitTime: string | null;
+  entryStatus: "approved" | "pending";
+  exitStatus: "approved" | "pending" | null;
+};
+
+type AttendanceDayLookup =
+  | {
+      ok: true;
+      studentId: string;
+      date: string;
+      rows: AttendanceDayRow[];
+    }
+  | { ok: false; error: string; studentId?: string; date?: string };
+
 function CreateAttendanceModal({
   open,
   onClose,
   students,
   date,
   today,
+  timeZone,
   presetStudentId,
 }: {
   open: boolean;
@@ -1263,25 +1312,87 @@ function CreateAttendanceModal({
   }>;
   date: string;
   today: string;
+  timeZone: string;
   presetStudentId?: string | null;
 }) {
   const fetcher = useFetcher<ActionResult>();
+  const lookupFetcher = useFetcher<AttendanceDayLookup>();
   const [dateValue, setDateValue] = useState(date);
   const [studentId, setStudentId] = useState(presetStudentId ?? "");
-  const [entryTime, setEntryTime] = useState("08:00");
+  const [mode, setMode] = useState<AttendanceTimeMode>("now");
+  const [entryTime, setEntryTime] = useState("");
   const [exitTime, setExitTime] = useState("");
+  const [currentTime, setCurrentTime] = useState("");
+  const [entryCreated, setEntryCreated] = useState(false);
+  const [reentry, setReentry] = useState(false);
   const busy = fetcher.state !== "idle";
   const [result, setResult] = useState<ActionResult | null>(null);
   const awaiting = useRef(false);
   const baseline = useRef<ActionResult | undefined>(undefined);
+  const pendingIntent = useRef<"create" | "update" | null>(null);
+  const previousSelection = useRef("");
+
+  const safeClose = () => {
+    if (busy) return;
+    onClose();
+  };
 
   useEffect(() => {
     if (!open) return;
+    const now = localTimeString(new Date(), timeZone);
     setDateValue(date);
     setStudentId(presetStudentId ?? "");
+    setMode("now");
+    setEntryTime(now);
+    setExitTime(now);
+    setCurrentTime(now);
+    setEntryCreated(false);
+    setReentry(false);
     setResult(null);
     awaiting.current = false;
-  }, [open, date, presetStudentId]);
+    pendingIntent.current = null;
+    previousSelection.current = "";
+  }, [open, date, presetStudentId, timeZone]);
+
+  const lookupQuery =
+    open && studentId && dateValue
+      ? `/api/admin/attendance-session?studentId=${encodeURIComponent(studentId)}&date=${encodeURIComponent(dateValue)}`
+      : null;
+
+  useEffect(() => {
+    if (!lookupQuery) return;
+    lookupFetcher.load(lookupQuery);
+    // Only reload when the selected member or date changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lookupQuery]);
+
+  // The "now" preview follows the clock while the dialog is open.
+  useEffect(() => {
+    if (!open || mode !== "now") return;
+    const tick = () => setCurrentTime(localTimeString(new Date(), timeZone));
+    tick();
+    const timer = window.setInterval(tick, 15_000);
+    return () => window.clearInterval(timer);
+  }, [open, mode, timeZone]);
+
+  const selectionKey =
+    open && studentId && dateValue ? `${studentId}|${dateValue}` : "";
+
+  useEffect(() => {
+    if (!open || !selectionKey) return;
+    if (previousSelection.current === selectionKey) return;
+    previousSelection.current = selectionKey;
+    const now = localTimeString(new Date(), timeZone);
+    setMode("now");
+    setEntryTime(now);
+    setExitTime(now);
+    setCurrentTime(now);
+    setEntryCreated(false);
+    setReentry(false);
+    setResult(null);
+    awaiting.current = false;
+    pendingIntent.current = null;
+  }, [open, selectionKey, timeZone]);
 
   useEffect(() => {
     if (!awaiting.current) return;
@@ -1289,110 +1400,300 @@ function CreateAttendanceModal({
     if (fetcher.state !== "idle" || !data || data === baseline.current) return;
     awaiting.current = false;
     setResult(data);
-    if (data.ok) onClose();
-  }, [fetcher.state, fetcher.data, onClose]);
+    const intent = pendingIntent.current;
+    pendingIntent.current = null;
+    if (!data.ok) return;
+    if (intent === "create") {
+      // Keep the dialog open so the admin can continue straight to the exit
+      // form with the newly recorded entry.
+      setEntryCreated(true);
+      if (lookupQuery) lookupFetcher.load(lookupQuery);
+    } else {
+      onClose();
+    }
+  }, [fetcher.state, fetcher.data, onClose, lookupQuery]);
+
+  const rawLookup = lookupFetcher.data;
+  const lookupData =
+    rawLookup &&
+    rawLookup.ok &&
+    rawLookup.studentId === studentId &&
+    rawLookup.date === dateValue
+      ? rawLookup
+      : null;
+  const lookupError =
+    rawLookup &&
+    !rawLookup.ok &&
+    rawLookup.studentId === studentId &&
+    rawLookup.date === dateValue
+      ? rawLookup.error
+      : null;
+  const rows = lookupData?.rows ?? [];
+  const sortedRows = [...rows].sort((a, b) => b.slot - a.slot);
+  const openRow =
+    sortedRows.find((row) => !row.exitTime && row.entryStatus !== "pending") ??
+    null;
+  const pendingEntry =
+    sortedRows.find((row) => !row.exitTime && row.entryStatus === "pending") ??
+    null;
+  const completedRow =
+    !openRow && !pendingEntry && sortedRows.length > 0 ? sortedRows[0] : null;
+  const canReenter = Boolean(
+    completedRow &&
+      completedRow.slot === 1 &&
+      !rows.some((row) => row.slot === 2),
+  );
+
+  let view:
+    | "idle"
+    | "loading"
+    | "error"
+    | "entry"
+    | "exit"
+    | "created"
+    | "pending"
+    | "complete" = "idle";
+  if (!studentId) view = "idle";
+  else if (lookupError) view = "error";
+  else if (!lookupData || (lookupFetcher.state !== "idle" && !entryCreated))
+    view = "loading";
+  else if (entryCreated) view = "created";
+  else if (openRow) view = "exit";
+  else if (pendingEntry) view = "pending";
+  else if (completedRow && !reentry) view = "complete";
+  else view = "entry";
+
+  const createdEntryTime = openRow?.entryTime ?? null;
+
+  function startReentry() {
+    const now = localTimeString(new Date(), timeZone);
+    setReentry(true);
+    setMode("now");
+    setEntryTime(now);
+    setCurrentTime(now);
+    setResult(null);
+  }
+
+  function proceedToExit() {
+    const now = localTimeString(new Date(), timeZone);
+    setEntryCreated(false);
+    setMode("now");
+    setExitTime(now);
+    setCurrentTime(now);
+    setResult(null);
+    if (lookupQuery) lookupFetcher.load(lookupQuery);
+  }
+
+  function submit() {
+    if (busy) return;
+    if (!lookupData) return;
+    if (view === "entry") {
+      if (mode === "manual" && !entryTime.trim()) {
+        setResult({ ok: false, error: "ساعت ورود را وارد کنید." });
+        return;
+      }
+      awaiting.current = true;
+      pendingIntent.current = "create";
+      baseline.current = fetcher.data;
+      setResult(null);
+      fetcher.submit(
+        {
+          intent: "create",
+          studentId,
+          date: dateValue,
+          entryTime: mode === "now" ? "" : entryTime,
+          exitTime: "",
+        },
+        { method: "post" },
+      );
+      return;
+    }
+    if (view === "exit" && openRow) {
+      if (mode === "manual" && !exitTime.trim()) {
+        setResult({ ok: false, error: "ساعت خروج را وارد کنید." });
+        return;
+      }
+      awaiting.current = true;
+      pendingIntent.current = "update";
+      baseline.current = fetcher.data;
+      setResult(null);
+      if (mode === "now") {
+        fetcher.submit(
+          {
+            intent: "update",
+            id: openRow.id,
+            entryTime: openRow.entryTime,
+            exitTime: "",
+            exitNow: "1",
+          },
+          { method: "post" },
+        );
+      } else {
+        fetcher.submit(
+          {
+            intent: "update",
+            id: openRow.id,
+            entryTime: openRow.entryTime,
+            exitTime: exitTime.trim(),
+          },
+          { method: "post" },
+        );
+      }
+    }
+  }
+
+  const canSubmit = view === "entry" || view === "exit";
 
   return (
     <Modal
       open={open}
-      onClose={onClose}
-      title="ثبت حضور"
+      onClose={safeClose}
+      busy={busy}
+      title="ثبت دستی حضور"
+      description={formatJalali(dateValue, "weekday")}
       footer={
         <>
-          <DangerHoverButton type="button" onClick={onClose}>
-            انصراف
+          <DangerHoverButton type="button" onClick={safeClose} disabled={busy}>
+            {entryCreated ? "بستن" : "انصراف"}
           </DangerHoverButton>
-          <Button
-            type="submit"
-            form="attendance-form"
-            loading={busy}
-            icon="check"
-          >
-            ثبت
-          </Button>
+          {canSubmit ? (
+            <Button
+              type="button"
+              icon={view === "exit" ? "logout" : "check"}
+              loading={busy}
+              onClick={submit}
+            >
+              {view === "exit" ? "ثبت خروج" : "ثبت حضور"}
+            </Button>
+          ) : null}
         </>
       }
     >
-      <fetcher.Form
-        id="attendance-form"
-        method="post"
-        className="space-y-3.5"
-        onSubmit={() => {
-          awaiting.current = true;
-          baseline.current = fetcher.data;
-          setResult(null);
-        }}
-      >
-        <input type="hidden" name="intent" value="create" />
-        <Field label="عضو" htmlFor="att-student" required>
-          <Combobox
-            id="att-student"
-            name="studentId"
-            options={students.map((student) => ({
-              value: student.id,
-              label: `${student.firstName} ${student.lastName} — صندلی ${toPersianDigits(student.seatNo)}`,
-            }))}
-            value={studentId}
-            onChange={setStudentId}
-            placeholder="جست‌وجوی نام عضو…"
-            emptyText="عضوی پیدا نشد"
-            strict
-            required
-          />
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
+      <div className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-[1fr_11rem]">
+          <Field label="عضو" htmlFor="att-student" required>
+            <Combobox
+              id="att-student"
+              options={students.map((student) => ({
+                value: student.id,
+                label: `${student.firstName} ${student.lastName} — صندلی ${toPersianDigits(student.seatNo)}`,
+              }))}
+              value={studentId}
+              onChange={setStudentId}
+              placeholder="جست‌وجوی نام عضو…"
+              emptyText="عضوی پیدا نشد"
+              strict
+              required
+              disabled={busy}
+            />
+          </Field>
           <Field label="تاریخ" required>
             <JalaliDatePicker
               value={dateValue}
               onChange={setDateValue}
-              name="date"
               today={today}
             />
           </Field>
-          <Field label="ساعت ورود" htmlFor="att-entry" required>
-            <TimeInput24
-              id="att-entry"
-              name="entryTime"
-              value={entryTime}
-              onChange={setEntryTime}
-              ariaLabel="ساعت ورود"
-            />
-          </Field>
-          <Field
-            label="ساعت خروج"
-            htmlFor="att-exit"
-            hint={exitTime ? "برای حذف خروج، «پاک کردن» را بزنید" : "اختیاری"}
-          >
-            {exitTime ? (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <TimeInput24
-                  id="att-exit"
-                  name="exitTime"
-                  value={exitTime}
-                  onChange={setExitTime}
-                  ariaLabel="ساعت خروج"
-                />
-                <DangerHoverButton
-                  type="button"
-                  size="xs"
-                  onClick={() => setExitTime("")}
-                >
-                  پاک کردن
-                </DangerHoverButton>
-              </div>
-            ) : (
+        </div>
+
+        {view === "idle" ? (
+          <div className="rounded-xl border border-dashed border-ink-200 bg-ink-50/50 px-4 py-6 text-center text-xs leading-6 text-ink-500">
+            ابتدا عضو را جست‌وجو و انتخاب کنید
+          </div>
+        ) : view === "loading" ? (
+          <div className="flex items-center justify-center gap-2 rounded-xl border border-ink-200 bg-ink-50/50 px-4 py-6 text-xs text-ink-500">
+            <Spinner className="h-4 w-4" />
+            در حال بررسی وضعیت حضور عضو…
+          </div>
+        ) : view === "error" ? (
+          <Alert tone="error">{lookupError}</Alert>
+        ) : view === "created" ? (
+          <>
+            <Alert tone="success" title="ورود ثبت شد">
+              {result?.ok && result.message
+                ? result.message
+                : "حضور دستی ثبت شد."}
+              {createdEntryTime ? (
+                <>
+                  {" "}
+                  ساعت ورود:{" "}
+                  <span className="font-bold tabular">
+                    {toPersianDigits(createdEntryTime)}
+                  </span>
+                </>
+              ) : null}
+            </Alert>
+            <Button
+              type="button"
+              icon="logout"
+              variant="success"
+              className="w-full"
+              onClick={proceedToExit}
+            >
+              ثبت خروج
+            </Button>
+            <p className="text-center text-[0.625rem] leading-5 text-ink-500"></p>
+          </>
+        ) : view === "exit" && openRow ? (
+          <AttendanceTimePanel
+            isExit
+            recordedEntryTime={openRow.entryTime}
+            mode={mode}
+            onModeChange={setMode}
+            currentTime={currentTime}
+            entryTime={entryTime}
+            onEntryTimeChange={setEntryTime}
+            exitTime={exitTime}
+            onExitTimeChange={setExitTime}
+            idPrefix="manual-attendance"
+          />
+        ) : view === "pending" ? (
+          <Alert tone="warning" title="در انتظار تایید">
+            درخواست ثبت این عضو در انتظار تایید است؛ پس از بررسی در بخش «در
+            انتظار تایید» می‌توانید خروج را ثبت کنید.
+          </Alert>
+        ) : view === "complete" && completedRow ? (
+          <>
+            <Alert tone="success" title="حضور این عضو کامل ثبت شده است">
+              ساعت ورود:{" "}
+              <span className="font-bold tabular">
+                {toPersianDigits(completedRow.entryTime)}
+              </span>
+              {" — "}
+              ساعت خروج:{" "}
+              <span className="font-bold tabular">
+                {completedRow.exitTime
+                  ? toPersianDigits(completedRow.exitTime)
+                  : "—"}
+              </span>
+            </Alert>
+            {canReenter ? (
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
                 icon="plus"
-                onClick={() => setExitTime("00:00")}
+                className="w-full"
+                onClick={startReentry}
               >
-                افزودن خروج
+                ثبت ورود مجدد
               </Button>
-            )}
-          </Field>
-        </div>
+            ) : null}
+          </>
+        ) : (
+          <AttendanceTimePanel
+            isExit={false}
+            mode={mode}
+            onModeChange={setMode}
+            currentTime={currentTime}
+            entryTime={entryTime}
+            onEntryTimeChange={setEntryTime}
+            exitTime={exitTime}
+            onExitTimeChange={setExitTime}
+            allowOptionalExit={false}
+            idPrefix="manual-attendance"
+          />
+        )}
+
         {result && !result.ok ? (
           <Toast
             key={toastKey(result)}
@@ -1403,7 +1704,7 @@ function CreateAttendanceModal({
             {result.error}
           </Toast>
         ) : null}
-      </fetcher.Form>
+      </div>
     </Modal>
   );
 }

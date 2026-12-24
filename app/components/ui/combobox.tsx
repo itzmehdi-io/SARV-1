@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Icon } from "../icons";
+import { normalizeSearchText } from "~/shared/persian";
 import { cn } from "./cn";
 import { controlClass } from "./field";
 import { Portal, useDismissable, useFloatingPosition } from "./overlay";
@@ -34,14 +35,23 @@ export interface ComboboxProps {
 
 type NormalizedOption = { value: string; label: string };
 
-/** Arabic ي/ك, alef-madda, ZWNJ and spaces don't break a match: «علي اباد» finds «علی‌آباد». */
+/** Arabic ي/ك, alef-madda, ZWNJ, spaces and Persian/Arabic digits don't break a match:
+ *  «علي اباد» finds «علی‌آباد» and «158» finds «صندلی ۱۵۸». */
 function fold(value: string) {
-  return value
-    .replace(/ي/g, "ی")
-    .replace(/ى/g, "ی")
-    .replace(/ك/g, "ک")
-    .replace(/[آأإ]/g, "ا")
-    .replace(/[\s‌]+/g, "");
+  return normalizeSearchText(value).replace(/\s+/g, "");
+}
+
+/** Number of original characters covered by a folded prefix, for highlighting. */
+function foldedPrefixLength(label: string, foldedQuery: string) {
+  if (!foldedQuery) return 0;
+  let folded = "";
+  let index = 0;
+  for (const ch of label) {
+    folded += fold(ch);
+    index += ch.length;
+    if (folded.length >= foldedQuery.length) break;
+  }
+  return index;
 }
 
 function normalize(options: readonly ComboboxOption[]): NormalizedOption[] {
@@ -89,16 +99,19 @@ export function Combobox({
   }
 
   const q = query.trim();
+  const foldedQuery = fold(q);
   const filtered = React.useMemo(() => {
-    const f = fold(q);
-    if (!f || q === display) return items;
-    const starts = items.filter((option) => fold(option.label).startsWith(f));
-    const contains = items.filter(
-      (option) =>
-        !fold(option.label).startsWith(f) && fold(option.label).includes(f),
-    );
+    if (!foldedQuery || q === display) return items;
+    const folded = items.map((option) => fold(option.label));
+    const starts: NormalizedOption[] = [];
+    const contains: NormalizedOption[] = [];
+    items.forEach((option, index) => {
+      const label = folded[index];
+      if (label.startsWith(foldedQuery)) starts.push(option);
+      else if (label.includes(foldedQuery)) contains.push(option);
+    });
     return [...starts, ...contains];
-  }, [items, q, display]);
+  }, [items, q, display, foldedQuery]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -262,8 +275,14 @@ export function Combobox({
                 filtered.map((option, optionIndex) => {
                   const active = optionIndex === index;
                   const selectedOption = option.value === value;
+                  const optionFolded = fold(option.label);
                   const prefixMatch =
-                    q && q !== display && option.label.startsWith(q);
+                    Boolean(foldedQuery) &&
+                    q !== display &&
+                    optionFolded.startsWith(foldedQuery);
+                  const prefixLength = prefixMatch
+                    ? foldedPrefixLength(option.label, foldedQuery)
+                    : 0;
                   return (
                     <li
                       key={option.value}
@@ -285,8 +304,10 @@ export function Combobox({
                       <span className="min-w-0 break-words">
                         {prefixMatch ? (
                           <>
-                            <span className="font-semibold">{q}</span>
-                            {option.label.slice(q.length)}
+                            <span className="font-semibold">
+                              {option.label.slice(0, prefixLength)}
+                            </span>
+                            {option.label.slice(prefixLength)}
                           </>
                         ) : (
                           option.label

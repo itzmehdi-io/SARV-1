@@ -7,7 +7,14 @@ export { cn } from "./ui/cn";
 export { buttonClass, Button, LinkButton } from "./ui/button";
 export type { Variant, Size } from "./ui/button";
 export { Card, CardHeader, MobileStatTable, Stat } from "./ui/card";
-export { Field, Input, Select, Textarea, controlClass } from "./ui/field";
+export {
+  Field,
+  Input,
+  NumericInput,
+  Select,
+  Textarea,
+  controlClass,
+} from "./ui/field";
 export { Badge } from "./ui/badge";
 export type { Tone } from "./ui/badge";
 export { Alert } from "./ui/alert";
@@ -28,7 +35,8 @@ export { Banner } from "./ui/banner";
 export type { BannerTone } from "./ui/banner";
 export { PasswordInput, passwordStrength } from "./ui/password-input";
 export { Progress } from "./ui/progress";
-export { ChatMessage, ChatThread } from "./ui/chat-message";
+export { ChatMessage, ChatThread, ChatEventDivider } from "./ui/chat-message";
+export { ChatAttachmentLinks } from "./ui/chat-attachments";
 export { ChatComposer } from "./ui/chat-composer";
 export { Tabs, TabsList, TabsTrigger, TabsContent } from "./ui/tabs";
 export { NotificationInbox } from "./ui/notification-inbox";

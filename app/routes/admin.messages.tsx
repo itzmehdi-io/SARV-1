@@ -1,13 +1,23 @@
 import type { Route } from "./+types/admin.messages";
 import { useEffect, useState } from "react";
 import { Form, useFetcher, useNavigation } from "react-router";
-import { requireAdmin, mutationGuard, adminMutationLimit, fail } from "~/.server/guards";
+import {
+  requireAdmin,
+  mutationGuard,
+  adminMutationLimit,
+  fail,
+} from "~/.server/guards";
 import { clientIp } from "~/.server/session";
 import { listMessageRecipients } from "~/.server/services/students";
 import { getSettings } from "~/.server/services/settings";
 import { formatJalali } from "~/shared/date";
-import { toPersianDigits } from "~/shared/persian";
-import type { ActionResult, AdminMessage, MessageAudience, MessageLabel } from "~/shared/types";
+import { normalizeSearchText, toPersianDigits } from "~/shared/persian";
+import type {
+  ActionResult,
+  AdminMessage,
+  MessageAudience,
+  MessageLabel,
+} from "~/shared/types";
 import {
   Badge,
   Button,
@@ -26,13 +36,21 @@ import {
 import { Icon } from "~/components/icons";
 import { DangerHoverButton } from "~/components/animations";
 
-const LABELS: Array<{ value: MessageLabel; label: string; tone: "red" | "amber" | "green" }> = [
+const LABELS: Array<{
+  value: MessageLabel;
+  label: string;
+  tone: "red" | "amber" | "green";
+}> = [
   { value: "urgent", label: "فوری", tone: "red" },
   { value: "important", label: "مهم", tone: "amber" },
   { value: "normal", label: "عادی", tone: "green" },
 ];
 
-const AUDIENCES: Array<{ value: MessageAudience; label: string; hint: string }> = [
+const AUDIENCES: Array<{
+  value: MessageAudience;
+  label: string;
+  hint: string;
+}> = [
   {
     value: "all",
     label: "صفحه اصلی و اعضا",
@@ -52,7 +70,9 @@ const AUDIENCES: Array<{ value: MessageAudience; label: string; hint: string }> 
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireAdmin(request);
-  const { listMessages, listStudentNames } = await import("~/.server/services/messages");
+  const { listMessages, listStudentNames } = await import(
+    "~/.server/services/messages"
+  );
   const [messages, students, settings] = await Promise.all([
     listMessages(),
     listMessageRecipients(),
@@ -86,7 +106,10 @@ export async function action({ request }: Route.ActionArgs) {
 
   if (intent === "delete") {
     await service.deleteMessage(String(form.get("id") ?? ""), admin, ip);
-    return { ok: true as const, message: "پیام حذف شد." } satisfies ActionResult;
+    return {
+      ok: true as const,
+      message: "پیام حذف شد.",
+    } satisfies ActionResult;
   }
   if (intent === "toggle") {
     await service.setMessageActive(
@@ -95,7 +118,10 @@ export async function action({ request }: Route.ActionArgs) {
       admin,
       ip,
     );
-    return { ok: true as const, message: "وضعیت پیام تغییر کرد." } satisfies ActionResult;
+    return {
+      ok: true as const,
+      message: "وضعیت پیام تغییر کرد.",
+    } satisfies ActionResult;
   }
 
   const body = String(form.get("body") ?? "").trim();
@@ -125,14 +151,20 @@ export async function action({ request }: Route.ActionArgs) {
     return fail("حداقل یک عضو را انتخاب کنید.");
   }
   await service.createMessage({ body, label, audience, userIds, admin, ip });
-  return { ok: true as const, message: "پیام منتشر شد." } satisfies ActionResult;
+  return {
+    ok: true as const,
+    message: "پیام منتشر شد.",
+  } satisfies ActionResult;
 }
 
 export function meta() {
   return [{ title: "پیامها | سرو" }];
 }
 
-export default function AdminMessages({ loaderData, actionData }: Route.ComponentProps) {
+export default function AdminMessages({
+  loaderData,
+  actionData,
+}: Route.ComponentProps) {
   const { messages, students, grades, studentNames } = loaderData;
   const fetcher = useFetcher<ActionResult>();
   const navigation = useNavigation();
@@ -161,10 +193,12 @@ export default function AdminMessages({ loaderData, actionData }: Route.Componen
   }, [actionData]);
 
   const visibleStudents = students.filter((student) => {
-    const q = search.trim();
+    const q = normalizeSearchText(search.trim());
     const matchesQuery =
       !q ||
-      `${student.firstName} ${student.lastName} ${student.seatNo}`.includes(q);
+      normalizeSearchText(
+        `${student.firstName} ${student.lastName} ${student.seatNo} ${toPersianDigits(student.seatNo)}`,
+      ).includes(q);
     const matchesGrade = !gradeFilter || student.grade === gradeFilter;
     return matchesQuery && matchesGrade;
   });
@@ -179,180 +213,206 @@ export default function AdminMessages({ loaderData, actionData }: Route.Componen
 
   return (
     <div>
-      <PageHeader
-        title="ارسال پیام"
-      />
+      <PageHeader title="ارسال پیام" />
 
       {actionData?.ok ? (
-        <Toast key={toastKey(actionData)} tone="success">{actionData.message}</Toast>
+        <Toast key={toastKey(actionData)} tone="success">
+          {actionData.message}
+        </Toast>
       ) : actionData && !actionData.ok ? (
-        <Toast key={toastKey(actionData)} tone="error">{actionData.error}</Toast>
+        <Toast key={toastKey(actionData)} tone="error">
+          {actionData.error}
+        </Toast>
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="flex h-full flex-col overflow-hidden">
-        <CardHeader title="پیام جدید" icon="message" />
-        <Form method="post" className="grid gap-3.5 p-4 sm:p-5">
-          <Field label="متن پیام" htmlFor="message-body" required>
-            <Textarea
-              id="message-body"
-              name="body"
-              rows={3}
-              value={body}
-              onChange={(event) => setBody(event.target.value)}
-              placeholder="متن پیام خود را بنویسید…"
-              required
-            />
-          </Field>
-          <Field label="برچسب پیام" htmlFor="message-label">
-            <Select
-              id="message-label"
-              name="label"
-              value={label}
-              onChange={(event) => setLabel(event.target.value as MessageLabel)}
-            >
-              {LABELS.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="نحوه نمایش" htmlFor="message-audience">
-            <Select
-              id="message-audience"
-              name="audience"
-              value={audience}
-              onChange={(event) => setAudience(event.target.value as MessageAudience)}
-            >
-              {AUDIENCES.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <input type="hidden" name="intent" value="create" />
-          {audience === "users" ? (
-            <Field
-              label="اعضای موردنظر"
-            >
-              {selectedIds.map((id) => (
-                <input key={id} type="hidden" name="userIds" value={id} />
-              ))}
-              <Button
-                type="button"
-                variant="outline"
-                icon="users"
-                onClick={() => setPickerOpen(true)}
-              >
-                {selectedIds.length === 0
-                  ? "انتخاب اعضا"
-                  : `${toPersianDigits(selectedIds.length)} عضو انتخاب شد`}
-              </Button>
-              {selectedIds.length > 0 ? (
-                <RecipientNames
-                  ids={selectedIds}
-                  names={Object.fromEntries(
-                    students.map((student) => [
-                      student.id,
-                      `${student.firstName} ${student.lastName}`.trim(),
-                    ]),
-                  )}
-                  onOpen={() => setPickerOpen(true)}
-                />
-              ) : null}
+          <CardHeader title="پیام جدید" icon="message" />
+          <Form method="post" className="grid gap-3.5 p-4 sm:p-5">
+            <Field label="متن پیام" htmlFor="message-body" required>
+              <Textarea
+                id="message-body"
+                name="body"
+                rows={3}
+                value={body}
+                onChange={(event) => setBody(event.target.value)}
+                placeholder="متن پیام خود را بنویسید…"
+                required
+              />
             </Field>
-          ) : null}
-          <div className="flex justify-end">
-            <Button type="submit" loading={publishing} icon="check">
-              انتشار پیام
-            </Button>
-          </div>
-        </Form>
-      </Card>
-
-      <Card className="flex h-full flex-col overflow-hidden" data-tour-id="messages-list">
-        <CardHeader
-          title="پیامهای منتشرشده"
-          description={`${toPersianDigits(messages.length)} پیام`}
-          icon="list"
-        />
-        {messages.length === 0 ? (
-          <EmptyState
-            fill
-            title="پیامی ثبت نشده است"
-            icon="message"
-            action={
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                icon="message"
-                onClick={() => document.getElementById("message-body")?.focus()}
+            <Field label="برچسب پیام" htmlFor="message-label">
+              <Select
+                id="message-label"
+                name="label"
+                value={label}
+                onChange={(event) =>
+                  setLabel(event.target.value as MessageLabel)
+                }
               >
-                نوشتن اولین پیام
-              </Button>
-            }
-          />
-        ) : (
-          <ul className="divide-y divide-ink-100">
-            {messages.map((message) => (
-              <li key={message.id} className="space-y-2 px-4 py-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="max-w-2xl whitespace-pre-wrap text-xs font-semibold text-ink-800">
-                    {message.body}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge tone={LABELS.find((item) => item.value === message.label)?.tone ?? "green"}>
-                      {LABELS.find((item) => item.value === message.label)?.label ?? "عادی"}
-                    </Badge>
-                    <Badge tone={message.isActive ? "green" : "slate"}>
-                      {message.isActive ? "فعال" : "غیرفعال"}
-                    </Badge>
-                  </div>
-                </div>
-                <p className="text-[0.625rem] text-ink-500">
-                  {AUDIENCES.find((item) => item.value === message.audience)?.label ?? message.audience}
-                  {message.audience === "users"
-                    ? ` • ${toPersianDigits(message.userIds.length)} عضو`
-                    : ""}
-                  {" • "}
-                  {formatJalali(message.createdAt.slice(0, 10))}
-                </p>
-                {message.audience === "users" ? (
+                {LABELS.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="نحوه نمایش" htmlFor="message-audience">
+              <Select
+                id="message-audience"
+                name="audience"
+                value={audience}
+                onChange={(event) =>
+                  setAudience(event.target.value as MessageAudience)
+                }
+              >
+                {AUDIENCES.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <input type="hidden" name="intent" value="create" />
+            {audience === "users" ? (
+              <Field label="اعضای موردنظر">
+                {selectedIds.map((id) => (
+                  <input key={id} type="hidden" name="userIds" value={id} />
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  icon="users"
+                  onClick={() => setPickerOpen(true)}
+                >
+                  {selectedIds.length === 0
+                    ? "انتخاب اعضا"
+                    : `${toPersianDigits(selectedIds.length)} عضو انتخاب شد`}
+                </Button>
+                {selectedIds.length > 0 ? (
                   <RecipientNames
-                    ids={message.userIds}
-                    names={studentNames}
-                    onOpen={() => setRecipientsFor(message)}
+                    ids={selectedIds}
+                    names={Object.fromEntries(
+                      students.map((student) => [
+                        student.id,
+                        `${student.firstName} ${student.lastName}`.trim(),
+                      ]),
+                    )}
+                    onOpen={() => setPickerOpen(true)}
                   />
                 ) : null}
-                <div className="flex flex-wrap gap-2">
-                  <fetcher.Form method="post">
-                    <input type="hidden" name="intent" value="toggle" />
-                    <input type="hidden" name="id" value={message.id} />
-                    <input
-                      type="hidden"
-                      name="active"
-                      value={message.isActive ? "false" : "true"}
+              </Field>
+            ) : null}
+            <div className="flex justify-end">
+              <Button type="submit" loading={publishing} icon="check">
+                انتشار پیام
+              </Button>
+            </div>
+          </Form>
+        </Card>
+
+        <Card
+          className="flex h-full flex-col overflow-hidden"
+          data-tour-id="messages-list"
+        >
+          <CardHeader
+            title="پیامهای منتشرشده"
+            description={`${toPersianDigits(messages.length)} پیام`}
+            icon="list"
+          />
+          {messages.length === 0 ? (
+            <EmptyState
+              fill
+              title="پیامی ثبت نشده است"
+              icon="message"
+              action={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  icon="message"
+                  onClick={() =>
+                    document.getElementById("message-body")?.focus()
+                  }
+                >
+                  نوشتن اولین پیام
+                </Button>
+              }
+            />
+          ) : (
+            <ul className="divide-y divide-ink-100">
+              {messages.map((message) => (
+                <li key={message.id} className="space-y-2 px-4 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="max-w-2xl whitespace-pre-wrap text-xs font-semibold text-ink-800">
+                      {message.body}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge
+                        tone={
+                          LABELS.find((item) => item.value === message.label)
+                            ?.tone ?? "green"
+                        }
+                      >
+                        {LABELS.find((item) => item.value === message.label)
+                          ?.label ?? "عادی"}
+                      </Badge>
+                      <Badge tone={message.isActive ? "green" : "slate"}>
+                        {message.isActive ? "فعال" : "غیرفعال"}
+                      </Badge>
+                    </div>
+                  </div>
+                  <p className="text-[0.625rem] text-ink-500">
+                    {AUDIENCES.find((item) => item.value === message.audience)
+                      ?.label ?? message.audience}
+                    {message.audience === "users"
+                      ? ` • ${toPersianDigits(message.userIds.length)} عضو`
+                      : ""}
+                    {" • "}
+                    {formatJalali(message.createdAt.slice(0, 10))}
+                  </p>
+                  {message.audience === "users" ? (
+                    <RecipientNames
+                      ids={message.userIds}
+                      names={studentNames}
+                      onOpen={() => setRecipientsFor(message)}
                     />
-                    <Button type="submit" size="xs" variant="outline" disabled={sending}>
-                      {message.isActive ? "غیرفعال کردن" : "فعال کردن"}
-                    </Button>
-                  </fetcher.Form>
-                  <fetcher.Form method="post">
-                    <input type="hidden" name="intent" value="delete" />
-                    <input type="hidden" name="id" value={message.id} />
-                    <Button type="submit" size="xs" variant="danger" disabled={sending}>
-                      حذف
-                    </Button>
-                  </fetcher.Form>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+                  ) : null}
+                  <div className="flex flex-wrap gap-2">
+                    <fetcher.Form method="post">
+                      <input type="hidden" name="intent" value="toggle" />
+                      <input type="hidden" name="id" value={message.id} />
+                      <input
+                        type="hidden"
+                        name="active"
+                        value={message.isActive ? "false" : "true"}
+                      />
+                      <Button
+                        type="submit"
+                        size="xs"
+                        variant="outline"
+                        disabled={sending}
+                      >
+                        {message.isActive ? "غیرفعال کردن" : "فعال کردن"}
+                      </Button>
+                    </fetcher.Form>
+                    <fetcher.Form method="post">
+                      <input type="hidden" name="intent" value="delete" />
+                      <input type="hidden" name="id" value={message.id} />
+                      <Button
+                        type="submit"
+                        size="xs"
+                        variant="danger"
+                        disabled={sending}
+                      >
+                        حذف
+                      </Button>
+                    </fetcher.Form>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
       </div>
 
       <Modal
@@ -363,10 +423,17 @@ export default function AdminMessages({ loaderData, actionData }: Route.Componen
         wide
         footer={
           <>
-            <DangerHoverButton type="button" onClick={() => setPickerOpen(false)}>
+            <DangerHoverButton
+              type="button"
+              onClick={() => setPickerOpen(false)}
+            >
               انصراف
             </DangerHoverButton>
-            <Button type="button" onClick={() => setPickerOpen(false)} icon="check">
+            <Button
+              type="button"
+              onClick={() => setPickerOpen(false)}
+              icon="check"
+            >
               تأیید ({toPersianDigits(selectedIds.length)})
             </Button>
           </>
@@ -421,9 +488,7 @@ export default function AdminMessages({ loaderData, actionData }: Route.Componen
                             {student.grade ? ` • ${student.grade}` : ""}
                           </span>
                         </span>
-                        {checked ? (
-                          <Badge tone="green">انتخاب شد</Badge>
-                        ) : null}
+                        {checked ? <Badge tone="green">انتخاب شد</Badge> : null}
                       </label>
                     </li>
                   );
@@ -469,7 +534,9 @@ export default function AdminMessages({ loaderData, actionData }: Route.Componen
             ))}
           </ul>
         ) : (
-          <p className="py-4 text-center text-xs text-ink-500">گیرنده‌ای ثبت نشده است.</p>
+          <p className="py-4 text-center text-xs text-ink-500">
+            گیرنده‌ای ثبت نشده است.
+          </p>
         )}
       </Modal>
     </div>
@@ -501,7 +568,10 @@ function RecipientNames({
       <span className="min-w-0 leading-5">
         <span className="font-semibold text-ink-700">{preview.join("، ")}</span>
         {rest > 0 ? (
-          <span className="font-bold text-brand-700"> + {toPersianDigits(rest)} نفر دیگر</span>
+          <span className="font-bold text-brand-700">
+            {" "}
+            + {toPersianDigits(rest)} نفر دیگر
+          </span>
         ) : null}
       </span>
     </button>

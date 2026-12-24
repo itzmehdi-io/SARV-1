@@ -33,9 +33,17 @@ export function normalizeName(input: string): string {
     .toLowerCase();
 }
 
+/**
+ * Client-side search key: folds Arabic/Persian letters, removes diacritics and
+ * normalizes Persian/Arabic digits to ASCII, matching server-side search.
+ */
+export function normalizeSearchText(input: string): string {
+  return normalizeName(toAsciiDigits(input));
+}
+
 /** LIKE pattern for a user search term: normalized like name_norm, wildcards escaped. */
 export function searchLikePattern(query: string): string {
-  const normalized = normalizeName(toAsciiDigits(query.trim()));
+  const normalized = normalizeSearchText(query.trim());
   return `%${normalized.replace(/[\\%_]/g, "\\$&")}%`;
 }
 

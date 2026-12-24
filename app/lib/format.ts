@@ -1,18 +1,17 @@
 import { formatDurationFa } from "~/shared/date";
-import { toPersianDigits } from "~/shared/persian";
+import { toAsciiDigits, toPersianDigits } from "~/shared/persian";
 
-const moneyFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const moneyFormatter = new Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 0,
+});
 
 export function parseMoney(value: string): number {
-  const normalized = value.replace(/[٬,\s]/g, "").replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)));
+  const normalized = toAsciiDigits(value).replace(/[٬,\s]/g, "");
   return Number(normalized);
 }
 
 export function formatMoneyInput(value: string): string {
-  const digits = value
-    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
-    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
-    .replace(/\D/g, "");
+  const digits = toAsciiDigits(value).replace(/\D/g, "");
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
 
@@ -39,4 +38,14 @@ export function formatPhone(phone: string | null | undefined): string {
 export function formatNationalId(value: string | null | undefined): string {
   if (!value) return "—";
   return toPersianDigits(value);
+}
+
+export function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "۰ بایت";
+  if (bytes < 1024) return `${toPersianDigits(bytes)} بایت`;
+  if (bytes < 1024 * 1024) {
+    return `${toPersianDigits(Math.max(1, Math.round(bytes / 1024)))} کیلوبایت`;
+  }
+  const mb = (bytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, "");
+  return `${toPersianDigits(mb)} مگابایت`;
 }

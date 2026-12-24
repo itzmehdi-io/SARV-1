@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   normalizeName,
   normalizeNationalId,
+  normalizeSearchText,
   searchLikePattern,
   toAsciiDigits,
   toPersianDigits,
@@ -44,6 +45,15 @@ describe("normalizeName", () => {
 describe("searchLikePattern", () => {
   it("wraps the normalized term and converts Persian digits", () => {
     expect(searchLikePattern(" علي ۱۲ ")).toBe("%علی 12%");
+  });
+
+  it("matches Persian-digit labels with ASCII digit queries and vice versa", () => {
+    const label = normalizeSearchText("علی — صندلی ۱۵۸");
+    expect(label.includes(normalizeSearchText("158"))).toBe(true);
+    expect(
+      normalizeSearchText("صندلی 158").includes(normalizeSearchText("۱۵۸")),
+    ).toBe(true);
+    expect(normalizeSearchText("علي ٠١٢")).toBe("علی 012");
   });
 
   it("escapes LIKE wildcards so they match literally", () => {

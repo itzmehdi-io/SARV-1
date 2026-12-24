@@ -12,6 +12,7 @@ import {
   SPRING_SWAP,
 } from "devignerui/motion";
 import { useControllableState } from "devignerui/hooks";
+import { toAsciiDigits } from "~/shared/persian";
 
 const RADIUS = 10;
 /** Nav Notch's track groove: a lit rim, a shaded lip and a hairline border.
@@ -41,7 +42,8 @@ function corners(open: boolean, edge: "start" | "middle" | "end") {
   };
 }
 
-const digits = (raw: string) => raw.replace(/\D/g, "").slice(0, 2);
+const digits = (raw: string) =>
+  toAsciiDigits(raw).replace(/\D/g, "").slice(0, 2);
 
 export interface InlineTimeEditClassNames {
   root?: string;

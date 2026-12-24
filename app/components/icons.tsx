@@ -39,6 +39,7 @@ export type IconName =
   | "spark"
   | "printer"
   | "ticket"
+  | "attachment"
   | "barcode"
   | "qr"
   | "log"
@@ -234,6 +235,9 @@ const paths: Record<IconName, React.ReactNode> = {
       <path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5v2a2.5 2.5 0 0 0 0 5v2a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5v-2a2.5 2.5 0 0 0 0-5v-2z" />
       <path d="M12 9v6" />
     </>
+  ),
+  attachment: (
+    <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
   ),
   barcode: (
     <>

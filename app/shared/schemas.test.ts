@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { WORK_DAYS } from "./constants";
 import {
+  adminCreateSchema,
   attendanceCreateSchema,
   attendanceUpdateSchema,
   punchSchema,
+  registrationRequestSchema,
+  settingsSchema,
+  studentCreateSchema,
 } from "./schemas";
 
 describe("24:00 boundary handling", () => {
@@ -47,5 +52,68 @@ describe("24:00 boundary handling", () => {
         exitNow: true,
       }).success,
     ).toBe(true);
+  });
+});
+
+describe("Persian and Arabic digit normalization in schemas", () => {
+  it("normalizes seat, national ID and phone digits on member creation", () => {
+    const parsed = studentCreateSchema.parse({
+      nationalId: "۰۰۱۲۳۴۵۶۷۸",
+      firstName: "علی",
+      lastName: "رضایی",
+      phone: "۰۹۱۲۳۴۵۶۷۸۹",
+      grade: "",
+      school: "",
+      seatNo: "۱۵۸",
+    });
+    expect(parsed.nationalId).toBe("0012345678");
+    expect(parsed.phone).toBe("09123456789");
+    expect(parsed.seatNo).toBe(158);
+  });
+
+  it("accepts Arabic-Indic digits for registration seat numbers", () => {
+    expect(registrationRequestSchema.parse({ seatNo: "١٥٨" }).seatNo).toBe(158);
+  });
+
+  it("normalizes digits in dates and times", () => {
+    const parsed = attendanceCreateSchema.parse({
+      studentId: "s1",
+      date: "۲۰۲۶-۱۲-۱۸",
+      entryTime: "۰۸:۳۰",
+      exitTime: "١٦:٤٥",
+    });
+    expect(parsed.date).toBe("2026-12-18");
+    expect(parsed.entryTime).toBe("08:30");
+    expect(parsed.exitTime).toBe("16:45");
+  });
+
+  it("normalizes admin usernames and settings day/hour fields", () => {
+    const admin = adminCreateSchema.parse({
+      username: "Admin۱۲۳",
+      displayName: "مدیر",
+      password: "secret1234",
+      confirmPassword: "secret1234",
+    });
+    expect(admin.username).toBe("admin123");
+
+    const workHours = Object.fromEntries(
+      WORK_DAYS.map((day) => [
+        day.key,
+        { enabled: true, start: "۰۸:۰۰", end: "۱۶:۰۰" },
+      ]),
+    );
+    const settings = settingsSchema.parse({
+      campName: "کمپ سرو",
+      timezone: "Asia/Tehran",
+      grades: ["اول"],
+      requireAttendanceApproval: false,
+      studentSessionDays: "۳۰",
+      adminSessionHours: "۲۴",
+      workHours,
+      orgName: "سرو",
+      orgLogo: null,
+    });
+    expect(settings.studentSessionDays).toBe(30);
+    expect(settings.adminSessionHours).toBe(24);
   });
 });

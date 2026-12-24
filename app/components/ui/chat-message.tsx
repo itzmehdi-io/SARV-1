@@ -45,12 +45,14 @@ export function ChatMessage({
 }: ChatMessageProps) {
   if (role === "user") {
     return (
-      <div className={cn("flex items-end justify-start gap-1.5", className)}>
+      <div
+        className={cn(
+          "relative flex items-end justify-start gap-1.5",
+          className,
+        )}
+      >
         <span className="sr-only">شما:</span>
-        <div
-          dir="auto"
-          className="w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-ss-md bg-brand-700 px-4 py-2.5 text-sm leading-7 text-white"
-        >
+        <div className="min-w-0 w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-ss-md bg-brand-700 px-4 py-2.5 text-sm leading-7 text-white">
           {children}
         </div>
         {time ? (
@@ -81,7 +83,7 @@ export function ChatMessage({
               {clock(time)}
             </time>
           ) : null}
-          <div className="w-fit max-w-full whitespace-pre-wrap break-words rounded-2xl rounded-se-md border border-ink-200 bg-ink-50 px-4 py-2.5 text-sm leading-7 text-ink-800">
+          <div className="min-w-0 w-fit max-w-full whitespace-pre-wrap break-words rounded-2xl rounded-se-md border border-ink-200 bg-ink-50 px-4 py-2.5 text-sm leading-7 text-ink-800">
             {children}
           </div>
         </div>
@@ -93,6 +95,37 @@ export function ChatMessage({
           <Icon name="user" className="size-4" />
         </div>
       )}
+    </div>
+  );
+}
+
+/** A centered rule between messages, used for ticket close/reopen events. */
+export function ChatEventDivider({
+  label,
+  time,
+  className,
+}: {
+  label: string;
+  time?: Date;
+  className?: string;
+}) {
+  return (
+    <div
+      role="separator"
+      aria-label={label}
+      className={cn("my-1 flex items-center gap-2.5", className)}
+    >
+      <span aria-hidden="true" className="h-px flex-1 bg-ink-200" />
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-ink-50 px-2.5 py-1 text-[0.6875rem] font-semibold text-ink-600 ring-1 ring-inset ring-ink-200">
+        <Icon name="clock" className="h-3.5 w-3.5 shrink-0" />
+        <span>{label}</span>
+        {time ? (
+          <time dateTime={time.toISOString()} className="text-ink-500 tabular">
+            {clock(time)}
+          </time>
+        ) : null}
+      </span>
+      <span aria-hidden="true" className="h-px flex-1 bg-ink-200" />
     </div>
   );
 }
@@ -142,7 +175,7 @@ export function ChatThread({
       aria-live="polite"
       tabIndex={0}
       className={cn(
-        "flex flex-col gap-4 overflow-y-auto focus-visible:outline-none",
+        "relative flex flex-col gap-4 overflow-x-hidden overflow-y-auto focus-visible:outline-none",
         className,
       )}
       {...props}

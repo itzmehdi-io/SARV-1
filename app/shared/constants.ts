@@ -106,6 +106,10 @@ export const ALLOWED_RECEIPT_TYPES = [
   "image/webp",
 ] as const;
 
+/** Hard limit for support chat attachments (raw bytes, before base64). */
+export const MAX_SUPPORT_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+export const MAX_SUPPORT_ATTACHMENTS = 5;
+
 /** Categories a member can pick when opening a support ticket. */
 export const SUPPORT_TICKET_CATEGORIES = [
   "حسابداری",

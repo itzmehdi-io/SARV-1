@@ -13,12 +13,14 @@ import {
   type SupportTicketCategory,
 } from "~/shared/constants";
 import { formatJalali } from "~/shared/date";
-import { toPersianDigits } from "~/shared/persian";
+import { normalizeSearchText, toPersianDigits } from "~/shared/persian";
 import {
   Badge,
   Button,
   Card,
+  ChatAttachmentLinks,
   ChatComposer,
+  ChatEventDivider,
   ChatMessage,
   ChatThread,
   Combobox,
@@ -37,6 +39,8 @@ import {
 } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { DangerHoverButton } from "~/components/animations";
+import { useSupportAttachments } from "~/hooks/use-support-attachments";
+import { buildSupportTimeline } from "~/lib/support-timeline";
 
 const STATUS_META: Record<
   "student" | "admin",
@@ -46,8 +50,10 @@ const STATUS_META: Record<
   >
 > = {
   student: {
-    open: { label: "در انتظار پاسخ", tone: "brand" },
-    waiting: { label: "پاسخ داده شد", tone: "amber" },
+    open: { label: "در انتظار پاسخ ادمین", tone: "brand" },
+    // `waiting` means support has replied and the ball is back in the member's
+    // court; opening the ticket clears the unread badge but keeps that state.
+    waiting: { label: "در انتظار پاسخ شما", tone: "amber" },
     done: { label: "بسته‌شده", tone: "slate" },
   },
   admin: {
@@ -104,9 +110,19 @@ export function SupportDesk({
   const readFetcher = useFetcher<ActionResult>();
   const revalidator = useRevalidator();
   const busy = fetcher.state !== "idle";
+  const {
+    files: pendingAttachments,
+    busy: attachmentBusy,
+    error: attachmentError,
+    addFile: addAttachment,
+    removeFile: removeAttachment,
+    clear: clearAttachments,
+    buildPayloads,
+  } = useSupportAttachments();
   const [query, setQuery] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
   const [newStudentId, setNewStudentId] = useState("");
   const [newSubject, setNewSubject] = useState("");
@@ -116,6 +132,7 @@ export function SupportDesk({
   const [newBody, setNewBody] = useState("");
   const handled = useRef<ActionResult | null>(null);
   const handledRead = useRef<ActionResult | null>(null);
+  const readAttemptRef = useRef<string | null>(null);
   const handledParam = useRef<string | null>(null);
   const [searchParams] = useSearchParams();
   const ticketParam = searchParams.get("ticket");
@@ -127,6 +144,7 @@ export function SupportDesk({
     handled.current = data;
     if (data.ok) {
       setDraft("");
+      clearAttachments();
       if (newOpen) {
         setNewOpen(false);
         setNewSubject("");
@@ -135,7 +153,7 @@ export function SupportDesk({
         setActiveId(null);
       }
     }
-  }, [fetcher.data, newOpen]);
+  }, [fetcher.data, newOpen, clearAttachments]);
 
   // Reading a ticket clears its unread badge in the nav; revalidate the
   // route tree so the shell receives the updated count.
@@ -147,17 +165,9 @@ export function SupportDesk({
   }, [readFetcher.data, revalidator]);
 
   function openTicket(ticketId: string) {
-    // Opening a ticket only views it; it stays unread until the reader
-    // explicitly marks it read or sends a message.
     if (activeId === ticketId) return;
+    clearAttachments();
     setActiveId(ticketId);
-  }
-
-  function markRead(ticketId: string) {
-    readFetcher.submit(
-      { intent: "read", ticketId },
-      { method: "post", encType: "application/json" },
-    );
   }
 
   // A notification link can point straight at a ticket (?ticket=<id>).
@@ -165,23 +175,45 @@ export function SupportDesk({
     if (!ticketParam || ticketParam === handledParam.current) return;
     handledParam.current = ticketParam;
     if (!tickets.some((ticket) => ticket.id === ticketParam)) return;
+    clearAttachments();
     setActiveId(ticketParam);
-  }, [ticketParam, tickets]);
+  }, [ticketParam, tickets, clearAttachments]);
 
   const filtered = tickets.filter((ticket) => {
-    const q = query.trim();
+    const q = normalizeSearchText(query.trim());
     if (!q) return true;
-    return (
-      ticket.subject.includes(q) ||
-      ticket.category.includes(q) ||
-      ticket.studentName.includes(q) ||
-      toPersianDigits(ticket.code).includes(q) ||
-      `TK-${toPersianDigits(ticket.code)}`.includes(q)
+    const haystack = normalizeSearchText(
+      [
+        ticket.subject,
+        ticket.category,
+        ticket.studentName,
+        String(ticket.code),
+        `TK-${ticket.code}`,
+      ].join(" "),
     );
+    return haystack.includes(q);
   });
   // No ticket is opened by default: the conversation pane stays empty until
   // the viewer picks a ticket from the list.
   const active = tickets.find((ticket) => ticket.id === activeId) ?? null;
+  const activeUnread = active ? isUnread(active, viewerRole) : false;
+
+  // Opening a ticket from the list or a notification link marks it read for
+  // the viewer automatically; there is no separate «خوانده شد» action. This
+  // also covers a reply arriving while the conversation is already open.
+  useEffect(() => {
+    if (!active || !activeUnread) {
+      readAttemptRef.current = null;
+      return;
+    }
+    if (readAttemptRef.current === active.id) return;
+    readAttemptRef.current = active.id;
+    readFetcher.submit(
+      { intent: "read", ticketId: active.id },
+      { method: "post", encType: "application/json" },
+    );
+  }, [active, activeUnread, readFetcher]);
+
   const openCount = tickets.filter((ticket) => ticket.status !== "done").length;
   const openDisplay = openTotal ?? openCount;
   const unreadDisplay =
@@ -189,12 +221,31 @@ export function SupportDesk({
     tickets.filter((ticket) => isUnread(ticket, viewerRole)).length;
   const meta = STATUS_META[viewerRole];
 
-  function sendReply(ticketId: string) {
-    if (!draft.trim() || busy) return;
-    fetcher.submit(
-      { intent: "reply", ticketId, body: draft.trim() },
-      { method: "post", encType: "application/json" },
-    );
+  async function sendReply(ticketId: string) {
+    if (
+      (!draft.trim() && pendingAttachments.length === 0) ||
+      busy ||
+      sending ||
+      attachmentBusy
+    ) {
+      return;
+    }
+    setSending(true);
+    try {
+      const payloads = await buildPayloads();
+      if (!payloads) return;
+      fetcher.submit(
+        {
+          intent: "reply",
+          ticketId,
+          body: draft.trim(),
+          attachments: payloads,
+        },
+        { method: "post", encType: "application/json" },
+      );
+    } finally {
+      setSending(false);
+    }
   }
 
   function setStatus(ticketId: string, status: SupportTicketStatus) {
@@ -233,7 +284,17 @@ export function SupportDesk({
                   >
                     <TabsList aria-label="دسته‌بندی تیکت‌ها">
                       <TabsTrigger value="all">همه</TabsTrigger>
-                      <TabsTrigger value="unread">خوانده نشده</TabsTrigger>
+                      <TabsTrigger value="unread">
+                        <span className="inline-flex items-center gap-1.5">
+                          خوانده نشده
+                          <Badge
+                            tone="amber"
+                            className="px-1.5 py-0 text-[0.625rem] leading-4 tabular"
+                          >
+                            {toPersianDigits(unreadDisplay)}
+                          </Badge>
+                        </span>
+                      </TabsTrigger>
                       {SUPPORT_TICKET_CATEGORIES.map((item) => (
                         <TabsTrigger key={item} value={item}>
                           {item}
@@ -246,9 +307,6 @@ export function SupportDesk({
               <div className="flex flex-wrap items-center gap-1.5">
                 <Badge tone="brand">
                   {toPersianDigits(openDisplay)} تیکت باز
-                </Badge>
-                <Badge tone="amber">
-                  {toPersianDigits(unreadDisplay)} خوانده نشده
                 </Badge>
               </div>
             </div>
@@ -371,25 +429,9 @@ export function SupportDesk({
                   <h3 className="text-sm font-extrabold text-ink-900">
                     {active.subject}
                   </h3>
-                  {isUnread(active, viewerRole) ? (
-                    <>
-                      <Badge tone="amber">خوانده نشده</Badge>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        icon="check"
-                        loading={readFetcher.state !== "idle"}
-                        onClick={() => markRead(active.id)}
-                      >
-                        خوانده شد
-                      </Button>
-                    </>
-                  ) : (
-                    <Badge tone={meta[active.status].tone}>
-                      {meta[active.status].label}
-                    </Badge>
-                  )}
+                  <Badge tone={meta[active.status].tone}>
+                    {meta[active.status].label}
+                  </Badge>
                 </div>
                 <p className="mt-1 text-[0.6875rem] text-ink-500">
                   <span className="font-semibold text-brand-700">
@@ -405,14 +447,26 @@ export function SupportDesk({
               </div>
 
               <ChatThread className="min-h-0 flex-1 p-4 sm:p-5">
-                {active.messages.map((message, index, messages) => {
+                {buildSupportTimeline(active).map((entry) => {
+                  if (entry.kind === "event") {
+                    return (
+                      <ChatEventDivider
+                        key={entry.event.id}
+                        label={
+                          entry.event.type === "closed"
+                            ? "تیکت بسته شد"
+                            : "تیکت مجدداً باز شد"
+                        }
+                        time={new Date(entry.event.createdAt)}
+                      />
+                    );
+                  }
+                  const { message, continuation } = entry;
                   const isOwn =
                     (viewerRole === "admin" &&
                       message.senderRole === "admin") ||
                     (viewerRole === "student" &&
                       message.senderRole === "student");
-                  const continuation =
-                    messages[index - 1]?.senderRole === message.senderRole;
                   return (
                     <ChatMessage
                       key={message.id}
@@ -421,7 +475,16 @@ export function SupportDesk({
                       time={new Date(message.createdAt)}
                       continuation={continuation}
                     >
-                      {message.body}
+                      {message.body ? (
+                        <span dir="auto" className="block">
+                          {message.body}
+                        </span>
+                      ) : null}
+                      <ChatAttachmentLinks
+                        attachments={message.attachments}
+                        tone={isOwn ? "own" : "default"}
+                        className={message.body ? "mt-2" : undefined}
+                      />
                     </ChatMessage>
                   );
                 })}
@@ -446,9 +509,16 @@ export function SupportDesk({
                   <ChatComposer
                     value={draft}
                     onChange={setDraft}
-                    onSend={() => sendReply(active.id)}
-                    disabled={busy}
-                    loading={busy}
+                    onSend={() => {
+                      void sendReply(active.id);
+                    }}
+                    disabled={busy || sending}
+                    loading={busy || sending}
+                    attachments={pendingAttachments}
+                    onAddAttachment={addAttachment}
+                    onRemoveAttachment={removeAttachment}
+                    attachmentBusy={attachmentBusy}
+                    attachmentError={attachmentError}
                   />
                 </div>
               )}

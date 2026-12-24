@@ -1,13 +1,17 @@
 import { env } from "~/.server/env";
 import { DEFAULT_SUPPORT_TICKET_CATEGORY } from "~/shared/constants";
 import { logAudit } from "./audit";
+import { prepareSupportAttachments } from "./support-attachments";
 import type {
   AdminSessionUser,
   StudentSessionUser,
+  SupportAttachmentUpload,
   SupportSenderRole,
   SupportTicket,
+  SupportTicketAttachment,
   SupportTicketMessage,
   SupportTicketStatus,
+  SupportTicketStatusEvent,
 } from "~/shared/types";
 
 type TicketRow = {
@@ -35,6 +39,22 @@ type MessageRow = {
   created_at: string;
 };
 
+type AttachmentRow = {
+  id: string;
+  ticket_id: string;
+  message_id: string;
+  file_name: string;
+  mime: string;
+  size: number;
+};
+
+type StatusEventRow = {
+  id: string;
+  ticket_id: string;
+  event: string;
+  created_at: string;
+};
+
 const TICKET_SELECT = `SELECT t.id, t.code, t.student_id, t.subject, t.category, t.status,
   t.created_at, t.updated_at, t.closed_at,
   t.student_read_at, t.admin_read_at,
@@ -46,17 +66,48 @@ const TICKET_SELECT = `SELECT t.id, t.code, t.student_id, t.subject, t.category,
 async function withMessages(rows: TicketRow[]): Promise<SupportTicket[]> {
   if (rows.length === 0) return [];
   const placeholders = rows.map(() => "?").join(", ");
-  const result = await env.DB.prepare(
-    `SELECT id, ticket_id, sender_role, sender_name, body, created_at
-     FROM support_ticket_messages
-     WHERE ticket_id IN (${placeholders})
-     ORDER BY created_at ASC, rowid ASC`,
-  )
-    .bind(...rows.map((row) => row.id))
-    .all<MessageRow>();
+  const ids = rows.map((row) => row.id);
+  const [messageResult, attachmentResult, eventResult] = await Promise.all([
+    env.DB.prepare(
+      `SELECT id, ticket_id, sender_role, sender_name, body, created_at
+       FROM support_ticket_messages
+       WHERE ticket_id IN (${placeholders})
+       ORDER BY created_at ASC, rowid ASC`,
+    )
+      .bind(...ids)
+      .all<MessageRow>(),
+    env.DB.prepare(
+      `SELECT id, ticket_id, message_id, file_name, mime, size
+       FROM support_ticket_attachments
+       WHERE ticket_id IN (${placeholders})
+       ORDER BY created_at ASC, rowid ASC`,
+    )
+      .bind(...ids)
+      .all<AttachmentRow>(),
+    env.DB.prepare(
+      `SELECT id, ticket_id, event, created_at
+       FROM support_ticket_status_events
+       WHERE ticket_id IN (${placeholders})
+       ORDER BY created_at ASC, rowid ASC`,
+    )
+      .bind(...ids)
+      .all<StatusEventRow>(),
+  ]);
+
+  const attachmentsByMessage = new Map<string, SupportTicketAttachment[]>();
+  for (const row of attachmentResult.results) {
+    const list = attachmentsByMessage.get(row.message_id) ?? [];
+    list.push({
+      id: row.id,
+      name: row.file_name,
+      mime: row.mime,
+      size: row.size,
+    });
+    attachmentsByMessage.set(row.message_id, list);
+  }
 
   const byTicket = new Map<string, SupportTicketMessage[]>();
-  for (const row of result.results) {
+  for (const row of messageResult.results) {
     const list = byTicket.get(row.ticket_id) ?? [];
     list.push({
       id: row.id,
@@ -64,8 +115,20 @@ async function withMessages(rows: TicketRow[]): Promise<SupportTicket[]> {
       senderName: row.sender_name,
       body: row.body,
       createdAt: row.created_at,
+      attachments: attachmentsByMessage.get(row.id) ?? [],
     });
     byTicket.set(row.ticket_id, list);
+  }
+
+  const eventsByTicket = new Map<string, SupportTicketStatusEvent[]>();
+  for (const row of eventResult.results) {
+    const list = eventsByTicket.get(row.ticket_id) ?? [];
+    list.push({
+      id: row.id,
+      type: row.event === "reopened" ? "reopened" : "closed",
+      createdAt: row.created_at,
+    });
+    eventsByTicket.set(row.ticket_id, list);
   }
 
   return rows.map((row) => ({
@@ -83,6 +146,7 @@ async function withMessages(rows: TicketRow[]): Promise<SupportTicket[]> {
     studentReadAt: row.student_read_at,
     adminReadAt: row.admin_read_at,
     messages: byTicket.get(row.id) ?? [],
+    statusEvents: eventsByTicket.get(row.id) ?? [],
   }));
 }
 
@@ -318,6 +382,7 @@ async function getTicket(ticketId: string): Promise<{
 export async function replyToTicket(input: {
   ticketId: string;
   body: string;
+  attachments?: SupportAttachmentUpload[];
   student?: StudentSessionUser;
   admin?: AdminSessionUser;
   ip?: string;
@@ -331,6 +396,13 @@ export async function replyToTicket(input: {
     return { ok: false, error: "این تیکت بسته شده است." };
   }
 
+  const body = input.body.trim();
+  const attachments = prepareSupportAttachments(input.attachments);
+  if (!attachments.ok) return { ok: false, error: attachments.error };
+  if (!body && attachments.data.length === 0) {
+    return { ok: false, error: "متن پیام یا فایل پیوست الزامی است." };
+  }
+
   const role: SupportSenderRole = input.admin ? "admin" : "student";
   const senderName = input.admin
     ? input.admin.displayName
@@ -338,20 +410,29 @@ export async function replyToTicket(input: {
   const senderId = input.admin ? input.admin.adminId : input.student!.studentId;
   const nextStatus: SupportTicketStatus = role === "admin" ? "waiting" : "open";
   const now = new Date().toISOString();
+  const messageId = crypto.randomUUID();
 
   await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO support_ticket_messages
        (id, ticket_id, sender_role, sender_id, sender_name, body, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    ).bind(
-      crypto.randomUUID(),
-      ticket.id,
-      role,
-      senderId,
-      senderName,
-      input.body.trim(),
-      now,
+    ).bind(messageId, ticket.id, role, senderId, senderName, body, now),
+    ...attachments.data.map((attachment) =>
+      env.DB.prepare(
+        `INSERT INTO support_ticket_attachments
+         (id, ticket_id, message_id, file_name, mime, size, data, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(
+        crypto.randomUUID(),
+        ticket.id,
+        messageId,
+        attachment.name,
+        attachment.mime,
+        attachment.size,
+        attachment.data,
+        now,
+      ),
     ),
     input.admin
       ? env.DB.prepare(
@@ -383,22 +464,37 @@ export async function setTicketStatus(input: {
   const ticket = await getTicket(input.ticketId);
   if (!ticket) return false;
   const now = new Date().toISOString();
+  const statusEvent =
+    input.status === "done" && ticket.status !== "done"
+      ? "closed"
+      : input.status !== "done" && ticket.status === "done"
+        ? "reopened"
+        : null;
   // Status changes (closing or reopening) are admin actions on a ticket the
   // admin is already looking at, so they also clear its unread marker.
-  const result = await env.DB.prepare(
-    `UPDATE support_tickets
-     SET status = ?, closed_at = ?, updated_at = ?, admin_read_at = ?
-     WHERE id = ?`,
-  )
-    .bind(
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE support_tickets
+       SET status = ?, closed_at = ?, updated_at = ?, admin_read_at = ?
+       WHERE id = ?`,
+    ).bind(
       input.status,
       input.status === "done" ? now : null,
       now,
       now,
       ticket.id,
-    )
-    .run();
-  if ((result.meta?.changes ?? 0) > 0) {
+    ),
+    ...(statusEvent
+      ? [
+          env.DB.prepare(
+            `INSERT INTO support_ticket_status_events
+             (id, ticket_id, event, created_at)
+             VALUES (?, ?, ?, ?)`,
+          ).bind(crypto.randomUUID(), ticket.id, statusEvent, now),
+        ]
+      : []),
+  ]);
+  if ((results[0]?.meta?.changes ?? 0) > 0) {
     await logAudit({
       actor: input.admin,
       action: "support_ticket.status",

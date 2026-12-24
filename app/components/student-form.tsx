@@ -9,6 +9,7 @@ import {
   CardHeader,
   Field,
   Input,
+  NumericInput,
   Select,
 } from "~/components/ui";
 
@@ -44,11 +45,7 @@ export function StudentForm({
   return (
     <Form method="post" className="space-y-4">
       {error ? (
-        <Alert
-          key={errorKey ?? error}
-          tone="error"
-          className="rounded-xl"
-        >
+        <Alert key={errorKey ?? error} tone="error" className="rounded-xl">
           {error}
         </Alert>
       ) : null}
@@ -56,126 +53,136 @@ export function StudentForm({
       {/* Identity and academic/seat info sit side by side in one row; each
           card falls back to a single field column while it is narrow. */}
       <div className="grid gap-3 lg:grid-cols-2">
-      <Card className="min-w-0 overflow-hidden">
-        <CardHeader
-          title="اطلاعات هویتی"
-          description={
-            mode === "create"
-              ? "نام کاربری و رمز اولیه اعضا همان کد ملی خواهد بود."
-              : ""
-          }
-          icon="user"
-        />
-        {/* Fields sit in two equal columns on phones (at least two boxes per
+        <Card className="min-w-0 overflow-hidden">
+          <CardHeader
+            title="اطلاعات هویتی"
+            description={
+              mode === "create"
+                ? "نام کاربری و رمز اولیه اعضا همان کد ملی خواهد بود."
+                : ""
+            }
+            icon="user"
+          />
+          {/* Fields sit in two equal columns on phones (at least two boxes per
             row); an odd last field spans the full row instead of leaving a
             hole. lg stacks the cards single-column, so the span is skipped
             there. Phone boxes get a slightly shorter input and tighter gap. */}
-        <div className="grid grid-cols-2 gap-3.5 p-4 sm:p-5 lg:grid-cols-1 xl:grid-cols-2 max-lg:[&>*:nth-child(odd):last-child]:col-span-2 xl:[&>*:nth-child(odd):last-child]:col-span-2 max-sm:gap-2.5 max-sm:[&_input]:py-2 max-sm:[&_select]:py-2">
-          <Field label="نام" htmlFor="firstName" required error={fieldErrors?.firstName}>
-            <Input
-              id="firstName"
-              name="firstName"
-              defaultValue={values.firstName}
-              placeholder="مثلاً علی"
-              invalid={Boolean(fieldErrors?.firstName)}
-              required
-            />
-          </Field>
-          <Field label="نام خانوادگی" htmlFor="lastName" required error={fieldErrors?.lastName}>
-            <Input
-              id="lastName"
-              name="lastName"
-              defaultValue={values.lastName}
-              placeholder="مثلاً رضایی"
-              invalid={Boolean(fieldErrors?.lastName)}
-              required
-            />
-          </Field>
-
-          {mode === "create" ? (
+          <div className="grid grid-cols-2 gap-3.5 p-4 sm:p-5 lg:grid-cols-1 xl:grid-cols-2 max-lg:[&>*:nth-child(odd):last-child]:col-span-2 xl:[&>*:nth-child(odd):last-child]:col-span-2 max-sm:gap-2.5 max-sm:[&_input]:py-2 max-sm:[&_select]:py-2">
             <Field
-              label="کد ملی (نام کاربری)"
-              htmlFor="nationalId"
+              label="نام"
+              htmlFor="firstName"
               required
-              error={fieldErrors?.nationalId}
-              hint="۱۰ رقم، بدون خط تیره. عدد فارسی هم پذیرفته می‌شود."
+              error={fieldErrors?.firstName}
             >
               <Input
-                id="nationalId"
-                name="nationalId"
-                defaultValue={values.nationalId ?? ""}
-                placeholder="0012345678"
-                dir="ltr"
-                className="text-left tabular"
-                inputMode="numeric"
-                invalid={Boolean(fieldErrors?.nationalId)}
+                id="firstName"
+                name="firstName"
+                defaultValue={values.firstName}
+                placeholder="مثلاً علی"
+                invalid={Boolean(fieldErrors?.firstName)}
                 required
               />
             </Field>
-          ) : null}
+            <Field
+              label="نام خانوادگی"
+              htmlFor="lastName"
+              required
+              error={fieldErrors?.lastName}
+            >
+              <Input
+                id="lastName"
+                name="lastName"
+                defaultValue={values.lastName}
+                placeholder="مثلاً رضایی"
+                invalid={Boolean(fieldErrors?.lastName)}
+                required
+              />
+            </Field>
 
-          <Field label="شماره تماس" htmlFor="phone" error={fieldErrors?.phone} hint="اختیاری، با ۰۹ شروع شود.">
-            <Input
-              id="phone"
-              name="phone"
-              defaultValue={values.phone}
-              placeholder="09121234567"
-              dir="ltr"
-              className="text-left tabular"
-              inputMode="tel"
-              invalid={Boolean(fieldErrors?.phone)}
-            />
-          </Field>
-        </div>
-      </Card>
+            {mode === "create" ? (
+              <Field
+                label="کد ملی (نام کاربری)"
+                htmlFor="nationalId"
+                required
+                error={fieldErrors?.nationalId}
+                hint="۱۰ رقم، بدون خط تیره. عدد فارسی هم پذیرفته می‌شود."
+              >
+                <NumericInput
+                  id="nationalId"
+                  name="nationalId"
+                  defaultValue={values.nationalId ?? ""}
+                  placeholder="0012345678"
+                  invalid={Boolean(fieldErrors?.nationalId)}
+                  required
+                />
+              </Field>
+            ) : null}
 
-      <Card className="min-w-0 overflow-hidden">
-        <CardHeader title="اطلاعات تحصیلی و صندلی" icon="school" />
-        {/* Fields sit in two equal columns on phones (at least two boxes per
+            <Field
+              label="شماره تماس"
+              htmlFor="phone"
+              error={fieldErrors?.phone}
+              hint="اختیاری، با ۰۹ شروع شود."
+            >
+              <NumericInput
+                id="phone"
+                name="phone"
+                defaultValue={values.phone}
+                placeholder="09121234567"
+                inputMode="tel"
+                invalid={Boolean(fieldErrors?.phone)}
+              />
+            </Field>
+          </div>
+        </Card>
+
+        <Card className="min-w-0 overflow-hidden">
+          <CardHeader title="اطلاعات تحصیلی و صندلی" icon="school" />
+          {/* Fields sit in two equal columns on phones (at least two boxes per
             row); an odd last field spans the full row instead of leaving a
             hole. lg stacks the cards single-column, so the span is skipped
             there. Phone boxes get a slightly shorter input and tighter gap. */}
-        <div className="grid grid-cols-2 gap-3.5 p-4 sm:p-5 lg:grid-cols-1 xl:grid-cols-2 max-lg:[&>*:nth-child(odd):last-child]:col-span-2 xl:[&>*:nth-child(odd):last-child]:col-span-2 max-sm:gap-2.5 max-sm:[&_input]:py-2 max-sm:[&_select]:py-2">
-          <Field label="پایه تحصیلی" htmlFor="grade" error={fieldErrors?.grade}>
-            <Select id="grade" name="grade" defaultValue={values.grade}>
-              <option value="">انتخاب نشده</option>
-              {settings.grades.map((grade) => (
-                <option key={grade} value={grade}>
-                  {grade}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          <div className="grid grid-cols-2 gap-3.5 p-4 sm:p-5 lg:grid-cols-1 xl:grid-cols-2 max-lg:[&>*:nth-child(odd):last-child]:col-span-2 xl:[&>*:nth-child(odd):last-child]:col-span-2 max-sm:gap-2.5 max-sm:[&_input]:py-2 max-sm:[&_select]:py-2">
+            <Field
+              label="پایه تحصیلی"
+              htmlFor="grade"
+              error={fieldErrors?.grade}
+            >
+              <Select id="grade" name="grade" defaultValue={values.grade}>
+                <option value="">انتخاب نشده</option>
+                {settings.grades.map((grade) => (
+                  <option key={grade} value={grade}>
+                    {grade}
+                  </option>
+                ))}
+              </Select>
+            </Field>
 
-          <Field label="مدرسه" htmlFor="school" error={fieldErrors?.school}>
-            <SchoolInput
-              defaultValue={values.school}
-              invalid={Boolean(fieldErrors?.school)}
-            />
-          </Field>
+            <Field label="مدرسه" htmlFor="school" error={fieldErrors?.school}>
+              <SchoolInput
+                defaultValue={values.school}
+                invalid={Boolean(fieldErrors?.school)}
+              />
+            </Field>
 
-          <Field
-            label="شماره صندلی"
-            htmlFor="seatNo"
-            required
-            error={fieldErrors?.seatNo}
-            hint="بین اعضای فعال باید یکتا باشد."
-          >
-            <Input
-              id="seatNo"
-              name="seatNo"
-              defaultValue={values.seatNo === "0" ? "" : values.seatNo}
-              placeholder="12"
-              dir="ltr"
-              type="number"
-              min={1}
-              className="text-left tabular"
-              invalid={Boolean(fieldErrors?.seatNo)}
+            <Field
+              label="شماره صندلی"
+              htmlFor="seatNo"
               required
-            />
-          </Field>
-        </div>
-      </Card>
+              error={fieldErrors?.seatNo}
+              hint="بین اعضای فعال باید یکتا باشد."
+            >
+              <NumericInput
+                id="seatNo"
+                name="seatNo"
+                defaultValue={values.seatNo === "0" ? "" : values.seatNo}
+                placeholder="12"
+                invalid={Boolean(fieldErrors?.seatNo)}
+                required
+              />
+            </Field>
+          </div>
+        </Card>
       </div>
 
       <div className="flex flex-wrap items-center justify-end gap-2">

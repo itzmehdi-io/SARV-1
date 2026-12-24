@@ -1,11 +1,23 @@
 import type { Route } from "./+types/me.attendance";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher, useSearchParams } from "react-router";
-import { requireStudent, mutationGuard, fail, readJson } from "~/.server/guards";
-import { getTodayForStudent, punchStudent } from "~/.server/services/attendance";
+import {
+  requireStudent,
+  mutationGuard,
+  fail,
+  readJson,
+} from "~/.server/guards";
+import {
+  getTodayForStudent,
+  punchStudent,
+} from "~/.server/services/attendance";
 import { getSettings } from "~/.server/services/settings";
 import { punchSchema } from "~/shared/schemas";
-import type { AttendanceState, ActionResult, PunchAction } from "~/shared/types";
+import type {
+  AttendanceState,
+  ActionResult,
+  PunchAction,
+} from "~/shared/types";
 import { formatJalali, formatClockFa, localTimeString } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
 import {
@@ -89,7 +101,9 @@ function currentTimeInZone(timeZone: string): string {
   return localTimeString(new Date(), timeZone);
 }
 
-export default function StudentAttendance({ loaderData }: Route.ComponentProps) {
+export default function StudentAttendance({
+  loaderData,
+}: Route.ComponentProps) {
   const { today } = loaderData;
   const fetcher = useFetcher<PunchResponse>();
   const [params, setParams] = useSearchParams();
@@ -192,7 +206,10 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
 
     const chosenMinutes = clockToMinutes(chosen);
     const compareWith = (value: string | null, message: string) => {
-      if (value && chosenMinutes <= clockToMinutes(localTimeString(value, timeZone))) {
+      if (
+        value &&
+        chosenMinutes <= clockToMinutes(localTimeString(value, timeZone))
+      ) {
         return message;
       }
       return null;
@@ -284,8 +301,8 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
 
       {state.completed && !state.pendingAction ? (
         <Alert tone="info" className="mb-4">
-          تعداد دفعات مجاز شما برای ثبت ورود یا خروج در این روز به پایان
-          رسیده است.
+          تعداد دفعات مجاز شما برای ثبت ورود یا خروج در این روز به پایان رسیده
+          است.
         </Alert>
       ) : null}
 
@@ -395,7 +412,6 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
           setError(null);
         }}
         title={`ثبت ${actionLabel}`}
-        description={`مرحله بعد: ${actionLabel} — ${formatJalali(today.date, "weekday")}`}
         footer={
           <>
             <DangerHoverButton
@@ -418,20 +434,13 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
         }
       >
         <div className="space-y-4">
-          {workDay.enabled ? (
-            <Alert tone="info">
-              ثبت با «زمان فعلی» و «ورود دستی زمان» فقط داخل بازه ساعت کاری (
-              {toPersianDigits(workDay.start)} تا {toPersianDigits(workDay.end)})
-              ممکن است.
-            </Alert>
-          ) : (
-            <Alert tone="warning">
-              امروز روز فعال کمپ نیست و ثبت ورود و خروج بسته است.
-            </Alert>
-          )}
-
           {error ? (
-            <Toast key={`punch-error-${error.id}`} tone="error" position="bottom-left" autoHideMs={7000}>
+            <Toast
+              key={`punch-error-${error.id}`}
+              tone="error"
+              position="bottom-left"
+              autoHideMs={7000}
+            >
               {error.text}
             </Toast>
           ) : null}
@@ -457,7 +466,9 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
                   : "rounded-xl border border-ink-200 bg-card px-3 py-3 text-center hover:border-brand-300 disabled:cursor-not-allowed disabled:opacity-50"
               }
             >
-              <span className="block text-xs font-bold text-ink-800">زمان فعلی</span>
+              <span className="block text-xs font-bold text-ink-800">
+                زمان فعلی
+              </span>
               <span className="mt-1 block text-sm font-extrabold text-brand-700 tabular">
                 {toPersianDigits(nowTime)}
               </span>
@@ -482,7 +493,9 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
                   : "rounded-lg border border-ink-200 bg-card px-3 py-3 text-center hover:border-brand-300 disabled:cursor-not-allowed disabled:opacity-50"
               }
             >
-              <span className="block text-xs font-bold text-ink-800">ورود دستی زمان</span>
+              <span className="block text-xs font-bold text-ink-800">
+                ورود دستی زمان
+              </span>
               <span className="mt-1 block text-[0.6875rem] text-ink-500">
                 انتخاب ساعت ۲۴ ساعته
               </span>
@@ -520,32 +533,17 @@ export default function StudentAttendance({ loaderData }: Route.ComponentProps) 
             </div>
           )}
 
-          <div className="rounded-xl border border-ink-100 bg-card px-3 py-2 text-[0.6875rem] text-ink-500">
-            {modalAction === "exit1" || modalAction === "exit2" ? (
-              <span>
-                ساعت {actionLabel} باید بعد از{" "}
-                {modalAction === "exit1"
-                  ? state.entry1
-                    ? `ورود ${formatClockFa(state.entry1, timeZone)}`
-                    : "ورود"
-                  : state.entry2
-                    ? `ورود ${formatClockFa(state.entry2, timeZone)}`
-                    : "ورود"}
-                {" "}باشد.
-              </span>
-            ) : modalAction === "entry2" ? (
-              <span>
-                ساعت ورود مجدد باید بعد از خروج{" "}
-                {formatClockFa(state.exit1, timeZone)} باشد.
-              </span>
-            ) : (
-              <span>
-                {manual
-                  ? "زمان دستی باید داخل بازه ساعت کاری امروز باشد و نباید بعد از زمان فعلی باشد."
-                  : "زمان ثبت باید داخل بازه ساعت کاری امروز باشد."}
-              </span>
-            )}
-          </div>
+          {workDay.enabled ? (
+            <Alert tone="info">
+              ثبت با «زمان فعلی» و «ورود دستی زمان» فقط داخل بازه ساعت کاری (
+              {toPersianDigits(workDay.start)} تا {toPersianDigits(workDay.end)}
+              ) ممکن است.
+            </Alert>
+          ) : (
+            <Alert tone="warning">
+              امروز روز فعال کمپ نیست و ثبت ورود و خروج بسته است.
+            </Alert>
+          )}
         </div>
       </Modal>
     </div>

@@ -9,6 +9,7 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from "react";
+import { toAsciiDigits } from "~/shared/persian";
 import { cn } from "./cn";
 
 export function Field({
@@ -87,7 +88,11 @@ export function Field({
       </label>
       {control}
       {error ? (
-        <p id={errorId} role="alert" className="text-[0.6875rem] font-medium text-danger-600">
+        <p
+          id={errorId}
+          role="alert"
+          className="text-[0.6875rem] font-medium text-danger-600"
+        >
           {error}
         </p>
       ) : hint ? (
@@ -117,6 +122,32 @@ export const Input = forwardRef<
       )}
       aria-invalid={invalid || undefined}
       {...props}
+    />
+  );
+});
+
+/** Text input for whole numbers: accepts Persian/Arabic digits and stores ASCII. */
+export const NumericInput = forwardRef<
+  HTMLInputElement,
+  InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }
+>(function NumericInput({ className, invalid, onChange, ...props }, ref) {
+  return (
+    <Input
+      ref={ref}
+      dir="ltr"
+      inputMode="numeric"
+      autoComplete="off"
+      {...props}
+      type="text"
+      className={cn("text-left tabular", className)}
+      invalid={invalid}
+      onChange={(event) => {
+        const next = toAsciiDigits(event.currentTarget.value);
+        if (next !== event.currentTarget.value) {
+          event.currentTarget.value = next;
+        }
+        onChange?.(event);
+      }}
     />
   );
 });
@@ -155,7 +186,12 @@ export const Textarea = forwardRef<
   return (
     <textarea
       ref={ref}
-      className={cn(controlClass, "min-h-24 resize-y", invalid && "border-danger-500", className)}
+      className={cn(
+        controlClass,
+        "min-h-24 resize-y",
+        invalid && "border-danger-500",
+        className,
+      )}
       aria-invalid={invalid || undefined}
       {...props}
     />

@@ -13,6 +13,68 @@ import { Tabs, TabsList, TabsTrigger } from "./tabs";
 const BUCKETS = ["امروز", "دیروز", "قدیمی‌تر"] as const;
 type Bucket = (typeof BUCKETS)[number];
 
+function loadReadIds(key: string): string[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? "[]");
+    if (Array.isArray(saved)) {
+      return saved.filter((id): id is string => typeof id === "string");
+    }
+  } catch {
+    // Ignore corrupt or unavailable local state.
+  }
+  return [];
+}
+
+function persistReadIds(key: string, ids: string[]) {
+  try {
+    localStorage.setItem(key, JSON.stringify(ids));
+  } catch {
+    // Storage may be unavailable; the in-memory state still works.
+  }
+}
+
+const archiveKey = (key: string) => `${key}:archive`;
+
+function loadArchive(key: string): AppNotification[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(archiveKey(key)) ?? "[]");
+    if (!Array.isArray(saved)) return [];
+    return saved.filter((item): item is AppNotification => {
+      if (!item || typeof item !== "object") return false;
+      const entry = item as Partial<AppNotification>;
+      return (
+        typeof entry.id === "string" &&
+        typeof entry.title === "string" &&
+        typeof entry.date === "string" &&
+        typeof entry.href === "string" &&
+        typeof entry.icon === "string"
+      );
+    });
+  } catch {
+    return [];
+  }
+}
+
+function persistArchive(key: string, items: AppNotification[]) {
+  try {
+    localStorage.setItem(archiveKey(key), JSON.stringify(items));
+  } catch {
+    // Storage may be unavailable; the in-memory state still works.
+  }
+}
+
+function mergeNotifications(
+  existing: AppNotification[],
+  incoming: AppNotification[],
+): AppNotification[] {
+  const byId = new Map<string, AppNotification>();
+  for (const item of existing) byId.set(item.id, item);
+  for (const item of incoming) byId.set(item.id, item);
+  return [...byId.values()]
+    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
+    .slice(0, 100);
+}
+
 function bucketOf(date: Date): Bucket {
   const now = new Date();
   const a = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
@@ -45,33 +107,51 @@ export function NotificationInbox({
   items,
   storageKey,
   className,
+  onSelect,
 }: {
   items: AppNotification[];
   /** Per-account key for persisting which notifications were read. */
   storageKey: string;
   className?: string;
+  /**
+   * Optional click interceptor for hosts (such as the standalone /apply page)
+   * that handle a notification in place instead of navigating to its href.
+   * Returning true suppresses the link navigation.
+   */
+  onSelect?: (item: AppNotification) => boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"all" | "unread">("unread");
-  const [readIds, setReadIds] = useState<string[]>([]);
-  // Notifications that were unread when the panel opened. They stay visible
-  // under the default «خوانده نشده» tab for this viewing session even though
-  // opening the inbox marks everything read (clearing the bell counter).
-  const [openedUnreadIds, setOpenedUnreadIds] = useState<string[]>([]);
+  // Read ids are scoped to their storage key and loaded after mount so SSR
+  // markup never renders the total item count as a fake unread badge before
+  // localStorage is available.
+  const [stored, setStored] = useState<{
+    key: string;
+    ids: string[];
+    archive: AppNotification[];
+  } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
   const key = `sarv:notifications-read:${storageKey}`;
+  const hydrated = stored?.key === key;
+  const readIds = stored?.key === key ? stored.ids : [];
+  const archiveItems = stored?.key === key ? stored.archive : [];
+  const allItems = useMemo(
+    () => mergeNotifications(archiveItems, items),
+    [archiveItems, items],
+  );
+  // Notifications that were unread when the panel opened. They stay visible
+  // under the default «خوانده نشده» tab for this viewing session even though
+  // opening the inbox marks everything read (clearing the bell counter).
+  const [openedUnreadIds, setOpenedUnreadIds] = useState<string[]>([]);
 
   useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(key) ?? "[]");
-      if (Array.isArray(saved)) {
-        setReadIds(saved.filter((id): id is string => typeof id === "string"));
-      }
-    } catch {
-      // Ignore corrupt local state.
-    }
+    setStored({
+      key,
+      ids: loadReadIds(key),
+      archive: loadArchive(key),
+    });
   }, [key]);
 
   useEffect(() => {
@@ -79,30 +159,34 @@ export function NotificationInbox({
   }, [location.pathname, location.search]);
 
   const markRead = useCallback(
-    (id: string) => {
-      setReadIds((current) => {
-        if (current.includes(id)) return current;
-        const next = [...current, id];
-        try {
-          localStorage.setItem(key, JSON.stringify(next));
-        } catch {
-          // Storage may be unavailable; the in-memory state still works.
-        }
-        return next;
+    (item: AppNotification) => {
+      setStored((current) => {
+        const ids = current?.key === key ? current.ids : loadReadIds(key);
+        const archive =
+          current?.key === key ? current.archive : loadArchive(key);
+        const hasId = ids.includes(item.id);
+        const archiveHas = archive.some((entry) => entry.id === item.id);
+        if (hasId && archiveHas && current?.key === key) return current;
+        const nextIds = hasId ? ids : [...ids, item.id];
+        const nextArchive = archiveHas
+          ? archive
+          : mergeNotifications(archive, [item]);
+        if (!hasId) persistReadIds(key, nextIds);
+        if (!archiveHas) persistArchive(key, nextArchive);
+        return { key, ids: nextIds, archive: nextArchive };
       });
     },
     [key],
   );
 
   const markAllRead = useCallback(() => {
-    setReadIds((current) => {
-      const next = [...new Set([...current, ...items.map((item) => item.id)])];
-      try {
-        localStorage.setItem(key, JSON.stringify(next));
-      } catch {
-        // Ignore storage errors.
-      }
-      return next;
+    setStored((current) => {
+      const ids = current?.key === key ? current.ids : loadReadIds(key);
+      const archive = current?.key === key ? current.archive : loadArchive(key);
+      const next = [...new Set([...ids, ...items.map((item) => item.id)])];
+      if (next.length === ids.length && current?.key === key) return current;
+      persistReadIds(key, next);
+      return { key, ids: next, archive };
     });
   }, [items, key]);
 
@@ -142,11 +226,13 @@ export function NotificationInbox({
     openInbox();
   }
 
-  const unread = items.filter((item) => !readIds.includes(item.id)).length;
+  const unread = hydrated
+    ? items.filter((item) => !readIds.includes(item.id)).length
+    : 0;
   const displayedUnread = open ? openedUnreadIds.length : unread;
   const visible =
     tab === "all"
-      ? items
+      ? allItems
       : items.filter((item) =>
           open ? openedUnreadIds.includes(item.id) : !readIds.includes(item.id),
         );
@@ -174,7 +260,7 @@ export function NotificationInbox({
         className="relative inline-flex h-11 w-11 items-center justify-center rounded-lg border border-ink-200 bg-card text-ink-600 transition-colors hover:border-brand-300 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cypress-600 sm:h-9 sm:w-9"
       >
         <Icon name="bell" className="h-4 w-4" />
-        {unread > 0 ? (
+        {hydrated && unread > 0 ? (
           <span className="absolute -top-1.5 -end-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-700 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-card tabular">
             {toPersianDigits(unread > 99 ? 99 : unread)}
           </span>
@@ -236,7 +322,22 @@ export function NotificationInbox({
                         <Link
                           key={item.id}
                           to={item.href}
-                          onClick={() => markRead(item.id)}
+                          onClick={(event) => {
+                            markRead(item);
+                            // A clicked unread item leaves the unread tab and
+                            // stays available under «همه». Clicking an item
+                            // that is already listed under «همه» must not
+                            // remove or otherwise alter it.
+                            if (tab === "unread") {
+                              setOpenedUnreadIds((current) =>
+                                current.filter((id) => id !== item.id),
+                              );
+                            }
+                            if (onSelect?.(item)) {
+                              event.preventDefault();
+                              setOpen(false);
+                            }
+                          }}
                           className={cn(
                             "flex gap-3 px-3 py-2.5 transition-colors hover:bg-ink-50",
                             isUnread && "bg-brand-50/40",

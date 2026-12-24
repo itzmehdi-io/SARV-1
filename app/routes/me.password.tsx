@@ -1,11 +1,18 @@
 import type { Route } from "./+types/me.password";
-import { requireStudent, mutationGuard, fail, readJson, zodFieldErrors } from "~/.server/guards";
+import {
+  requireStudent,
+  mutationGuard,
+  fail,
+  readJson,
+  zodFieldErrors,
+} from "~/.server/guards";
 import { env } from "~/.server/env";
 import { hashPassword, verifyPassword } from "~/.server/password";
 import { encryptSecret } from "~/.server/password-vault";
 import { clientIp, revokeSessionsFor } from "~/.server/session";
 import { consumeRateLimit } from "~/.server/realtime/rate-limit";
 import { passwordChangeSchema } from "~/shared/schemas";
+import { toAsciiDigits } from "~/shared/persian";
 import { Alert, Card, CardHeader, PageHeader } from "~/components/ui";
 import { ChangePasswordForm } from "~/components/change-password-form";
 import type { ActionResult } from "~/shared/types";
@@ -42,8 +49,21 @@ export async function action({ request }: Route.ActionArgs) {
     .first<{ password_hash: string }>();
   if (!account) return fail("حساب پیدا نشد.");
 
-  if (!(await verifyPassword(parsed.data.currentPassword, account.password_hash))) {
-    return fail("رمز فعلی صحیح نیست.", { currentPassword: "رمز فعلی صحیح نیست." });
+  const currentOk =
+    (await verifyPassword(
+      parsed.data.currentPassword,
+      account.password_hash,
+    )) ||
+    (toAsciiDigits(parsed.data.currentPassword) !==
+      parsed.data.currentPassword &&
+      (await verifyPassword(
+        toAsciiDigits(parsed.data.currentPassword),
+        account.password_hash,
+      )));
+  if (!currentOk) {
+    return fail("رمز فعلی صحیح نیست.", {
+      currentPassword: "رمز فعلی صحیح نیست.",
+    });
   }
 
   const hash = await hashPassword(parsed.data.newPassword);
@@ -76,13 +96,22 @@ export default function ChangePassword({ loaderData }: Route.ComponentProps) {
       <PageHeader title="تغییر رمز عبور" />
 
       {user.isDefaultPassword ? (
-        <Alert tone="warning" className="mb-4" dismissible storageKey={`default-password:${user.sessionId}`}>
+        <Alert
+          tone="warning"
+          className="mb-4"
+          dismissible
+          storageKey={`default-password:${user.sessionId}`}
+        >
           رمز فعلی شما همان کد ملی است. لطفاً هرچه زودتر آن را تغییر دهید.
         </Alert>
       ) : null}
 
       <Card className="max-w-lg overflow-hidden" data-tour-id="password-card">
-        <CardHeader title="تعیین رمز جدید" description="حداقل ۸ کاراکتر" icon="lock" />
+        <CardHeader
+          title="تعیین رمز جدید"
+          description="حداقل ۸ کاراکتر"
+          icon="lock"
+        />
         <div className="p-4 sm:p-5">
           <ChangePasswordForm />
         </div>

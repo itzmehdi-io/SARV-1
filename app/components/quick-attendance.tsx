@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { formatJalali, localTimeString } from "~/shared/date";
-import { toPersianDigits } from "~/shared/persian";
 import type { ActionResult } from "~/shared/types";
-import { Button, Field, Modal, Toast, toastKey, cn } from "./ui";
+import { Button, Modal, Toast, toastKey } from "./ui";
 import { DangerHoverButton } from "./animations";
-import { Icon } from "./icons";
-import { TimeInput24 } from "./time-input-24";
+import {
+  AttendanceTimePanel,
+  type AttendanceTimeMode,
+} from "./attendance-time-panel";
 
 export type QuickAttendanceStudent = {
   id: string;
@@ -44,9 +45,10 @@ export function QuickAttendanceModal({
   // route loaders revalidate while the dialog is still closing; without the
   // snapshot a freshly created entry would turn this same dialog into the exit
   // form before it disappears.
-  const [session, setSession] = useState<{ id: string; entryTime: string } | null>(
-    () => (open ? (openSession ?? null) : null),
-  );
+  const [session, setSession] = useState<{
+    id: string;
+    entryTime: string;
+  } | null>(() => (open ? (openSession ?? null) : null));
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
@@ -58,7 +60,7 @@ export function QuickAttendanceModal({
   const awaiting = useRef(false);
   const baseline = useRef<ActionResult | undefined>(undefined);
 
-  const [mode, setMode] = useState<"now" | "manual">("now");
+  const [mode, setMode] = useState<AttendanceTimeMode>("now");
   const [entryTime, setEntryTime] = useState("08:00");
   const [exitTime, setExitTime] = useState("");
   const [currentTime, setCurrentTime] = useState("");
@@ -159,147 +161,37 @@ export function QuickAttendanceModal({
       description={`${student.firstName} ${student.lastName} — ${formatJalali(date, "weekday")}`}
       footer={
         <>
-          <DangerHoverButton
-            type="button"
-            onClick={safeClose}
-            disabled={busy}
-          >
+          <DangerHoverButton type="button" onClick={safeClose} disabled={busy}>
             انصراف
           </DangerHoverButton>
-          <Button
-            type="button"
-            icon="check"
-            loading={busy}
-            onClick={submit}
-          >
+          <Button type="button" icon="check" loading={busy} onClick={submit}>
             {isExit ? "ثبت خروج" : "ثبت حضور"}
           </Button>
         </>
       }
     >
       <div className="space-y-4">
-        {isExit && activeSession ? (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-2.5">
-            <div>
-              <p className="text-[0.625rem] text-ink-500">ساعت ورود ثبت‌شده</p>
-              <p className="mt-0.5 text-sm font-extrabold text-ink-800 tabular">
-                {toPersianDigits(activeSession.entryTime)}
-              </p>
-            </div>
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-card text-success-600 ring-1 ring-ink-200">
-              <Icon name="login" className="h-4 w-4" />
-            </span>
-          </div>
-        ) : null}
-
-        <div>
-          <p className="mb-1.5 text-[0.625rem] font-semibold text-ink-500">
-            {isExit ? "زمان خروج" : "زمان ورود"}
-          </p>
-          <div
-            role="group"
-            aria-label={isExit ? "نوع زمان خروج" : "نوع زمان ورود"}
-            className="grid grid-cols-2 gap-1 rounded-xl bg-ink-100 p-1 ring-1 ring-ink-200/70"
-          >
-            <button
-              type="button"
-              aria-pressed={mode === "now"}
-              onClick={() => setMode("now")}
-              className={cn(
-                "rounded-lg px-3 py-1.5 text-[0.6875rem] font-bold transition",
-                mode === "now"
-                  ? "bg-brand-700 text-white shadow-sm ring-1 ring-brand-700/30 dark:bg-brand-500 dark:text-brand-950 dark:ring-brand-300/40"
-                  : "text-ink-500 hover:bg-ink-50 hover:text-ink-800",
-              )}
-            >
-              زمان حال
-            </button>
-            <button
-              type="button"
-              aria-pressed={mode === "manual"}
-              onClick={() => setMode("manual")}
-              className={cn(
-                "rounded-lg px-3 py-1.5 text-[0.6875rem] font-bold transition",
-                mode === "manual"
-                  ? "bg-brand-700 text-white shadow-sm ring-1 ring-brand-700/30 dark:bg-brand-500 dark:text-brand-950 dark:ring-brand-300/40"
-                  : "text-ink-500 hover:bg-ink-50 hover:text-ink-800",
-              )}
-            >
-              زمان دستی
-            </button>
-          </div>
-        </div>
-
-        {mode === "now" ? (
-          <div className="flex items-center gap-3 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-card text-brand-700 ring-1 ring-brand-200">
-              <Icon name="clock" className="h-4 w-4" />
-            </span>
-            <div>
-              <p className="text-[0.625rem] text-brand-700">زمان لحظه ثبت</p>
-              <p className="mt-0.5 text-sm font-extrabold text-brand-900 tabular">
-                {toPersianDigits(currentTime)}
-              </p>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {!isExit ? (
-              <Field label="ساعت ورود" htmlFor="quick-entry" required>
-                <TimeInput24
-                  id="quick-entry"
-                  value={entryTime}
-                  onChange={setEntryTime}
-                  ariaLabel="ساعت ورود"
-                />
-              </Field>
-            ) : null}
-            <Field
-              label={isExit ? "ساعت خروج" : "ساعت خروج (اختیاری)"}
-              htmlFor="quick-exit"
-              hint={isExit ? undefined : "اگر خالی بماند، فقط ورود ثبت می‌شود."}
-            >
-              {isExit || exitTime ? (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <TimeInput24
-                    id="quick-exit"
-                    value={exitTime}
-                    onChange={setExitTime}
-                    ariaLabel="ساعت خروج"
-                  />
-                  {!isExit ? (
-                    <DangerHoverButton
-                      type="button"
-                      size="xs"
-                      onClick={() => setExitTime("")}
-                    >
-                      پاک کردن
-                    </DangerHoverButton>
-                  ) : null}
-                </div>
-              ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  icon="plus"
-                  onClick={() => setExitTime(currentTime)}
-                >
-                  افزودن خروج
-                </Button>
-              )}
-            </Field>
-          </div>
-        )}
-
-        <p className="text-[0.625rem] leading-5 text-ink-500">
-          {isExit
-            ? "ساعت خروج باید بعد از ساعت ورود باشد. پس از ثبت، عضو از فهرست حاضران خارج می‌شود."
-            : "در حالت «زمان حال»، زمان لحظه ذخیره ثبت می‌شود. برای ثبت زمان دیگر، «زمان دستی» را انتخاب کن."}
-        </p>
+        <AttendanceTimePanel
+          isExit={isExit}
+          recordedEntryTime={activeSession?.entryTime ?? null}
+          mode={mode}
+          onModeChange={setMode}
+          currentTime={currentTime}
+          entryTime={entryTime}
+          onEntryTimeChange={setEntryTime}
+          exitTime={exitTime}
+          onExitTimeChange={setExitTime}
+          allowOptionalExit
+          idPrefix="quick"
+        />
 
         {result && !result.ok ? (
-          <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
+          <Toast
+            key={toastKey(result)}
+            tone="error"
+            position="bottom-left"
+            autoHideMs={7000}
+          >
             {result.error}
           </Toast>
         ) : null}

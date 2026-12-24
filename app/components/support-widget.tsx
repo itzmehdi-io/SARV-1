@@ -17,7 +17,9 @@ import { toPersianDigits } from "~/shared/persian";
 import {
   Badge,
   Button,
+  ChatAttachmentLinks,
   ChatComposer,
+  ChatEventDivider,
   ChatMessage,
   ChatThread,
   Field,
@@ -32,11 +34,15 @@ import {
 import type { Tone } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { useDismissable } from "~/components/ui/overlay";
+import { useSupportAttachments } from "~/hooks/use-support-attachments";
+import { buildSupportTimeline } from "~/lib/support-timeline";
 
 const STATUS_META: Record<SupportTicketStatus, { label: string; tone: Tone }> =
   {
-    open: { label: "در انتظار پاسخ", tone: "brand" },
-    waiting: { label: "پاسخ داده شد", tone: "amber" },
+    open: { label: "در انتظار پاسخ ادمین", tone: "brand" },
+    // Once support replies, the ticket waits for the member's answer; reading
+    // it only clears the unread badge, so keep the label focused on that.
+    waiting: { label: "در انتظار پاسخ شما", tone: "amber" },
     done: { label: "بسته‌شده", tone: "slate" },
   };
 
@@ -59,10 +65,19 @@ type View = "list" | "new" | "chat";
 export function SupportWidget({
   tickets,
   action,
+  requestedTicketId,
+  onRequestedTicketHandled,
 }: {
   tickets: SupportTicket[];
   /** Defaults to the current route (the apply action accepts JSON). */
   action?: string;
+  /**
+   * When set, the widget opens straight to this ticket's conversation. Used
+   * by the /apply notification inbox so a ticket notification does not leave
+   * the renewal page.
+   */
+  requestedTicketId?: string | null;
+  onRequestedTicketHandled?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>("list");
@@ -73,10 +88,20 @@ export function SupportWidget({
   );
   const [body, setBody] = useState("");
   const [reply, setReply] = useState("");
+  const [sending, setSending] = useState(false);
   const [serverFieldErrors, setServerFieldErrors] = useState<
     Record<string, string> | undefined
   >(undefined);
-  const fetcher = useFetcher<ActionResult>();
+  const {
+    files: pendingAttachments,
+    busy: attachmentBusy,
+    error: attachmentError,
+    addFile: addAttachment,
+    removeFile: removeAttachment,
+    clear: clearAttachments,
+    buildPayloads,
+  } = useSupportAttachments();
+  const fetcher = useFetcher<ActionResult<{ ticketId: string }>>();
   const readFetcher = useFetcher<ActionResult>();
   const revalidator = useRevalidator();
   const handled = useRef<ActionResult | null>(null);
@@ -105,16 +130,23 @@ export function SupportWidget({
     handled.current = data;
     const intent = intentRef.current;
     if (data.ok) {
+      clearAttachments();
       if (intent === "create") {
-        // After sending a ticket the panel returns to the history list instead
-        // of leaving the empty new-ticket form open.
+        // Keep the newly created ticket open in the conversation instead of
+        // dropping the member back to the ticket list.
         setSubject("");
         setCategory(DEFAULT_SUPPORT_TICKET_CATEGORY);
         setBody("");
         setReply("");
         setServerFieldErrors(undefined);
-        setActiveId(null);
-        setView("list");
+        const createdId = data.data?.ticketId;
+        if (createdId) {
+          setActiveId(createdId);
+          setView("chat");
+        } else {
+          setActiveId(null);
+          setView("list");
+        }
       } else if (intent === "reply") {
         setReply("");
       }
@@ -122,7 +154,7 @@ export function SupportWidget({
     } else if (intent === "create") {
       setServerFieldErrors(data.fieldErrors);
     }
-  }, [fetcher.data, revalidator]);
+  }, [fetcher.data, revalidator, clearAttachments]);
 
   // Opening a ticket marks it read so the member's waiting badge clears once
   // they are back in the panel.
@@ -142,15 +174,23 @@ export function SupportWidget({
   }, [open, view]);
 
   const active = tickets.find((ticket) => ticket.id === activeId) ?? null;
-  const effectiveView: View = view === "chat" && !active ? "list" : view;
+  // While a newly created ticket is waiting for the revalidated list, stay on
+  // the chat view (with activeId set) instead of flashing the list menu.
+  const effectiveView: View =
+    view === "chat" && !active && !activeId ? "list" : view;
   const canSubmit =
     subject.trim().length >= 3 && body.trim().length >= 5 && !busy;
-  const canReply = reply.trim().length > 0 && !busy;
+  const canReply =
+    (reply.trim().length > 0 || pendingAttachments.length > 0) &&
+    !busy &&
+    !sending &&
+    !attachmentBusy;
 
   function openPanel() {
     setServerFieldErrors(undefined);
     setActiveId(null);
     setReply("");
+    clearAttachments();
     // Members with existing tickets land on their history; first-time members
     // go straight to the new-ticket form.
     setView(tickets.length > 0 ? "list" : "new");
@@ -166,11 +206,14 @@ export function SupportWidget({
   }
 
   function openTicket(ticketId: string) {
-    // Viewing a ticket does not mark it read; that needs the explicit button
-    // below or a reply.
+    // In the /apply widget opening a conversation marks it read right away,
+    // so there is no separate «خوانده شد» action.
+    clearAttachments();
     setActiveId(ticketId);
     setView("chat");
     setReply("");
+    const ticket = tickets.find((item) => item.id === ticketId);
+    if (ticket && isUnreadForStudent(ticket)) markRead(ticketId);
   }
 
   function markRead(ticketId: string) {
@@ -183,6 +226,21 @@ export function SupportWidget({
       },
     );
   }
+
+  // A ticket notification on /apply opens the conversation in this widget
+  // instead of navigating away from the renewal page.
+  useEffect(() => {
+    if (!requestedTicketId) return;
+    const ticket = tickets.find((item) => item.id === requestedTicketId);
+    if (ticket) {
+      setServerFieldErrors(undefined);
+      setOpen(true);
+      openTicket(ticket.id);
+    }
+    onRequestedTicketHandled?.();
+    // Only a new request should reopen the panel; tickets and the callback
+    // change during revalidation and must not reopen a panel the user closed.
+  }, [requestedTicketId]);
 
   function submit() {
     if (!canSubmit) return;
@@ -203,17 +261,29 @@ export function SupportWidget({
     );
   }
 
-  function sendReply(ticketId: string) {
+  async function sendReply(ticketId: string) {
     if (!canReply || !active || active.status === "done") return;
-    intentRef.current = "reply";
-    fetcher.submit(
-      { intent: "reply", ticketId, body: reply.trim() },
-      {
-        method: "post",
-        encType: "application/json",
-        ...(action ? { action } : null),
-      },
-    );
+    setSending(true);
+    try {
+      const payloads = await buildPayloads();
+      if (!payloads) return;
+      intentRef.current = "reply";
+      fetcher.submit(
+        {
+          intent: "reply",
+          ticketId,
+          body: reply.trim(),
+          attachments: payloads,
+        },
+        {
+          method: "post",
+          encType: "application/json",
+          ...(action ? { action } : null),
+        },
+      );
+    } finally {
+      setSending(false);
+    }
   }
 
   return (
@@ -295,8 +365,12 @@ export function SupportWidget({
                   <ul className="space-y-1.5">
                     {tickets.map((ticket) => {
                       const meta = STATUS_META[ticket.status];
+                      const last = ticket.messages[ticket.messages.length - 1];
                       const lastMessage =
-                        ticket.messages[ticket.messages.length - 1]?.body;
+                        last?.body ||
+                        (last && last.attachments.length > 0
+                          ? "فایل پیوست"
+                          : "");
                       return (
                         <li key={ticket.id}>
                           <button
@@ -464,25 +538,26 @@ export function SupportWidget({
                     <span dir="ltr">TK-{toPersianDigits(active.code)}</span>
                     <span aria-hidden="true">·</span>
                     <span>{formatJalali(dayPart(active.createdAt))}</span>
-                    {isUnreadForStudent(active) ? (
-                      <button
-                        type="button"
-                        onClick={() => markRead(active.id)}
-                        disabled={readFetcher.state !== "idle"}
-                        className="ms-auto inline-flex shrink-0 items-center gap-1 rounded-md border border-ink-200 bg-card px-1.5 py-0.5 text-[0.5625rem] font-bold text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-50 disabled:opacity-50"
-                      >
-                        <Icon name="check" className="h-3 w-3" />
-                        خوانده شد
-                      </button>
-                    ) : null}
                   </div>
                 </div>
 
                 <ChatThread className="min-h-0 flex-1 gap-2.5 overflow-y-auto px-3.5 py-3">
-                  {active.messages.map((message, index, messages) => {
+                  {buildSupportTimeline(active).map((entry) => {
+                    if (entry.kind === "event") {
+                      return (
+                        <ChatEventDivider
+                          key={entry.event.id}
+                          label={
+                            entry.event.type === "closed"
+                              ? "تیکت بسته شد"
+                              : "تیکت مجدداً باز شد"
+                          }
+                          time={new Date(entry.event.createdAt)}
+                        />
+                      );
+                    }
+                    const { message, continuation } = entry;
                     const own = message.senderRole === "student";
-                    const continuation =
-                      messages[index - 1]?.senderRole === message.senderRole;
                     return (
                       <ChatMessage
                         key={message.id}
@@ -492,7 +567,16 @@ export function SupportWidget({
                         continuation={continuation}
                         hideAvatar
                       >
-                        {message.body}
+                        {message.body ? (
+                          <span dir="auto" className="block">
+                            {message.body}
+                          </span>
+                        ) : null}
+                        <ChatAttachmentLinks
+                          attachments={message.attachments}
+                          tone={own ? "own" : "default"}
+                          className={message.body ? "mt-2" : undefined}
+                        />
                       </ChatMessage>
                     );
                   })}
@@ -507,9 +591,16 @@ export function SupportWidget({
                     <ChatComposer
                       value={reply}
                       onChange={setReply}
-                      onSend={() => sendReply(active.id)}
-                      disabled={busy}
-                      loading={busy}
+                      onSend={() => {
+                        void sendReply(active.id);
+                      }}
+                      disabled={busy || sending}
+                      loading={busy || sending}
+                      attachments={pendingAttachments}
+                      onAddAttachment={addAttachment}
+                      onRemoveAttachment={removeAttachment}
+                      attachmentBusy={attachmentBusy}
+                      attachmentError={attachmentError}
                     />
                   </div>
                 )}

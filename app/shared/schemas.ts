@@ -2,6 +2,8 @@ import { z } from "zod";
 import {
   DEFAULT_SUPPORT_TICKET_CATEGORY,
   MAX_SEAT_NUMBER,
+  MAX_SUPPORT_ATTACHMENT_BYTES,
+  MAX_SUPPORT_ATTACHMENTS,
   PUNCH_ACTIONS,
   SUPPORT_TICKET_CATEGORIES,
   TIMEZONE_OPTIONS,
@@ -43,6 +45,25 @@ const phoneField = z.preprocess(
     .optional(),
 );
 
+/** Normalizes a string of Persian/Arabic digits and thousands separators to a number. */
+const digitNumber = (schema: z.ZodNumber) =>
+  z.preprocess((value) => {
+    if (typeof value === "string") {
+      const ascii = toAsciiDigits(value).replace(/[٬,\s]/g, "");
+      if (ascii === "") return Number.NaN;
+      return Number(ascii);
+    }
+    return value;
+  }, schema);
+
+const seatNoField = digitNumber(
+  z
+    .number({ invalid_type_error: "شماره صندلی باید عدد باشد" })
+    .int("شماره صندلی باید عدد صحیح باشد")
+    .min(1, "شماره صندلی باید بزرگ‌تر از صفر باشد")
+    .max(MAX_SEAT_NUMBER, "شماره صندلی نامعتبر است"),
+);
+
 const moneyNumber = (positiveMessage: string) =>
   z.preprocess(
     (value) => {
@@ -59,25 +80,31 @@ const moneyNumber = (positiveMessage: string) =>
       .max(1_000_000_000_000, "مبلغ وارد شده بیش از حد بزرگ است"),
   );
 
-const dateField = z
-  .string({ required_error: "تاریخ الزامی است" })
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "تاریخ نامعتبر است")
-  .refine((v) => {
-    const [y, m, d] = v.split("-").map(Number);
-    if (y < 1900 || y > 2100) return false;
-    const dt = new Date(Date.UTC(y, m - 1, d));
-    return (
-      dt.getUTCFullYear() === y &&
-      dt.getUTCMonth() === m - 1 &&
-      dt.getUTCDate() === d
-    );
-  }, "تاریخ نامعتبر است");
+const dateField = z.preprocess(
+  (value) => (typeof value === "string" ? toAsciiDigits(value.trim()) : value),
+  z
+    .string({ required_error: "تاریخ الزامی است" })
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "تاریخ نامعتبر است")
+    .refine((v) => {
+      const [y, m, d] = v.split("-").map(Number);
+      if (y < 1900 || y > 2100) return false;
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      return (
+        dt.getUTCFullYear() === y &&
+        dt.getUTCMonth() === m - 1 &&
+        dt.getUTCDate() === d
+      );
+    }, "تاریخ نامعتبر است"),
+);
 
 /** قالب ۲۴ ساعته: ۰۰:۰۰ تا ۲۳:۵۹ و همچنین ۲۴:۰۰ به‌عنوان پایان روز. */
 const clockTimePattern = CLOCK_TIME_RE;
 const clockTimeMessage = CLOCK_TIME_MESSAGE;
 
-const timeField = z.string().regex(clockTimePattern, clockTimeMessage);
+const timeField = z.preprocess(
+  (value) => (typeof value === "string" ? toAsciiDigits(value.trim()) : value),
+  z.string().regex(clockTimePattern, clockTimeMessage),
+);
 
 /**
  * An entry cannot be the end-of-day marker: `24:00` resolves to the next
@@ -107,11 +134,7 @@ export const studentCreateSchema = z.object({
   phone: phoneField.transform((v) => (v ? v : null)),
   grade: optionalText(40).transform((v) => v ?? null),
   school: optionalText(120).transform((v) => v ?? null),
-  seatNo: z.coerce
-    .number({ invalid_type_error: "شماره صندلی باید عدد باشد" })
-    .int("شماره صندلی باید عدد صحیح باشد")
-    .min(1, "شماره صندلی باید بزرگ‌تر از صفر باشد")
-    .max(MAX_SEAT_NUMBER, "شماره صندلی نامعتبر است"),
+  seatNo: seatNoField,
 });
 
 export const studentUpdateSchema = studentCreateSchema.omit({
@@ -143,11 +166,7 @@ export const registerSchema = z.object({
 
 /** Seat + note submitted together with the payment receipt. */
 export const registrationRequestSchema = z.object({
-  seatNo: z.coerce
-    .number({ invalid_type_error: "شماره صندلی باید عدد باشد" })
-    .int("شماره صندلی باید عدد صحیح باشد")
-    .min(1, "شماره صندلی باید بزرگ‌تر از صفر باشد")
-    .max(MAX_SEAT_NUMBER, "شماره صندلی نامعتبر است"),
+  seatNo: seatNoField,
   note: optionalText(300).transform((v) => v ?? null),
 });
 
@@ -263,7 +282,10 @@ export const punchReviewSchema = z.object({
   action: z.enum(PUNCH_ACTIONS),
 });
 
-const clockField = z.string().regex(clockTimePattern, clockTimeMessage);
+const clockField = z.preprocess(
+  (value) => (typeof value === "string" ? toAsciiDigits(value.trim()) : value),
+  z.string().regex(clockTimePattern, clockTimeMessage),
+);
 
 const workDaySchema = z
   .object({
@@ -316,8 +338,20 @@ export const settingsSchema = z.object({
     .min(1, "حداقل یک پایه تحصیلی لازم است")
     .max(20),
   requireAttendanceApproval: z.boolean(),
-  studentSessionDays: z.coerce.number().int().min(1).max(90),
-  adminSessionHours: z.coerce.number().int().min(1).max(720),
+  studentSessionDays: digitNumber(
+    z
+      .number({ invalid_type_error: "اعتبار ورود اعضا باید عدد باشد" })
+      .int("اعتبار ورود اعضا باید عدد صحیح باشد")
+      .min(1, "اعتبار ورود اعضا باید حداقل ۱ روز باشد")
+      .max(90, "اعتبار ورود اعضا نباید بیشتر از ۹۰ روز باشد"),
+  ),
+  adminSessionHours: digitNumber(
+    z
+      .number({ invalid_type_error: "اعتبار ورود مدیر باید عدد باشد" })
+      .int("اعتبار ورود مدیر باید عدد صحیح باشد")
+      .min(1, "اعتبار ورود مدیر باید حداقل ۱ ساعت باشد")
+      .max(720, "اعتبار ورود مدیر نباید بیشتر از ۷۲۰ ساعت باشد"),
+  ),
   workHours: workHoursSchema,
   disabledSeatHalls: z
     .array(z.enum(["hall1", "hall2", "hall3", "olympiad"]))
@@ -375,16 +409,20 @@ export const campIntroSchema = z.object({
     ),
 });
 
-const adminUsernameField = z
-  .string({ required_error: "نام کاربری الزامی است" })
-  .trim()
-  .min(3, "نام کاربری باید حداقل ۳ کاراکتر باشد")
-  .max(40, "نام کاربری بیش از حد طولانی است")
-  .regex(
-    /^[A-Za-z0-9._-]+$/,
-    "نام کاربری فقط می‌تواند شامل حروف انگلیسی، عدد، نقطه، خط تیره و زیرخط باشد",
-  )
-  .transform((value) => value.toLowerCase());
+const adminUsernameField = z.preprocess(
+  (value) =>
+    typeof value === "string"
+      ? toAsciiDigits(value).trim().toLowerCase()
+      : value,
+  z
+    .string({ required_error: "نام کاربری الزامی است" })
+    .min(3, "نام کاربری باید حداقل ۳ کاراکتر باشد")
+    .max(40, "نام کاربری بیش از حد طولانی است")
+    .regex(
+      /^[A-Za-z0-9._-]+$/,
+      "نام کاربری فقط می‌تواند شامل حروف انگلیسی، عدد، نقطه، خط تیره و زیرخط باشد",
+    ),
+);
 
 const adminDisplayNameField = persianText("نام نمایشی", 60);
 
@@ -455,14 +493,44 @@ export const adminTicketCreateSchema = supportTicketCreateSchema.extend({
   studentId: z.string().min(1, "عضو را انتخاب کنید."),
 });
 
-export const supportTicketReplySchema = z.object({
-  ticketId: z.string().min(1),
-  body: z
+export const supportAttachmentSchema = z.object({
+  name: z
     .string()
     .trim()
-    .min(1, "پیام خالی است")
-    .max(2000, "متن پیام بیش از حد طولانی است"),
+    .min(1, "نام فایل مشخص نیست.")
+    .max(255, "نام فایل بیش از حد طولانی است."),
+  mime: z.string().trim().max(120).default("application/octet-stream"),
+  data: z
+    .string()
+    .min(1, "فایل معتبر نیست.")
+    .max(
+      Math.ceil(MAX_SUPPORT_ATTACHMENT_BYTES / 3) * 4 + 64,
+      "حجم فایل نباید بیشتر از ۵ مگابایت باشد.",
+    )
+    .regex(/^[A-Za-z0-9+/=\s]+$/, "فایل معتبر نیست."),
 });
+
+export const supportTicketReplySchema = z
+  .object({
+    ticketId: z.string().min(1),
+    body: z
+      .string()
+      .trim()
+      .max(2000, "متن پیام بیش از حد طولانی است")
+      .default(""),
+    attachments: z
+      .array(supportAttachmentSchema)
+      .max(
+        MAX_SUPPORT_ATTACHMENTS,
+        `حداکثر ${MAX_SUPPORT_ATTACHMENTS} فایل در هر پیام مجاز است.`,
+      )
+      .optional()
+      .default([]),
+  })
+  .refine((data) => data.body.length > 0 || data.attachments.length > 0, {
+    message: "متن پیام یا فایل پیوست الزامی است.",
+    path: ["body"],
+  });
 
 export const supportTicketStatusSchema = z.object({
   ticketId: z.string().min(1),

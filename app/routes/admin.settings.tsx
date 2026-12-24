@@ -63,6 +63,7 @@ import {
   Input,
   LinkButton,
   Modal,
+  NumericInput,
   PageHeader,
   Progress,
   Select,
@@ -830,6 +831,36 @@ export default function AdminSettings({
         </Toast>
       ) : null}
 
+      {introDirty ? (
+        <Toast
+          key="unsaved-camp-intro"
+          tone="warning"
+          position="bottom-left"
+          autoHideMs={0}
+        >
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-bold">
+              تغییرات معرفی کمپ مطالعاتی ذخیره نشده است.
+            </span>
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              icon="check"
+              className="max-sm:h-11! max-sm:min-h-11! max-sm:gap-1! max-sm:px-1.5! max-sm:text-[0.625rem]! max-sm:[&_[data-icon]]:hidden"
+              onClick={() => {
+                const form = document.getElementById(
+                  "camp-intro-form",
+                ) as HTMLFormElement | null;
+                form?.requestSubmit();
+              }}
+            >
+              ذخیره تنظیمات
+            </Button>
+          </span>
+        </Toast>
+      ) : null}
+
       <Form
         id="settings-form"
         key={settingsKey}
@@ -1168,15 +1199,13 @@ export default function AdminSettings({
                 htmlFor="studentSessionDays"
                 error={fieldErrors?.studentSessionDays}
               >
-                <Input
+                <NumericInput
                   id="studentSessionDays"
                   name="studentSessionDays"
-                  type="number"
                   min={1}
                   max={90}
+                  maxLength={2}
                   defaultValue={settings.studentSessionDays}
-                  dir="ltr"
-                  className="text-left tabular"
                 />
               </Field>
               <Field
@@ -1184,15 +1213,13 @@ export default function AdminSettings({
                 htmlFor="adminSessionHours"
                 error={fieldErrors?.adminSessionHours}
               >
-                <Input
+                <NumericInput
                   id="adminSessionHours"
                   name="adminSessionHours"
-                  type="number"
                   min={1}
                   max={720}
+                  maxLength={3}
                   defaultValue={settings.adminSessionHours}
-                  dir="ltr"
-                  className="text-left tabular"
                 />
               </Field>
             </div>
@@ -1346,7 +1373,11 @@ export default function AdminSettings({
             ) : undefined
           }
         />
-        <Form method="post" className="space-y-4 p-4 sm:p-5">
+        <Form
+          id="camp-intro-form"
+          method="post"
+          className="space-y-4 p-4 sm:p-5"
+        >
           <input type="hidden" name="intent" value="campIntro" />
           <input type="hidden" name="boxes" value={boxesJson} />
           <input type="hidden" name="gallery" value={galleryJson} />

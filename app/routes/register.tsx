@@ -5,11 +5,7 @@ import { registerSchema } from "~/shared/schemas";
 import { toPersianDigits } from "~/shared/persian";
 import { selfRegisterStudent } from "~/.server/services/students";
 import { getSettings } from "~/.server/services/settings";
-import {
-  clientIp,
-  createSession,
-  getSessionUser,
-} from "~/.server/session";
+import { clientIp, createSession, getSessionUser } from "~/.server/session";
 import {
   consumeRateLimit,
   refundRateLimit,
@@ -22,7 +18,17 @@ import {
 } from "~/.server/guards";
 import type { ActionResult } from "~/shared/types";
 import { AuthLayout } from "~/components/auth-layout";
-import { Button, ConfirmDialog, Field, Input, Select, Steps, Toast, toastKey } from "~/components/ui";
+import {
+  Button,
+  ConfirmDialog,
+  Field,
+  Input,
+  NumericInput,
+  Select,
+  Steps,
+  Toast,
+  toastKey,
+} from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { SchoolInput } from "~/components/school-input";
 import { useJsonFetcher } from "~/lib/use-json";
@@ -180,7 +186,8 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
   }
 
   function fieldError(key: string) {
-    const serverError = result && !result.ok ? result.fieldErrors?.[key] : undefined;
+    const serverError =
+      result && !result.ok ? result.fieldErrors?.[key] : undefined;
     return serverError || clientErrors[key] || undefined;
   }
 
@@ -201,18 +208,29 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
           <Icon name="user" className="h-5 w-5" />
         </span>
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-ink-900">ثبت نام عضو جدید</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-ink-900">
+            ثبت نام عضو جدید
+          </h1>
         </div>
       </div>
 
       <Steps
-        steps={["ساخت حساب", "انتخاب صندلی و بارگذاری رسید پرداخت", "تایید مدیر"]}
+        steps={[
+          "ساخت حساب",
+          "انتخاب صندلی و بارگذاری رسید پرداخت",
+          "تایید مدیر",
+        ]}
         current={0}
         className="mb-5 rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-2.5"
       />
 
       {result && !result.ok ? (
-        <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
+        <Toast
+          key={toastKey(result)}
+          tone="error"
+          position="bottom-left"
+          autoHideMs={7000}
+        >
           {result.error}
         </Toast>
       ) : null}
@@ -226,7 +244,10 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
       >
         <fieldset className="space-y-4">
           <legend className="mb-3 flex w-full items-center gap-2 text-xs font-extrabold text-ink-800">
-            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-brand-500" />
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-1.5 rounded-full bg-brand-500"
+            />
             مشخصات فردی
           </legend>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -268,11 +289,9 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
               error={fieldError("nationalId")}
               hint="همین کد، نام کاربری و رمز عبور اولیه شما خواهد بود."
             >
-              <Input
+              <NumericInput
                 id="nationalId"
                 name="nationalId"
-                dir="ltr"
-                className="text-left tabular"
                 placeholder="0012345678"
                 inputMode="numeric"
                 autoComplete="username"
@@ -289,11 +308,9 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
               error={fieldError("phone")}
               hint="شماره موبایل ۱۱ رقمی، مثل ۰۹۱۲۳۴۵۶۷۸۹."
             >
-              <Input
+              <NumericInput
                 id="phone"
                 name="phone"
-                dir="ltr"
-                className="text-left tabular"
                 placeholder="09123456789"
                 inputMode="tel"
                 autoComplete="tel"
@@ -307,7 +324,10 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
 
         <fieldset className="space-y-4 border-t border-ink-100 pt-5">
           <legend className="mb-3 flex w-full items-center gap-2 text-xs font-extrabold text-ink-800">
-            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-brand-500" />
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-1.5 rounded-full bg-brand-500"
+            />
             اطلاعات تحصیلی
           </legend>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -385,14 +405,14 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
             ].map(([label, value]) => (
               <div key={label} className="bg-card px-3.5 py-2.5">
                 <dt className="text-[0.625rem] text-ink-500">{label}</dt>
-                <dd className="mt-0.5 font-bold text-ink-800 tabular">{value}</dd>
+                <dd className="mt-0.5 font-bold text-ink-800 tabular">
+                  {value}
+                </dd>
               </div>
             ))}
           </dl>
         ) : null}
       </ConfirmDialog>
-
-
     </AuthLayout>
   );
 }

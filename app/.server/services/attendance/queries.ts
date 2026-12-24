@@ -13,6 +13,36 @@ import type {
 import { searchLikePattern } from "~/shared/persian";
 import { autoCloseExpiredSessions, type RawAttendanceJoin } from "./common";
 
+function mapAdminAttendanceRow(row: RawAttendanceJoin): AdminAttendanceRow {
+  const entryPending = row.entry_status === "pending";
+  const exitPending = row.exit_status === "pending";
+  return {
+    id: row.id,
+    studentId: row.student_id,
+    localDate: row.local_date,
+    slot: row.slot,
+    entryAt: row.entry_at,
+    exitAt: row.exit_at,
+    entrySource: row.entry_source,
+    exitSource: row.exit_source,
+    entryStatus: entryPending ? "pending" : "approved",
+    exitStatus: row.exit_at ? (exitPending ? "pending" : "approved") : null,
+    firstName: row.first_name,
+    lastName: row.last_name,
+    seatNo: row.seat_no,
+    minutes:
+      entryPending || exitPending
+        ? null
+        : minutesBetween(row.entry_at, row.exit_at),
+  };
+}
+
+const ADMIN_ATTENDANCE_SELECT = `SELECT a.id, a.student_id, a.local_date, a.slot, a.entry_at, a.exit_at,
+            a.entry_source, a.exit_source, a.entry_status, a.exit_status,
+            s.first_name, s.last_name, s.seat_no, s.name_sort_key
+     FROM attendance_sessions a
+     JOIN students s ON s.id = a.student_id`;
+
 export async function getAdminAttendance(
   date: string,
   query = "",
@@ -21,52 +51,38 @@ export async function getAdminAttendance(
   const q = query.trim();
   const like = searchLikePattern(q);
   const result = await env.DB.prepare(
-    `SELECT a.id, a.student_id, a.local_date, a.slot, a.entry_at, a.exit_at,
-            a.entry_source, a.exit_source, a.entry_status, a.exit_status,
-            s.first_name, s.last_name, s.seat_no, s.name_sort_key
-     FROM attendance_sessions a
-     JOIN students s ON s.id = a.student_id
+    `${ADMIN_ATTENDANCE_SELECT}
      WHERE a.local_date = ?
        ${q ? "AND (s.name_norm LIKE ? ESCAPE '\\' OR s.national_id LIKE ? ESCAPE '\\' OR CAST(s.seat_no AS TEXT) LIKE ? ESCAPE '\\')" : ""}
      ORDER BY s.name_sort_key, s.seat_no, a.slot`,
   )
-    .bind(
-      date,
-      ...(q ? [like, like, like] : []),
-    )
+    .bind(date, ...(q ? [like, like, like] : []))
     .all<RawAttendanceJoin>();
 
-  return result.results.map((row) => {
-    const entryPending = row.entry_status === "pending";
-    const exitPending = row.exit_status === "pending";
-    return {
-      id: row.id,
-      studentId: row.student_id,
-      localDate: row.local_date,
-      slot: row.slot,
-      entryAt: row.entry_at,
-      exitAt: row.exit_at,
-      entrySource: row.entry_source,
-      exitSource: row.exit_source,
-      entryStatus: entryPending ? "pending" : "approved",
-      exitStatus: row.exit_at
-        ? exitPending
-          ? "pending"
-          : "approved"
-        : null,
-      firstName: row.first_name,
-      lastName: row.last_name,
-      seatNo: row.seat_no,
-      minutes:
-        entryPending || exitPending
-          ? null
-          : minutesBetween(row.entry_at, row.exit_at),
-    };
-  });
+  return result.results.map(mapAdminAttendanceRow);
+}
+
+/** Every session recorded for one student on one local date. */
+export async function getAdminAttendanceForStudent(
+  studentId: string,
+  date: string,
+): Promise<AdminAttendanceRow[]> {
+  await autoCloseExpiredSessions();
+  const result = await env.DB.prepare(
+    `${ADMIN_ATTENDANCE_SELECT}
+     WHERE a.student_id = ? AND a.local_date = ?
+     ORDER BY a.slot`,
+  )
+    .bind(studentId, date)
+    .all<RawAttendanceJoin>();
+
+  return result.results.map(mapAdminAttendanceRow);
 }
 
 /** Total attendance sessions ever recorded for a student. */
-export async function countStudentAttendance(studentId: string): Promise<number> {
+export async function countStudentAttendance(
+  studentId: string,
+): Promise<number> {
   const row = await env.DB.prepare(
     "SELECT COUNT(*) AS total FROM attendance_sessions WHERE student_id = ?",
   )
@@ -77,11 +93,24 @@ export async function countStudentAttendance(studentId: string): Promise<number>
 
 export async function getStudentHistory(
   studentId: string,
-  options: { from?: string; to?: string; page?: number; pageSize?: number } = {},
-): Promise<{ rows: AttendanceHistoryRow[]; total: number; page: number; pageSize: number }> {
+  options: {
+    from?: string;
+    to?: string;
+    page?: number;
+    pageSize?: number;
+  } = {},
+): Promise<{
+  rows: AttendanceHistoryRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+}> {
   await autoCloseExpiredSessions();
   const page = Math.max(1, Math.floor(options.page ?? 1));
-  const pageSize = Math.min(100, Math.max(5, Math.floor(options.pageSize ?? 20)));
+  const pageSize = Math.min(
+    100,
+    Math.max(5, Math.floor(options.pageSize ?? 20)),
+  );
   const conditions = ["student_id = ?"];
   const params: Array<string | number> = [studentId];
   if (options.from) {
@@ -137,11 +166,7 @@ export async function getStudentHistory(
         entrySource: row.entry_source,
         exitSource: row.exit_source,
         entryStatus: entryPending ? "pending" : "approved",
-        exitStatus: row.exit_at
-          ? exitPending
-            ? "pending"
-            : "approved"
-          : null,
+        exitStatus: row.exit_at ? (exitPending ? "pending" : "approved") : null,
         minutes:
           entryPending || exitPending
             ? null
