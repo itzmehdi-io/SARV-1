@@ -1685,6 +1685,12 @@
     display: none !important;
   }
 
+  /* Keep the seat number on the right side of empty cells when the name
+     placeholder is hidden, matching occupied cells. */
+  [data-tone="empty"] {
+    justify-content: flex-start !important;
+  }
+
   /* The portal shell collapses to a single column for print. */
   .app-shell {
     display: block !important;
