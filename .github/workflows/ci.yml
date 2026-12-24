@@ -39,13 +39,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # install.sh and deploy/camp are the deployment path; a fresh-install
+      # install.sh and deploy/sarv.sh are the deployment path; a fresh-install
       # bug escaped because nothing ever read them.
       - name: shellcheck
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
-          shellcheck -S warning install.sh deploy/camp
+          shellcheck -S warning install.sh deploy/sarv.sh
       - name: scripts parse
         run: |
-          bash -n install.sh && bash -n deploy/camp
+          bash -n install.sh && bash -n deploy/sarv.sh
           node --check deploy/sarv.mjs

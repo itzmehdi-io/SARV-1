@@ -23,7 +23,7 @@ const REPO =
   process.env.CAMP_REPO_DIR ??
   (existsSync(join(guess, "deploy", "camp")) ? guess : "/srv/camp-attendance");
 const UNIT = "camp-attendance.service";
-const CAMP = join(REPO, "deploy", "camp");
+const CAMP = join(REPO, "deploy", "sarv.sh");
 const DB = process.env.DATABASE_PATH ?? join(REPO, "data", "camp-attendance.db");
 
 const C = {

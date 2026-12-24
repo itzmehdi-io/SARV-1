@@ -6,15 +6,15 @@
 # re-run; `setup` is the only one that changes system state, and it is
 # idempotent (existing user, unit, vhost and certificate are reused).
 #
-#   camp setup --domain example.com [--email a@b] [--port 3000] [--no-cert]
-#   camp update            git pull + install + build + migrate + restart
-#   camp status            service, health, certificate, disk
-#   camp backup            snapshot the database, list recent copies
-#   camp cert              renew the certificate now (and reload nginx)
-#   camp logs [-f]         service logs
-#   camp doctor            diagnose the usual failure modes
+#   sarv setup --domain example.com [--email a@b] [--port 3000] [--no-cert]
+#   sarv update            git pull + install + build + migrate + restart
+#   sarv status            service, health, certificate, disk
+#   sarv backup            snapshot the database, list recent copies
+#   sarv cert              renew the certificate now (and reload nginx)
+#   sarv logs [-f]         service logs
+#   sarv doctor            diagnose the usual failure modes
 #   sarv                   interactive menu (status, update, install, repair)
-#   camp help
+#   sarv help
 set -euo pipefail
 
 REPO_DIR="${CAMP_REPO_DIR:-/srv/camp-attendance}"
@@ -161,7 +161,7 @@ cmd_setup() {
   if [ -f "$REPO_DIR/scripts/migrate.ts" ]; then
     (cd "$REPO_DIR" && "$NODE_BIN" scripts/migrate.ts >/dev/null) \
       && log "database migrations applied" \
-      || warn "migrations reported a problem — check 'camp logs'"
+      || warn "migrations reported a problem — check 'sarv logs'"
   fi
 
   # --- first administrator --------------------------------------------------
@@ -177,7 +177,7 @@ cmd_setup() {
         "$NODE_BIN" scripts/create-admin.ts "$admin_user" >/dev/null 2>&1); then
       log "administrator '$admin_user' ready"
     else
-      warn "could not create the administrator — run: camp logs"
+      warn "could not create the administrator — run: sarv logs"
     fi
   else
     warn "no administrator yet — the site will load but no one can sign in."
@@ -208,7 +208,7 @@ cmd_setup() {
   # may have changed under the running process. On a fresh install this is
   # the first start, now that the database and the admin account exist.
   systemctl restart "$UNIT" >/dev/null 2>&1 \
-    || warn "could not start $UNIT — run 'camp logs'"
+    || warn "could not start $UNIT — run 'sarv logs'"
 
   # --- verify ---------------------------------------------------------------
   # The process needs a moment to bind the port, so poll instead of checking
@@ -223,7 +223,7 @@ cmd_setup() {
   if [ "$code" = "200" ]; then
     log "site is up (HTTP 200) on $(health_url)"
   else
-    warn "site returned HTTP $code — run 'camp doctor' and 'camp logs'"
+    warn "site returned HTTP $code — run 'sarv doctor' and 'sarv logs'"
     return 1
   fi
 
@@ -308,7 +308,7 @@ SSL
 )"
   fi
   cat > "$NGINX_SITE" <<EOF
-# Managed by camp (deploy/camp). Re-run \`camp setup --domain $domain\` to
+# Managed by camp (deploy/sarv.sh). Re-run \`sarv setup --domain $domain\` to
 # regenerate; edits made by hand will be overwritten.
 server {
     listen 80;
@@ -372,8 +372,8 @@ ensure_renewal() {
   fi
 
   # A deploy hook reloads nginx after every successful renewal, however it was
-  # triggered (timer, cron or `camp cert`).
-  local conf="/etc/letsencrypt/renewal-hooks/deploy/camp-nginx.sh"
+  # triggered (timer, cron or `sarv cert`).
+  local conf="/etc/letsencrypt/renewal-hooks/deploy/sarv.sh-nginx.sh"
   mkdir -p /etc/letsencrypt/renewal-hooks/deploy
   printf '#!/bin/sh\nsystemctl reload nginx\n' > "$conf"
   chmod 755 "$conf"
@@ -413,7 +413,7 @@ cmd_update() {
   # Continuing without a snapshot is how a bad migration becomes
   # unrecoverable: the schema moves and nothing can be restored from.
   "$NODE_BIN" scripts/backup-db.ts >/dev/null \
-    || die "backup failed — refusing to migrate without a snapshot (see 'camp logs')"
+    || die "backup failed — refusing to migrate without a snapshot (see 'sarv logs')"
 
   log "applying migrations"
   if ! "$NODE_BIN" scripts/migrate.ts >/dev/null; then
@@ -490,7 +490,7 @@ cmd_doctor() {
     else printf '  \033[1;31m✗\033[0m %s — %s\n' "$1" "$3"; bad=1; fi
   }
 
-  echo "camp doctor"
+  echo "sarv doctor"
   check "systemd unit active" \
     "$(site_running && echo 1 || echo 0)" "systemctl status $UNIT"
   check "node >= 22.18" \
@@ -498,25 +498,25 @@ cmd_doctor() {
     "install Node 22.18+ (currently $(node_version))"
   check "node is reachable to the service user" \
     "$([ -x "$NODE_BIN" ] && [ ! -L "$NODE_BIN" ] && echo 1 || echo 0)" \
-    "$NODE_BIN is a symlink or missing — camp setup fixes this"
+    "$NODE_BIN is a symlink or missing — sarv setup fixes this"
   check "nginx running" \
     "$(systemctl is-active --quiet nginx && echo 1 || echo 0)" "systemctl start nginx"
-  # The vhost may have been written by `camp setup` or by hand; what matters is
+  # The vhost may have been written by `sarv setup` or by hand; what matters is
   # that some enabled server block actually answers for this server's origin.
   local unit_file="/etc/systemd/system/$UNIT" origin domain=""
   origin="$(grep -oP '(?<=^Environment=PUBLIC_ORIGIN=).*' "$unit_file" 2>/dev/null || true)"
   domain="$(domain_of "${origin:-}")"
   check "nginx serves ${domain:-<origin>}" \
     "$(if [ -n "$domain" ] && grep -qs "server_name.*$domain" /etc/nginx/sites-enabled/* 2>/dev/null; then echo 1; else echo 0; fi)" \
-    "camp setup --domain $domain"
+    "sarv setup --domain $domain"
   check "database writable by $SERVICE_USER" \
     "$([ -O "$REPO_DIR/data" ] || [ "$(stat -c %U "$REPO_DIR/data" 2>/dev/null)" = "$SERVICE_USER" ] && echo 1 || echo 0)" \
     "chown -R $SERVICE_USER:$SERVICE_USER $REPO_DIR/data"
   check "site answers HTTP 200" \
-    "$([ "$(http_code "$(health_url)")" = "200" ] && echo 1 || echo 0)" "camp logs"
+    "$([ "$(http_code "$(health_url)")" = "200" ] && echo 1 || echo 0)" "sarv logs"
   check "backup exists (last 14 days)" \
     "$([ -n "$(find "$REPO_DIR/backups" -name '*.db' -mtime -14 2>/dev/null | head -1)" ] && echo 1 || echo 0)" \
-    "camp backup"
+    "sarv backup"
 
   local unit_file="/etc/systemd/system/$UNIT" origin domain
   origin="$(grep -oP '(?<=^Environment=PUBLIC_ORIGIN=).*' "$unit_file" 2>/dev/null || true)"
@@ -526,7 +526,7 @@ cmd_doctor() {
     days=$(( ( $(date -d "$(openssl x509 -enddate -noout -in "$CERT_DIR/$domain/fullchain.pem" | cut -d= -f2)" +%s) - $(date +%s) ) / 86400 ))
     left=14
     check "certificate valid for $days more day(s)" \
-      "$([ "$days" -gt "$left" ] && echo 1 || echo 0)" "camp cert"
+      "$([ "$days" -gt "$left" ] && echo 1 || echo 0)" "sarv cert"
   fi
   [ "$bad" -eq 0 ] && log "no problems found" || return 1
 }
@@ -552,5 +552,5 @@ case "$cmd" in
   logs)    cmd_logs "$@" ;;
   doctor)   cmd_doctor "$@" ;;
   help|-h|--help) cmd_help ;;
-  *) die "unknown command: $cmd (try 'camp help')" ;;
+  *) die "unknown command: $cmd (try 'sarv help')" ;;
 esac

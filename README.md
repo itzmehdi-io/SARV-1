@@ -145,7 +145,7 @@ ADMIN_PASSWORD=... node scripts/create-admin.ts admin1 "مدیر کمپ"
 npm run build
 useradd --system --home /srv/camp-attendance --shell /usr/sbin/nologin camp-attendance
 chown -R camp-attendance:camp-attendance /srv/camp-attendance/data
-cp deploy/camp-attendance.service /etc/systemd/system/
+cp deploy/sarv.sh-attendance.service /etc/systemd/system/
 systemctl daemon-reload && systemctl enable --now camp-attendance
 ```
 
@@ -153,12 +153,12 @@ systemctl daemon-reload && systemctl enable --now camp-attendance
 
 ### nginx
 
-خروجیِ `camp setup` (یعنی `deploy/camp` تابع `write_vhost`) بههمراه `map $http_upgrade $connection_upgrade` در `/etc/nginx/conf.d/00-connection-upgrade.conf` است. پورت ۴۴۳ proxy به `127.0.0.1:3000` میکند، هدرهای `Upgrade`/`Connection` را منتقل مینماید، `X-Real-IP`/`X-Forwarded-For` را با `$remote_addr` **جایگزین** و هدرهای قابل جعل را پاک مینماید، `proxy_read_timeout`/`proxy_send_timeout` برابر ۳۶۰۰ ثانیه و `client_max_body_size` برابر 8m است. پورت ۸۰ فقط چالش ACME را باقی میگذارد و بقیه را با `301` به HTTPS هدایت میکند (برای تمدید certbot). TLS در nginx تمام میشود.
+خروجیِ `sarv setup` (یعنی `deploy/sarv.sh` تابع `write_vhost`) بههمراه `map $http_upgrade $connection_upgrade` در `/etc/nginx/conf.d/00-connection-upgrade.conf` است. پورت ۴۴۳ proxy به `127.0.0.1:3000` میکند، هدرهای `Upgrade`/`Connection` را منتقل مینماید، `X-Real-IP`/`X-Forwarded-For` را با `$remote_addr` **جایگزین** و هدرهای قابل جعل را پاک مینماید، `proxy_read_timeout`/`proxy_send_timeout` برابر ۳۶۰۰ ثانیه و `client_max_body_size` برابر 8m است. پورت ۸۰ فقط چالش ACME را باقی میگذارد و بقیه را با `301` به HTTPS هدایت میکند (برای تمدید certbot). TLS در nginx تمام میشود.
 
 ### حالت اختیاری: Cloudflare CDN
 
 1. `deploy/refresh-cloudflare-ranges.sh` را اجرا و خروجی را به `/etc/nginx/snippets/cloudflare-realip.conf` کپی کنید.
-2. `nginx -t && systemctl reload nginx` بزنید (vhost را `camp setup` می‌سازد).
+2. `nginx -t && systemctl reload nginx` بزنید (vhost را `sarv setup` می‌سازد).
 3. در Cloudflare حالت SSL/TLS را **Full (Strict)** بگذارید (Flexible کوکی امن نشست را خراب میکند).
 4. تازه پروکسی ابر نارنجی را روشن کنید. SSL Full Strict، real-IP و WebSocketها را تست کنید و برای `/api/*` کش تعریف نکنید.
 5. بازگشت به حالت مستقیم: اول پروکسی را خاموش، سپس include را کامنت و nginx را reload کنید.
@@ -226,7 +226,7 @@ curl -fsSL https://raw.githubusercontent.com/mhm-hossein/camp-attendance/main/in
 
 ```bash
 sarv        # منوی تعاملی (وضعیت، آپدیت، نصب، تعمیر)
-camp status · camp update · camp backup · camp doctor · camp logs -f
+sarv status · sarv update · sarv backup · sarv doctor · sarv logs -f
 ```
 npm run build       # ساخت production
 ```

@@ -63,7 +63,7 @@ Options:
   --no-cert          skip certificate issuance (behind an existing proxy)
   --skip-deps        do not touch packages (prerequisites already present)
 
-Day-to-day afterwards: camp status | camp update | camp backup | camp doctor
+Day-to-day afterwards: sarv status | sarv update | sarv backup | sarv doctor
 USAGE
 }
 
@@ -162,8 +162,6 @@ build_app() {
 }
 
 install_cli() {
-  install -m 755 "$REPO_DIR/deploy/camp" /usr/local/bin/camp
-  log "installed the camp CLI → /usr/local/bin/camp"
   install -m 755 "$REPO_DIR/deploy/sarv.mjs" /usr/local/bin/sarv
   log "installed the sarv menu → /usr/local/bin/sarv"
 }
@@ -218,11 +216,11 @@ fi
 
 echo
 log "running camp setup"
-if camp setup "${setup_args[@]}"; then
+if bash "$REPO_DIR/deploy/sarv.sh" setup "${setup_args[@]}"; then
   echo
   echo "=== installed ==="
   echo "  site     : https://$DOMAIN"
-  echo "  CLI      : camp status | camp update | camp backup | camp doctor"
+  echo "  CLI      : sarv status | sarv update | sarv backup | sarv doctor"
   echo "  logs     : camp logs -f"
   if [ -z "$ADMIN_PASS" ]; then
     echo
