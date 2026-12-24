@@ -11,7 +11,6 @@
     <string name="action_login">ورود</string>
     <string name="action_logging_in">در حال ورود…</string>
     <string name="action_retry">تلاش مجدد</string>
-    <string name="hint_server">https://rendan.pannexo.ir</string>
     <string name="err_username_required">نام کاربری را وارد کنید</string>
     <string name="err_password_required">رمز عبور را وارد کنید</string>
     <string name="err_network_login">اتصال به سرور برقرار نشد. آدرس سایت و اینترنت را بررسی کنید.</string>

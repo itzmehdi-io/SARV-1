@@ -164,7 +164,7 @@ async function wsPhase(name, url, connCount, durationMs) {
         // instead of the server's capacity. Browsers always send the right
         // one; this is how the harness does the same.
         ws = new WebSocket(url, {
-          origin: process.env.WS_ORIGIN || "https://rendan.pannexo.ir",
+          origin: process.env.WS_ORIGIN || process.env.PUBLIC_ORIGIN || "https://camp.example.com",
         });
       } catch {
         failed += 1;

@@ -14,6 +14,11 @@ android {
         targetSdk 34
         versionCode 6
         versionName "1.5"
+        // The server the scanner talks to. Override per build so one repo
+        // serves any domain:
+        //   ./gradlew assembleDebug -PSERVER_URL=https://camp.example.com
+        resValue "string", "hint_server",
+            (project.findProperty("SERVER_URL") ?: "https://camp.example.com").toString()
     }
 
     buildTypes {

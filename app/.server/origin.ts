@@ -5,7 +5,7 @@
  * `request.host` (what the browser sent in `Host`) is attacker-controlled when
  * a request reaches the app directly, so it must never be the only thing an
  * Origin is compared against. Deployments should set `PUBLIC_ORIGIN` (comma
- * separated for several names, e.g. `https://rendan.pannexo.ir`); when it is
+ * separated for several names, e.g. `https://camp.example.com`); when it is
  * absent we fall back to the request's own origin, which is still the correct
  * answer for local development and for nginx behind a matching `server_name`.
  */

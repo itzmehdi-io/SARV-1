@@ -133,7 +133,7 @@ npm run build && npm start    # http://127.0.0.1:3000
 | مسیر | `/srv/camp-attendance` |
 | سرویس | `camp-attendance.service` (systemd، enabled، اجرا با کاربر غیرroot `camp-attendance`) |
 | شنود | `127.0.0.1:3000` — فقط nginx بیرونی است |
-| دامنه | `https://rendan.pannexo.ir` |
+| دامنه | `https://camp.example.com` |
 | زنجیره | مرورگر ← nginx ← Node (اختیاری: Cloudflare CDN ← nginx ← Node، هرگز Workers) |
 
 ```bash
