@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AdminSessionUser, StudentSessionUser } from "~/shared/types";
+import { MAX_MEMBER_ATTACHMENT_BYTES } from "~/shared/constants";
 
 /**
  * Support tickets keep a member ↔ admin conversation. Members only ever see
@@ -318,6 +319,59 @@ describe("support tickets", () => {
       },
     ]);
     expect(oversized.ok).toBe(false);
+  });
+
+  it("stops a member once their stored attachments reach the quota", async () => {
+    const studentId = await makeStudent();
+    const ticketId = await createTicket({
+      student: student(studentId),
+      subject: "سهمیه",
+      body: "متن اولیه تیکت.",
+    });
+
+    // The quota sums the size column, so the row only has to claim the
+    // bytes — no need to allocate fifty megabytes to prove the boundary.
+    const seed = async (bytes: number) => {
+      const ticket = (await listTicketsForStudent(studentId))[0];
+      await env.DB.prepare(
+        `INSERT INTO support_ticket_attachments
+           (id, ticket_id, message_id, file_name, mime, size, data, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+        .bind(
+          `seed-${bytes}`,
+          ticketId,
+          ticket.messages[0].id,
+          "seed.bin",
+          "application/octet-stream",
+          bytes,
+          "",
+          new Date().toISOString(),
+        )
+        .run();
+    };
+
+    const data = btoa("small");
+    const reply = (attachments: { name: string; mime: string; data: string }[]) =>
+      replyToTicket({
+        ticketId,
+        body: "",
+        attachments,
+        student: student(studentId),
+      });
+
+    // one byte under: the incoming file still fits
+    await seed(MAX_MEMBER_ATTACHMENT_BYTES - 8);
+    expect(await reply([{ name: "ok.txt", mime: "text/plain", data }])).toEqual({
+      ok: true,
+    });
+
+    // exactly at the cap: another upload must be refused, with a message
+    // the caller can render rather than a thrown 500
+    await seed(MAX_MEMBER_ATTACHMENT_BYTES);
+    const refused = await reply([{ name: "more.txt", mime: "text/plain", data }]);
+    expect(refused.ok).toBe(false);
+    expect(refused.ok === false && refused.error).toContain("سهمیه");
   });
 
   it("labels member follow-ups on open tickets as replies, not new tickets", async () => {
