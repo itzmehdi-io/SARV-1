@@ -19,7 +19,7 @@ Environment=HOST=127.0.0.1
 Environment=PORT=3000
 Environment=DATABASE_PATH=/srv/camp-attendance/data/camp-attendance.db
 # PUBLIC_ORIGIN pins the origin used by the CSRF guard and printed links:
-# Environment=PUBLIC_ORIGIN=https://rendan.pannexo.ir
+# Environment=PUBLIC_ORIGIN=https://camp.example.com
 ExecStart=/usr/bin/env node server.mjs
 Restart=always
 RestartSec=3

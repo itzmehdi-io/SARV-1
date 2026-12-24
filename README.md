@@ -14,7 +14,7 @@
 | فریمورک | React Router v7 (framework mode / SSR) + React 19 + TypeScript |
 | استایل | Tailwind CSS v4 + فونت self-hosted وزیرمتن |
 | اجرا | Node.js (`server.mjs`) + هندلر React Router؛ nginx TLS را پایان میدهد |
-| دیتابیس | SQLite در `data/camp-attendance.db` از طریق `better-sqlite3` با روکش D1 (`app/.server/db/d1-compat.ts`)؛ SQL خام، بدون ORM |
+| دیتابیس | SQLite در `data/camp-attendance.db` از طریق `better-sqlite3` با روکش D1 (`app/.server/db/sqlite.ts`)؛ SQL خام، بدون ORM |
 | رمزها | PBKDF2-SHA256 (۶۰۰٬۰۰۰ دور) برای ورود + AES-256-GCM برای کپی قابل نمایش رمز اعضا |
 | بلادرنگ | هاب WebSocket داخل پروسه + polling جایگزین |
 | اکسل | نویسنده/خواننده XLSX اختصاصی (بدون وابستگی سنگین) |
@@ -28,7 +28,7 @@
 npm install
 cp .env.example .env          # اختیاری؛ مقادیر پیشفرض برای توسعه کافیاند
 
-npm run db:migrate            # اعمال مهاجرتهای drizzle/ (آخرین: 0011)
+npm run db:migrate            # اعمال می‌کند مهاجرتهای drizzle/ (آخرین: 0014)
 ADMIN_PASSWORD=... node scripts/create-admin.ts admin1 "مدیر کمپ"
 npm run dev                   # http://localhost:5173
 # یا
@@ -133,7 +133,7 @@ npm run build && npm start    # http://127.0.0.1:3000
 | مسیر | `/srv/camp-attendance` |
 | سرویس | `camp-attendance.service` (systemd، enabled، اجرا با کاربر غیرroot `camp-attendance`) |
 | شنود | `127.0.0.1:3000` — فقط nginx بیرونی است |
-| دامنه | `https://rendan.pannexo.ir` |
+| دامنه | `https://camp.example.com` |
 | زنجیره | مرورگر ← nginx ← Node (اختیاری: Cloudflare CDN ← nginx ← Node، هرگز Workers) |
 
 ```bash
@@ -153,12 +153,12 @@ systemctl daemon-reload && systemctl enable --now camp-attendance
 
 ### nginx
 
-نمونهٔ واقعی `deploy/nginx-rendan.conf` بههمراه `map $http_upgrade $connection_upgrade` در `/etc/nginx/conf.d/00-connection-upgrade.conf` است. پورت ۴۴۳ proxy به `127.0.0.1:3000` میکند، هدرهای `Upgrade`/`Connection` را منتقل مینماید، `X-Real-IP`/`X-Forwarded-For` را با `$remote_addr` **جایگزین** و هدرهای قابل جعل را پاک مینماید، `proxy_read_timeout`/`proxy_send_timeout` برابر ۳۶۰۰ ثانیه و `client_max_body_size` برابر 8m است. پورت ۸۰ فقط چالش ACME را باقی میگذارد و بقیه را با `301` به HTTPS هدایت میکند (برای تمدید certbot). TLS در nginx تمام میشود.
+خروجیِ `camp setup` (یعنی `deploy/camp` تابع `write_vhost`) بههمراه `map $http_upgrade $connection_upgrade` در `/etc/nginx/conf.d/00-connection-upgrade.conf` است. پورت ۴۴۳ proxy به `127.0.0.1:3000` میکند، هدرهای `Upgrade`/`Connection` را منتقل مینماید، `X-Real-IP`/`X-Forwarded-For` را با `$remote_addr` **جایگزین** و هدرهای قابل جعل را پاک مینماید، `proxy_read_timeout`/`proxy_send_timeout` برابر ۳۶۰۰ ثانیه و `client_max_body_size` برابر 8m است. پورت ۸۰ فقط چالش ACME را باقی میگذارد و بقیه را با `301` به HTTPS هدایت میکند (برای تمدید certbot). TLS در nginx تمام میشود.
 
 ### حالت اختیاری: Cloudflare CDN
 
 1. `deploy/refresh-cloudflare-ranges.sh` را اجرا و خروجی را به `/etc/nginx/snippets/cloudflare-realip.conf` کپی کنید.
-2. خط `include` مربوطه در `deploy/nginx-rendan.conf` را از کامنت درآورده، `nginx -t && systemctl reload nginx` بزنید.
+2. `nginx -t && systemctl reload nginx` بزنید (vhost را `camp setup` می‌سازد).
 3. در Cloudflare حالت SSL/TLS را **Full (Strict)** بگذارید (Flexible کوکی امن نشست را خراب میکند).
 4. تازه پروکسی ابر نارنجی را روشن کنید. SSL Full Strict، real-IP و WebSocketها را تست کنید و برای `/api/*` کش تعریف نکنید.
 5. بازگشت به حالت مستقیم: اول پروکسی را خاموش، سپس include را کامنت و nginx را reload کنید.
@@ -201,7 +201,7 @@ app/
   components/    رابط کاربری (شامل dui و onboarding)
   shared/        کد مشترک (اعتبارسنجی، تاریخ، چیدمان صندلی)
   hooks/         اتصال زنده
-drizzle/         مهاجرتهای SQL (0000 … 0011)
+drizzle/         مهاجرتهای SQL (0000 … 0014)
 scripts/         مهاجرت، پشتیبان، ساخت ادمین، ایمپورت D1، e2e زنده
 deploy/          واحد systemd و نمونه nginx
 .github/workflows/ci.yml   بررسی typecheck/test/build روی Node 22.18
@@ -212,7 +212,22 @@ server.mjs       سرور HTTP، هدرها، محدودیتها و ارتقای
 
 ```bash
 npm run typecheck   #react-router typegen + tsc -b
-npm test            # 135 تست Vitest
+npm test            # 174 تست Vitest
+
+## استقرار (روی سرور)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/mhm-hossein/camp-attendance/main/install.sh \
+  | sudo bash -s -- --domain example.com --email you@example.com
+```
+
+نصب‌کننده خودش پیش‌نیازها، Node، nginx، گواهی و تمدید خودکار، مهاجرت‌ها،
+اولین ادمین و بکاپ روزانه را راه‌اندازی می‌کند. بعد از آن:
+
+```bash
+sarv        # منوی تعاملی (وضعیت، آپدیت، نصب، تعمیر)
+camp status · camp update · camp backup · camp doctor · camp logs -f
+```
 npm run build       # ساخت production
 ```
 

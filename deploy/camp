@@ -13,6 +13,7 @@
 #   camp cert              renew the certificate now (and reload nginx)
 #   camp logs [-f]         service logs
 #   camp doctor            diagnose the usual failure modes
+#   sarv                   interactive menu (status, update, install, repair)
 #   camp help
 set -euo pipefail
 
@@ -33,6 +34,27 @@ die()  { printf '\033[1;31m✗\033[0m %s\n' "$*" >&2; exit 1; }
 
 need_root() { [ "$(id -u)" -eq 0 ] || die "run as root (sudo)"; }
 
+# Migrations run as root, so the database, its -wal/-shm siblings and the
+# vault key come out root-owned while the service is unprivileged: without
+# this the next write fails and the site goes down on a re-run.
+# A server that only backs up when someone remembers to will lose data on
+# the day it matters. Daily snapshot at 02:17, well clear of certbot's 03:17.
+ensure_backup_schedule() {
+  local line="17 2 * * * cd $REPO_DIR && $NODE_BIN scripts/backup-db.ts >> $REPO_DIR/backups/backup.log 2>&1"
+  if crontab -l 2>/dev/null | grep -q 'scripts/backup-db.ts'; then
+    log "daily backup already scheduled"
+  else
+    (crontab -l 2>/dev/null; echo "$line") | crontab -
+    log "daily backup scheduled at 02:17"
+  fi
+}
+
+hand_back_data() {
+  chown -R "$SERVICE_USER:$SERVICE_USER" "$REPO_DIR/data" 2>/dev/null || true
+  chmod 700 "$REPO_DIR/data" 2>/dev/null || true
+}
+
+
 node_version() {
   "$NODE_BIN" -p 'process.versions.node' 2>/dev/null || echo "0.0.0"
 }
@@ -41,8 +63,10 @@ version_ge() { # version_ge a b  -> a >= b
   [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -1)" = "$2" ]
 }
 
-domain_of() { # strip scheme, path and port
-  printf '%s' "$1" | sed -E 's#^https?://##; s#[/:].*$##'
+domain_of() { # first origin of a possibly comma-separated list, then strip scheme/port
+  # PUBLIC_ORIGIN now carries both schemes so a --no-cert install still passes
+  # the CSRF check; taking the whole string would yield "a.com,http".
+  printf '%s' "${1%%,*}" | sed -E 's#^https?://##; s#[/:].*$##'
 }
 
 site_running() {
@@ -59,7 +83,7 @@ http_code() {
 
 cmd_setup() {
   need_root
-  local domain="" email="" skip_cert=0
+  local domain="" email="" skip_cert=0 admin_user="" admin_pass=""
 
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -68,6 +92,9 @@ cmd_setup() {
       --port)     PORT="${2:?--port needs a value}"; shift 2 ;;
       --no-cert)  skip_cert=1; shift ;;
       --no-migrate) shift ;;   # accepted for install.sh compatibility
+      --admin-user) admin_user="${2:?--admin-user needs a value}"; shift 2 ;;
+      --admin-pass) admin_pass="${2:?--admin-pass needs a value}"; shift 2 ;;
+      --admin-pass-env) shift ;;   # value arrives via CAMP_ADMIN_PASSWORD
       *) die "setup: unknown option $1" ;;
     esac
   done
@@ -112,15 +139,50 @@ cmd_setup() {
   # setup with a different domain or port updates them instead of appending.
   sed -i \
     -e "s#^Environment=PORT=.*#Environment=PORT=$PORT#" \
-    -e "s#^Environment=PUBLIC_ORIGIN=.*#Environment=PUBLIC_ORIGIN=https://$domain#" \
+    -e "s#^Environment=PUBLIC_ORIGIN=.*#Environment=PUBLIC_ORIGIN=https://$domain,http://$domain#" \
     "/etc/systemd/system/$UNIT"
   if ! grep -q '^Environment=PUBLIC_ORIGIN=' "/etc/systemd/system/$UNIT"; then
-    sed -i "/^Environment=PORT=/a Environment=PUBLIC_ORIGIN=https://$domain" \
+    sed -i "/^Environment=PORT=/a Environment=PUBLIC_ORIGIN=https://$domain,http://$domain" \
       "/etc/systemd/system/$UNIT"
   fi
   systemctl daemon-reload
-  systemctl enable --now "$UNIT" >/dev/null 2>&1 || true
+  # Enabled, not started yet: the database is migrated first so the very first
+  # boot of a fresh install finds its tables instead of erroring.
+  systemctl enable "$UNIT" >/dev/null 2>&1 || true
   log "systemd unit installed and enabled"
+
+  # --- database -------------------------------------------------------------
+  if [ -f "$REPO_DIR/scripts/migrate.ts" ]; then
+    (cd "$REPO_DIR" && "$NODE_BIN" scripts/migrate.ts >/dev/null) \
+      && log "database migrations applied" \
+      || warn "migrations reported a problem — check 'camp logs'"
+  fi
+
+  # --- first administrator --------------------------------------------------
+  # A fresh database has no accounts at all, so without this step the site
+  # comes up looking healthy while nobody can sign in. The password travels
+  # through ADMIN_PASSWORD so it never lands in `ps` or shell history.
+  local secret="${admin_pass:-${CAMP_ADMIN_PASSWORD:-}}"
+  # --admin-pass-env leaves admin_pass empty and puts the value in the
+  # environment instead, so testing admin_pass here silently skipped account
+  # creation on a fresh install that used it.
+  if [ -n "$admin_user" ] && [ -n "$secret" ]; then
+    if [ -n "$secret" ] && (cd "$REPO_DIR" && ADMIN_PASSWORD="***" \
+        "$NODE_BIN" scripts/create-admin.ts "$admin_user" >/dev/null 2>&1); then
+      log "administrator '$admin_user' ready"
+    else
+      warn "could not create the administrator — run: camp logs"
+    fi
+  else
+    warn "no administrator yet — the site will load but no one can sign in."
+    warn "create one with:  cd $REPO_DIR && ADMIN_PASSWORD='<password>' $NODE_BIN scripts/create-admin.ts <username>"
+  fi
+
+  # Both scripts above run as root; the service is unprivileged (UMask 0077)
+  # and only data/ is writable to it, so hand the files — the database
+  # together with any -wal/-shm siblings and the vault key — back to it.
+  chown -R "$SERVICE_USER:$SERVICE_USER" "$REPO_DIR/data"
+  chmod 700 "$REPO_DIR/data" 2>/dev/null || true
 
   # --- nginx vhost ----------------------------------------------------------
   write_vhost "$domain" "$PORT"
@@ -135,16 +197,23 @@ cmd_setup() {
     warn "skipping certificate issuance (--no-cert)"
   fi
 
-  # --- database -------------------------------------------------------------
-  if [ -f "$REPO_DIR/scripts/migrate.ts" ]; then
-    (cd "$REPO_DIR" && "$NODE_BIN" scripts/migrate.ts >/dev/null) \
-      && log "database migrations applied" \
-      || warn "migrations reported a problem — check 'camp logs'"
-  fi
+  # --- start / restart -------------------------------------------------------
+  # `restart` rather than `enable --now`: on a re-run the unit or the schema
+  # may have changed under the running process. On a fresh install this is
+  # the first start, now that the database and the admin account exist.
+  systemctl restart "$UNIT" >/dev/null 2>&1 \
+    || warn "could not start $UNIT — run 'camp logs'"
 
   # --- verify ---------------------------------------------------------------
-  local code
-  code="$(http_code "$(health_url)")"
+  # The process needs a moment to bind the port, so poll instead of checking
+  # once; a slow first boot must not read as a failed install.
+  local code="" tries=0
+  while [ "$tries" -lt 15 ]; do
+    code="$(http_code "$(health_url)")"
+    [ "$code" = "200" ] && break
+    sleep 1
+    tries=$((tries + 1))
+  done
   if [ "$code" = "200" ]; then
     log "site is up (HTTP 200) on $(health_url)"
   else
@@ -155,29 +224,44 @@ cmd_setup() {
   if [ "$skip_cert" -eq 0 ] && [ -f "$CERT_DIR/$domain/fullchain.pem" ]; then
     log "certificate installed for $domain"
   fi
+  ensure_backup_schedule
+
   log "done — open https://$domain"
 }
 
 write_vhost() {
   local domain="$1" port="$2"
-  cat > "$NGINX_SITE" <<EOF
-# Managed by camp (deploy/camp). Re-run \`camp setup --domain $domain\` to
-# regenerate; edits made by hand will be overwritten.
-server {
-    listen 80;
-    listen [::]:80;
-    server_name $domain;
-
-    # Certbot's webroot; keep the path even when the cert already exists so
-    # renewals and HTTP-01 challenges always have somewhere to land.
-    location /.well-known/acme-challenge/ {
-        root /var/www/html;
-    }
-
-    location / {
-        return 301 https://\$host\$request_uri;
-    }
-}
+  # A fresh server has no certificate yet, and nginx refuses to start a
+  # vhost whose ssl_certificate is missing — which would abort setup at
+  # `nginx -t` before certbot ever gets a chance to run. Write the 443
+  # block only once the files are on disk; certbot adds its own on the
+  # first issuance, and a re-run then restores ours.
+  # With no certificate there is nothing on 443 to redirect to, so --no-cert
+  # (or a failed issuance) would send every visitor into a dead port. Serve
+  # the app over plain HTTP instead and let certbot add the redirect later.
+  local root_block
+  if [ -f "$CERT_DIR/$domain/fullchain.pem" ]; then
+    root_block='        return 301 https://$host$request_uri;'
+  else
+    root_block="$(cat <<LOC
+        proxy_pass http://127.0.0.1:$port;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$remote_addr;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection \$connection_upgrade;
+        proxy_cache_bypass \$http_upgrade;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+        client_max_body_size 8m;
+LOC
+)"
+  fi
+  local ssl_block=""
+  if [ -f "$CERT_DIR/$domain/fullchain.pem" ]; then
+    ssl_block="$(cat <<SSL
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
@@ -214,6 +298,29 @@ server {
         proxy_send_timeout 3600s;
     }
 }
+SSL
+)"
+  fi
+  cat > "$NGINX_SITE" <<EOF
+# Managed by camp (deploy/camp). Re-run \`camp setup --domain $domain\` to
+# regenerate; edits made by hand will be overwritten.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name $domain;
+
+    # Certbot's webroot; keep the path even when the cert already exists so
+    # renewals and HTTP-01 challenges always have somewhere to land.
+    location /.well-known/acme-challenge/ {
+        root /var/www/html;
+    }
+
+    location / {
+$root_block
+    }
+}
+$ssl_block
+
 EOF
   ln -sfn "$NGINX_SITE" "$NGINX_LINK"
 }
@@ -296,8 +403,18 @@ cmd_update() {
   log "building"
   npm run build >/dev/null
 
+  log "backing up before migrating"
+  "$NODE_BIN" scripts/backup-db.ts >/dev/null \
+    || warn "backup failed — check 'camp logs' before continuing"
+
   log "applying migrations"
-  "$NODE_BIN" scripts/migrate.ts >/dev/null || warn "migrations reported a problem"
+  if ! "$NODE_BIN" scripts/migrate.ts >/dev/null; then
+    hand_back_data
+    # Restarting onto a half-migrated schema takes the site down for
+    # something a backup can undo — stop here and say so.
+    die "migrations failed — a snapshot is in $REPO_DIR/backups; nothing was restarted"
+  fi
+  hand_back_data
 
   systemctl restart "$UNIT"
   sleep 3
@@ -425,7 +542,7 @@ case "$cmd" in
   backup)  cmd_backup "$@" ;;
   cert)    cmd_cert "$@" ;;
   logs)    cmd_logs "$@" ;;
-  doctor)  cmd_doctor "$@" ;;
+  doctor)   cmd_doctor "$@" ;;
   help|-h|--help) cmd_help ;;
   *) die "unknown command: $cmd (try 'camp help')" ;;
 esac

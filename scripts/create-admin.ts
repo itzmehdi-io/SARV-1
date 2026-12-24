@@ -24,7 +24,9 @@ import { hashPassword } from "../app/.server/password.ts";
 const positional = process.argv.slice(2);
 const [username, passwordArg, ...rest] = positional;
 // Prefer ADMIN_PASSWORD env so the secret stays out of shell history and ps.
-const password = process.env.ADMIN_PASSWORD ?? passwordArg;
+// An empty ADMIN_PASSWORD is not a password: fall back to the argument
+// rather than silently validating a zero-length string.
+const password = process.env.ADMIN_PASSWORD?.trim() || passwordArg;
 // Omitting the display name on an existing account keeps its current name;
 // a brand-new admin still needs a sensible default.
 const displayName = rest[0] ?? "";

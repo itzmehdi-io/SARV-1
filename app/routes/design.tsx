@@ -1,4 +1,11 @@
 import * as React from "react";
+import { requireAdmin } from "~/.server/guards";
+
+// A component gallery has no business on a production deployment.
+export async function loader({ request }: { request: Request }) {
+  await requireAdmin(request);
+  return null;
+}
 import { Link } from "react-router";
 import {
   IconArrowLeft,
