@@ -37,6 +37,18 @@ need_root() { [ "$(id -u)" -eq 0 ] || die "run as root (sudo)"; }
 # Migrations run as root, so the database, its -wal/-shm siblings and the
 # vault key come out root-owned while the service is unprivileged: without
 # this the next write fails and the site goes down on a re-run.
+# A server that only backs up when someone remembers to will lose data on
+# the day it matters. Daily snapshot at 02:17, well clear of certbot's 03:17.
+ensure_backup_schedule() {
+  local line="17 2 * * * cd $REPO_DIR && $NODE_BIN scripts/backup-db.ts >> $REPO_DIR/backups/backup.log 2>&1"
+  if crontab -l 2>/dev/null | grep -q 'scripts/backup-db.ts'; then
+    log "daily backup already scheduled"
+  else
+    (crontab -l 2>/dev/null; echo "$line") | crontab -
+    log "daily backup scheduled at 02:17"
+  fi
+}
+
 hand_back_data() {
   chown -R "$SERVICE_USER:$SERVICE_USER" "$REPO_DIR/data" 2>/dev/null || true
   chmod 700 "$REPO_DIR/data" 2>/dev/null || true
@@ -51,8 +63,10 @@ version_ge() { # version_ge a b  -> a >= b
   [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -1)" = "$2" ]
 }
 
-domain_of() { # strip scheme, path and port
-  printf '%s' "$1" | sed -E 's#^https?://##; s#[/:].*$##'
+domain_of() { # first origin of a possibly comma-separated list, then strip scheme/port
+  # PUBLIC_ORIGIN now carries both schemes so a --no-cert install still passes
+  # the CSRF check; taking the whole string would yield "a.com,http".
+  printf '%s' "${1%%,*}" | sed -E 's#^https?://##; s#[/:].*$##'
 }
 
 site_running() {
@@ -125,10 +139,10 @@ cmd_setup() {
   # setup with a different domain or port updates them instead of appending.
   sed -i \
     -e "s#^Environment=PORT=.*#Environment=PORT=$PORT#" \
-    -e "s#^Environment=PUBLIC_ORIGIN=.*#Environment=PUBLIC_ORIGIN=https://$domain#" \
+    -e "s#^Environment=PUBLIC_ORIGIN=.*#Environment=PUBLIC_ORIGIN=https://$domain,http://$domain#" \
     "/etc/systemd/system/$UNIT"
   if ! grep -q '^Environment=PUBLIC_ORIGIN=' "/etc/systemd/system/$UNIT"; then
-    sed -i "/^Environment=PORT=/a Environment=PUBLIC_ORIGIN=https://$domain" \
+    sed -i "/^Environment=PORT=/a Environment=PUBLIC_ORIGIN=https://$domain,http://$domain" \
       "/etc/systemd/system/$UNIT"
   fi
   systemctl daemon-reload
@@ -148,8 +162,11 @@ cmd_setup() {
   # A fresh database has no accounts at all, so without this step the site
   # comes up looking healthy while nobody can sign in. The password travels
   # through ADMIN_PASSWORD so it never lands in `ps` or shell history.
-  if [ -n "$admin_user" ] && [ -n "$admin_pass" ]; then
-    local secret="${admin_pass:-${CAMP_ADMIN_PASSWORD:-}}"
+  local secret="${admin_pass:-${CAMP_ADMIN_PASSWORD:-}}"
+  # --admin-pass-env leaves admin_pass empty and puts the value in the
+  # environment instead, so testing admin_pass here silently skipped account
+  # creation on a fresh install that used it.
+  if [ -n "$admin_user" ] && [ -n "$secret" ]; then
     if [ -n "$secret" ] && (cd "$REPO_DIR" && ADMIN_PASSWORD=*** \
         "$NODE_BIN" scripts/create-admin.ts "$admin_user" >/dev/null 2>&1); then
       log "administrator '$admin_user' ready"
@@ -207,6 +224,8 @@ cmd_setup() {
   if [ "$skip_cert" -eq 0 ] && [ -f "$CERT_DIR/$domain/fullchain.pem" ]; then
     log "certificate installed for $domain"
   fi
+  ensure_backup_schedule
+
   log "done — open https://$domain"
 }
 
@@ -231,6 +250,11 @@ write_vhost() {
         proxy_set_header X-Real-IP \$remote_addr;
         proxy_set_header X-Forwarded-For \$remote_addr;
         proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection \$connection_upgrade;
+        proxy_cache_bypass \$http_upgrade;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
         client_max_body_size 8m;
 LOC
 )"
