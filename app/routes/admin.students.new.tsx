@@ -84,16 +84,37 @@ export default function NewStudent({ loaderData, actionData }: Route.ComponentPr
 
   return (
     <div>
-      <div className="mb-3 flex justify-start">
-        <LinkButton to="/admin/students" variant="outline" size="sm" icon="chevron-right">
-          بازگشت به لیست اعضا
-        </LinkButton>
+      {/* Phones get a single tight title row; desktop keeps the original
+          eyebrow, explanatory line and full back button above the page. */}
+      <div className="sm:hidden">
+        <PageHeader
+          title="افزودن عضو جدید"
+          inlineActions
+          actions={
+            <LinkButton
+              to="/admin/students"
+              variant="outline"
+              size="sm"
+              icon="chevron-right"
+            >
+              بازگشت
+            </LinkButton>
+          }
+        />
       </div>
-      <PageHeader
-        eyebrow="اعضا"
-        title="افزودن عضو جدید"
-        description="پس از ثبت، نام کاربری و رمز عبور اولیه برابر کد ملی خواهد بود."
-      />
+      <div className="hidden sm:block">
+        <div className="mb-3 flex justify-start">
+          <LinkButton
+            to="/admin/students"
+            variant="outline"
+            size="sm"
+            icon="chevron-right"
+          >
+            بازگشت به لیست اعضا
+          </LinkButton>
+        </div>
+        <PageHeader title="افزودن عضو جدید" />
+      </div>
       <StudentForm
         mode="create"
         values={values}

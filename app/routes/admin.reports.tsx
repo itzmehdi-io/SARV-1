@@ -143,6 +143,13 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
   const navigate = useNavigate();
   const [fromValue, setFromValue] = useState(from);
   const [toValue, setToValue] = useState(to);
+  // Phones render long report lists in pages instead of one huge DOM: the
+  // desktop tables stay complete, mobile card lists grow on demand.
+  const [mobileLimit, setMobileLimit] = useState(20);
+  const showMoreMobile = () => setMobileLimit((value) => value + 40);
+  useEffect(() => {
+    setMobileLimit(20);
+  }, [tab, from, to]);
 
   // Follow the loader when the URL changes through a link, back/forward or a
   // quick range. Otherwise the pickers and the export link keep the previous
@@ -531,7 +538,7 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
                   aria-label="گزارش روز"
                   className="space-y-2 p-3 md:hidden"
                 >
-                  {daily.map((row) => (
+                  {daily.slice(0, mobileLimit).map((row) => (
                     <div
                       key={row.studentId}
                       role="listitem"
@@ -592,6 +599,11 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
                     </div>
                   ))}
                 </div>
+                <MobileShowMore
+                  shown={daily.length}
+                  limit={mobileLimit}
+                  onMore={showMoreMobile}
+                />
               </>
             )}
           </Card>
@@ -731,7 +743,7 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
                   aria-label="خلاصه حضور اعضا"
                   className="space-y-2 p-3 md:hidden"
                 >
-                  {summaries.map((row) => (
+                  {summaries.slice(0, mobileLimit).map((row) => (
                     <div
                       key={row.studentId}
                       role="listitem"
@@ -784,6 +796,11 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
                     </div>
                   ))}
                 </div>
+                <MobileShowMore
+                  shown={summaries.length}
+                  limit={mobileLimit}
+                  onMore={showMoreMobile}
+                />
               </>
             )}
           </Card>
@@ -860,7 +877,7 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
                 aria-label="ریز رکوردهای حضور"
                 className="space-y-2 p-3 md:hidden"
               >
-                {detail.map((row) => (
+                {detail.slice(0, mobileLimit).map((row) => (
                   <div
                     key={row.id}
                     role="listitem"
@@ -914,6 +931,11 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
                   </div>
                 ))}
               </div>
+              <MobileShowMore
+                shown={detail.length}
+                limit={mobileLimit}
+                onMore={showMoreMobile}
+              />
             </>
           )}
         </Card>
@@ -1024,7 +1046,7 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
                   aria-label="گزارش پرداخت‌ها"
                   className="space-y-2 p-3 md:hidden"
                 >
-                  {payments.map((row) => (
+                  {payments.slice(0, mobileLimit).map((row) => (
                     <div
                       key={row.id}
                       role="listitem"
@@ -1054,11 +1076,44 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
                     </div>
                   ))}
                 </div>
+                <MobileShowMore
+                  shown={payments.length}
+                  limit={mobileLimit}
+                  onMore={showMoreMobile}
+                />
               </>
             )}
           </Card>
         </>
       ) : null}
+    </div>
+  );
+}
+
+function MobileShowMore({
+  shown,
+  limit,
+  onMore,
+}: {
+  shown: number;
+  limit: number;
+  onMore: () => void;
+}) {
+  if (shown <= limit) return null;
+  const remaining = shown - limit;
+  const step = Math.min(40, remaining);
+  return (
+    <div className="px-3 pb-3 md:hidden">
+      <button
+        type="button"
+        onClick={onMore}
+        className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-ink-200 bg-ink-50 text-xs font-bold text-ink-700 transition-colors hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800"
+      >
+        نمایش {toPersianDigits(step)} مورد بعدی
+        <span className="text-[0.625rem] font-medium text-ink-500">
+          ({toPersianDigits(remaining)} باقی‌مانده)
+        </span>
+      </button>
     </div>
   );
 }

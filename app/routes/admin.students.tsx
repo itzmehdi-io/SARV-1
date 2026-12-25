@@ -551,7 +551,7 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
                       onClick={openRow(row.id)}
                       className="cursor-pointer odd:bg-card even:bg-ink-50/40 hover:bg-brand-50/40"
                     >
-                      <td className="border-b border-ink-100 px-4 py-3">
+                      <td className="border-b border-ink-200 px-4 py-3">
                         <Link
                           to={`/admin/students/${row.id}`}
                           className="text-sm font-bold text-ink-900 hover:text-brand-700"
@@ -562,21 +562,21 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
                           <PhoneNumber value={row.phone} />
                         </p>
                       </td>
-                      <td className="border-b border-ink-100 px-4 py-3 text-center text-sm tabular text-ink-600">
+                      <td className="border-b border-ink-200 px-4 py-3 text-center text-sm tabular text-ink-600">
                         {toPersianDigits(row.nationalId)}
                       </td>
-                      <td className="border-b border-ink-100 px-4 py-3 text-center">
+                      <td className="border-b border-ink-200 px-4 py-3 text-center">
                         <span className="inline-flex min-w-9 justify-center rounded-lg bg-brand-50 px-2.5 py-1 text-sm font-bold text-brand-700">
                           {toPersianDigits(row.seatNo)}
                         </span>
                       </td>
-                      <td className="border-b border-ink-100 px-4 py-3 text-xs text-ink-600">
+                      <td className="border-b border-ink-200 px-4 py-3 text-xs text-ink-600">
                         {row.grade ?? "—"}
                         <p className="text-[0.6875rem] text-ink-500">
                           {row.school ?? "—"}
                         </p>
                       </td>
-                      <td className="border-b border-ink-100 px-4 py-3 text-center text-xs">
+                      <td className="border-b border-ink-200 px-4 py-3 text-center text-xs">
                         {row.lastPayment ? (
                           <>
                             <span className="font-semibold text-ink-700">
@@ -590,12 +590,12 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
                           <span className="text-ink-500">—</span>
                         )}
                       </td>
-                      <td className="border-b border-ink-100 px-4 py-3 text-center">
+                      <td className="border-b border-ink-200 px-4 py-3 text-center">
                         <Badge tone={row.isActive ? "green" : "red"}>
                           {row.isActive ? "فعال" : "غیرفعال"}
                         </Badge>
                       </td>
-                      <td className="border-b border-ink-100 px-4 py-3">
+                      <td className="border-b border-ink-200 px-4 py-3">
                         <RowActions
                           id={row.id}
                           active={row.isActive}
@@ -608,36 +608,43 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
               </table>
             </div>
 
-            <ul className="divide-y divide-ink-100 md:hidden">
+            <ul className="divide-y divide-ink-300 md:hidden">
               {rows.map((row) => (
                 <li
                   key={row.id}
                   onClick={openRow(row.id)}
-                  className="cursor-pointer px-4 py-3 transition-colors hover:bg-brand-50/40"
+                  className="cursor-pointer px-3.5 py-2.5 transition-colors hover:bg-brand-50/40"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <div className="flex min-w-0 flex-1 items-center gap-1.5">
                       <Link
                         to={`/admin/students/${row.id}`}
-                        className="block truncate text-[0.9375rem] font-bold text-ink-900"
+                        className="min-w-0 truncate text-sm font-bold text-ink-900"
                       >
                         {row.firstName} {row.lastName}
                       </Link>
-                      <p className="mt-0.5 text-[0.6875rem] text-ink-500">
-                        {row.grade ?? "—"} • {row.school ?? "—"}
-                      </p>
+                      <span className="flex shrink-0 items-center gap-1">
+                        <Badge tone={row.seatNo > 0 ? "brand" : "slate"}>
+                          {row.seatNo > 0
+                            ? `صندلی ${toPersianDigits(row.seatNo)}`
+                            : "بدون صندلی"}
+                        </Badge>
+                        <Badge tone={row.isActive ? "green" : "red"}>
+                          {row.isActive ? "فعال" : "غیرفعال"}
+                        </Badge>
+                      </span>
                     </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <Badge tone={row.isActive ? "green" : "red"}>
-                        {row.isActive ? "فعال" : "غیرفعال"}
-                      </Badge>
-                      <RowActions
-                        id={row.id}
-                        active={row.isActive}
-                        name={`${row.firstName} ${row.lastName}`}
-                      />
-                    </div>
+                    <RowActions
+                      id={row.id}
+                      active={row.isActive}
+                      name={`${row.firstName} ${row.lastName}`}
+                    />
                   </div>
+                  {row.grade ? (
+                    <p className="mt-0.5 text-[0.625rem] text-ink-500">
+                      پایه {row.grade}
+                    </p>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -959,7 +966,7 @@ function RowActions({
       {/* Phones fold the same actions into a compact three-dot menu. The
           oversized hit area and row-ignore marker keep taps near the icon from
           opening the member page by accident. */}
-      <div className="-my-1 md:hidden" data-row-ignore>
+      <div className="-my-1.5 md:hidden" data-row-ignore>
         <button
           ref={menuTriggerRef}
           type="button"
@@ -969,7 +976,7 @@ function RowActions({
           aria-controls={menuOpen ? menuId : undefined}
           aria-label={`عملیات ${name}`}
           className={cn(
-            "inline-flex h-14 w-14 items-center justify-center rounded-xl text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-900",
+            "inline-flex h-12 w-12 items-center justify-center rounded-xl text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-900",
             menuOpen && "bg-ink-100 text-ink-900",
           )}
         >

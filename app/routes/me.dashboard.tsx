@@ -275,9 +275,9 @@ export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
           </Card>
         )}
 
-        <Card className="lg:order-1" data-tour-id="member-quick">
+        <Card className="order-first lg:order-1" data-tour-id="member-quick">
           <CardHeader title="دسترسی سریع" icon="spark" />
-          <div className="grid grid-cols-2 gap-2 p-4">
+          <div className="grid grid-cols-3 gap-2 p-3 sm:p-4">
             {[
               {
                 to: "/me/attendance",
@@ -287,7 +287,7 @@ export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
               },
               {
                 to: "/me/membership",
-                label: "ثبت نام / تمدید",
+                label: "تمدید عضویت",
                 icon: "ticket" as const,
                 tone: "bg-warning-50 text-warning-700 ring-warning-100",
               },
@@ -319,17 +319,17 @@ export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
               <Link
                 key={item.to}
                 to={item.to}
-                className="group flex flex-col items-center gap-2 rounded-2xl border border-ink-200/80 bg-ink-50/50 px-2 py-4 text-center transition duration-200 hover:-translate-y-0.5 hover:border-brand-200 hover:bg-ink-50 hover:shadow-card"
+                className="group flex flex-col items-center gap-1.5 rounded-xl border border-ink-200/80 bg-ink-50/50 px-1.5 py-3 text-center transition duration-200 hover:-translate-y-0.5 hover:border-brand-200 hover:bg-ink-50 hover:shadow-card sm:gap-2 sm:rounded-2xl sm:px-2 sm:py-4"
               >
                 <span
                   className={cn(
-                    "flex h-10 w-10 items-center justify-center rounded-xl ring-1 ring-inset transition group-hover:scale-105",
+                    "flex h-9 w-9 items-center justify-center rounded-xl ring-1 ring-inset transition group-hover:scale-105 sm:h-10 sm:w-10",
                     item.tone,
                   )}
                 >
-                  <Icon name={item.icon} className="h-5 w-5" />
+                  <Icon name={item.icon} className="h-[1.125rem] w-[1.125rem] sm:h-5 sm:w-5" />
                 </span>
-                <span className="text-[0.6875rem] font-bold text-ink-700">
+                <span className="text-[0.625rem] font-bold leading-4 text-ink-700 sm:text-[0.6875rem]">
                   {item.label}
                 </span>
               </Link>

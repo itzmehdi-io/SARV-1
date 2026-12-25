@@ -1640,6 +1640,12 @@
     overflow: hidden;
   }
 
+  /* Screen-only preview cap: print styles still include every card. */
+  .bulk-mobile-extra,
+  .bulk-mobile-extra-page {
+    display: none !important;
+  }
+
   .bulk-card-scale {
     transform: scale(0.68);
   }

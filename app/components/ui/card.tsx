@@ -44,18 +44,18 @@ export function CardHeader({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 px-4 py-4 sm:px-5",
+        "flex flex-wrap items-center justify-between gap-2.5 border-b border-ink-100 px-3.5 py-3 sm:gap-3 sm:px-5 sm:py-4",
         className,
       )}
     >
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
         {icon ? (
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
-            <Icon name={icon} className="h-[1.125rem] w-[1.125rem]" />
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 sm:h-9 sm:w-9">
+            <Icon name={icon} className="h-4 w-4 sm:h-[1.125rem] sm:w-[1.125rem]" />
           </span>
         ) : null}
         <div className="min-w-0">
-          <h2 className="text-[0.9375rem] font-bold leading-6 text-ink-900">
+          <h2 className="text-sm font-bold leading-5 text-ink-900 sm:text-[0.9375rem] sm:leading-6">
             {title}
             {inlineDescription && description ? (
               <span className="ms-1.5 inline-flex items-baseline text-[0.6875rem] font-medium leading-5 text-ink-500 sm:hidden">

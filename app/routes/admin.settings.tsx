@@ -82,6 +82,8 @@ const MOBILE_SECTIONS = [
   { id: "public", label: "صفحه عمومی" },
   { id: "hours", label: "ساعت کاری" },
   { id: "intro", label: "معرفی کمپ" },
+  { id: "print", label: "چاپ و خروجی" },
+  { id: "cleanup", label: "حذف داده‌ها" },
 ] as const;
 type MobileSettingsSection = (typeof MOBILE_SECTIONS)[number]["id"];
 
@@ -521,6 +523,9 @@ export default function AdminSettings({
   const { settings, students, counts, isPrimary } = loaderData;
   const [mobileSection, setMobileSection] =
     useState<MobileSettingsSection | null>("basic");
+  const mobileSections = MOBILE_SECTIONS.filter(
+    (item) => item.id !== "cleanup" || isPrimary,
+  );
   const [workDraft, setWorkDraft] = useState<
     Record<string, { start: string; end: string }>
   >(() => draftFromWorkHours(settings.workHours));
@@ -810,7 +815,7 @@ export default function AdminSettings({
         aria-label="بخش‌های تنظیمات"
         className="mb-4 grid grid-cols-2 gap-2 lg:hidden"
       >
-        {MOBILE_SECTIONS.map((item) => {
+        {mobileSections.map((item) => {
           const active = mobileSection === item.id;
           return (
             <button
@@ -1471,7 +1476,10 @@ export default function AdminSettings({
         <div
           className={cn(
             "flex justify-end lg:col-span-2",
-            (mobileSection === "intro" || mobileSection === null) &&
+            (mobileSection === "intro" ||
+              mobileSection === "print" ||
+              mobileSection === "cleanup" ||
+              mobileSection === null) &&
               "max-lg:hidden",
           )}
         >
@@ -1895,6 +1903,13 @@ export default function AdminSettings({
         </div>
       </Modal>
 
+      <div
+        data-mobile-section="print"
+        className={cn(
+          "lg:contents",
+          mobileSection !== "print" && "max-lg:hidden",
+        )}
+      >
       <Card className="mt-4 overflow-hidden">
         <CardHeader title="چاپ و خروجی" icon="printer" />
         <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">
@@ -1928,9 +1943,18 @@ export default function AdminSettings({
           </div>
         </div>
       </Card>
+      </div>
 
       {isPrimary ? (
-        <CleanupSection students={students} counts={counts} />
+        <div
+          data-mobile-section="cleanup"
+          className={cn(
+            "lg:contents",
+            mobileSection !== "cleanup" && "max-lg:hidden",
+          )}
+        >
+          <CleanupSection students={students} counts={counts} />
+        </div>
       ) : null}
     </div>
   );

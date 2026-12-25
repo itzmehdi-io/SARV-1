@@ -20,7 +20,7 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        "mb-6 flex flex-wrap items-end justify-between gap-3",
+        "mb-4 flex flex-wrap items-end justify-between gap-3 sm:mb-6",
         inlineActions && "max-sm:items-center",
       )}
       data-tour-id="page-header"
