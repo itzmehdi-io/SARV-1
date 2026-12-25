@@ -1421,46 +1421,65 @@ export default function AdminSettings({
               return (
                 <div
                   key={day.key}
-                  className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5"
+                  className="flex flex-col gap-2 px-3.5 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 sm:px-5"
                 >
-                  <label className="flex min-w-24 items-center gap-2 text-xs font-bold text-ink-800">
-                    <input
-                      type="checkbox"
-                      name={`wh_${day.key}_enabled`}
-                      defaultChecked={value?.enabled}
-                      className="h-4 w-4 accent-brand-600"
-                    />
-                    {day.label}
-                  </label>
-                  <span className="text-[0.6875rem] text-ink-500">از</span>
-                  <TimeInput24
-                    name={`wh_${day.key}_start`}
-                    value={workDraft[day.key].start}
-                    onChange={(next) =>
-                      setWorkDraft((draft) => ({
-                        ...draft,
-                        [day.key]: { ...draft[day.key], start: next },
-                      }))
-                    }
-                    ariaLabel={`${day.label} — شروع`}
-                  />
-                  <span className="text-[0.6875rem] text-ink-500">تا</span>
-                  <TimeInput24
-                    name={`wh_${day.key}_end`}
-                    value={workDraft[day.key].end}
-                    onChange={(next) =>
-                      setWorkDraft((draft) => ({
-                        ...draft,
-                        [day.key]: { ...draft[day.key], end: next },
-                      }))
-                    }
-                    ariaLabel={`${day.label} — پایان`}
-                  />
-                  <span className="ms-auto text-[0.625rem] text-ink-500">
-                    {value?.enabled
-                      ? "روز فعال — ثبت عضو مجاز است"
-                      : "روز غیرفعال — ثبت عضو بسته است"}
-                  </span>
+                  <div className="flex items-center justify-between gap-2 sm:contents">
+                    <label className="flex items-center gap-2 text-xs font-bold text-ink-800 sm:min-w-24">
+                      <input
+                        type="checkbox"
+                        name={`wh_${day.key}_enabled`}
+                        defaultChecked={value?.enabled}
+                        className="h-4 w-4 accent-brand-600"
+                      />
+                      {day.label}
+                    </label>
+                    <span className="text-[0.625rem] font-medium text-ink-500 sm:order-last sm:ms-auto">
+                      <span className="sm:hidden">
+                        {value?.enabled ? "فعال" : "غیرفعال"}
+                      </span>
+                      <span className="hidden sm:inline">
+                        {value?.enabled
+                          ? "روز فعال — ثبت عضو مجاز است"
+                          : "روز غیرفعال — ثبت عضو بسته است"}
+                      </span>
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 rounded-xl bg-ink-50/70 px-2.5 py-1.5 sm:contents sm:bg-transparent sm:p-0">
+                    <div className="flex items-center gap-1.5 sm:contents">
+                      <span className="text-[0.625rem] font-semibold text-ink-500 sm:text-[0.6875rem] sm:font-normal">
+                        از
+                      </span>
+                      <TimeInput24
+                        compact
+                        name={`wh_${day.key}_start`}
+                        value={workDraft[day.key].start}
+                        onChange={(next) =>
+                          setWorkDraft((draft) => ({
+                            ...draft,
+                            [day.key]: { ...draft[day.key], start: next },
+                          }))
+                        }
+                        ariaLabel={`${day.label} — شروع`}
+                      />
+                    </div>
+                    <div className="flex items-center gap-1.5 sm:contents">
+                      <span className="text-[0.625rem] font-semibold text-ink-500 sm:text-[0.6875rem] sm:font-normal">
+                        تا
+                      </span>
+                      <TimeInput24
+                        compact
+                        name={`wh_${day.key}_end`}
+                        value={workDraft[day.key].end}
+                        onChange={(next) =>
+                          setWorkDraft((draft) => ({
+                            ...draft,
+                            [day.key]: { ...draft[day.key], end: next },
+                          }))
+                        }
+                        ariaLabel={`${day.label} — پایان`}
+                      />
+                    </div>
+                  </div>
                 </div>
               );
             })}

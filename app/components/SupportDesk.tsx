@@ -24,6 +24,7 @@ import {
   ChatMessage,
   ChatThread,
   Combobox,
+  ConfirmDialog,
   EmptyState,
   Field,
   Input,
@@ -185,6 +186,8 @@ export function SupportDesk({
     fromRadius: 12,
   });
   const [statusOpen, setStatusOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const deleteIntentRef = useRef<string | null>(null);
   const statusTriggerRef = useRef<HTMLButtonElement>(null);
   const statusPanelRef = useRef<HTMLDivElement>(null);
   const statusPanelId = useId();
@@ -236,6 +239,12 @@ export function SupportDesk({
     if (data.ok) {
       setDraft("");
       clearAttachments();
+      if (deleteIntentRef.current) {
+        deleteIntentRef.current = null;
+        setDeleteOpen(false);
+        setStatusOpen(false);
+        setActiveId(null);
+      }
       if (newOpen) {
         setNewOpen(false);
         setNewSubject("");
@@ -383,7 +392,7 @@ export function SupportDesk({
     active?.status === "done" ? 2 : active?.status === "waiting" ? 1 : 0;
 
   const renderStatusBody = () => {
-    if (role !== "admin" || !active) return null;
+    if (!active) return null;
     return (
       <>
         <ol className="space-y-4" aria-label="مراحل تیکت">
@@ -436,16 +445,36 @@ export function SupportDesk({
         </ol>
 
         <dl className="mt-6 space-y-2.5 border-t border-ink-100 pt-4 text-xs">
-          <div className="flex justify-between gap-2">
-            <dt className="text-ink-500">کد تیکت</dt>
-            <dd className="font-bold text-ink-800" dir="ltr">
-              TK-{toPersianDigits(active.code)}
+          <div className="flex items-center justify-between gap-2">
+            <dt className="text-ink-500">وضعیت</dt>
+            <dd>
+              <Badge tone={meta[active.status].tone}>
+                {meta[active.status].label}
+              </Badge>
             </dd>
+          </div>
+          <div className="flex justify-between gap-2">
+            <dt className="text-ink-500">دسته‌بندی</dt>
+            <dd className="font-bold text-ink-800">{active.category}</dd>
           </div>
           <div className="flex justify-between gap-2">
             <dt className="text-ink-500">عضو</dt>
             <dd className="truncate font-bold text-ink-800">
               {active.studentName}
+            </dd>
+          </div>
+          {active.seatNo > 0 ? (
+            <div className="flex justify-between gap-2">
+              <dt className="text-ink-500">صندلی</dt>
+              <dd className="font-bold text-ink-800">
+                {toPersianDigits(active.seatNo)}
+              </dd>
+            </div>
+          ) : null}
+          <div className="flex justify-between gap-2">
+            <dt className="text-ink-500">کد تیکت</dt>
+            <dd className="font-bold text-ink-800" dir="ltr">
+              TK-{toPersianDigits(active.code)}
             </dd>
           </div>
           <div className="flex justify-between gap-2">
@@ -454,19 +483,39 @@ export function SupportDesk({
               {formatJalali(dayPart(active.createdAt))}
             </dd>
           </div>
+          <div className="flex justify-between gap-2">
+            <dt className="text-ink-500">آخرین به‌روزرسانی</dt>
+            <dd className="font-bold text-ink-800">
+              {formatJalali(dayPart(active.updatedAt), "weekday")}
+            </dd>
+          </div>
         </dl>
 
-        {active.status !== "done" ? (
-          <DangerHoverButton
-            type="button"
-            size="sm"
-            className="mt-5 w-full text-danger-600"
-            disabled={busy}
-            onClick={() => setStatus(active.id, "done")}
-          >
-            <Icon name="check-circle" className="h-4 w-4" />
-            بستن تیکت
-          </DangerHoverButton>
+        {role === "admin" ? (
+          active.status !== "done" ? (
+            <DangerHoverButton
+              type="button"
+              size="sm"
+              className="mt-5 w-full text-danger-600"
+              disabled={busy}
+              onClick={() => setStatus(active.id, "done")}
+            >
+              <Icon name="check-circle" className="h-4 w-4" />
+              بستن تیکت
+            </DangerHoverButton>
+          ) : (
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              icon="trash"
+              className="mt-5 w-full"
+              disabled={busy}
+              onClick={() => setDeleteOpen(true)}
+            >
+              حذف تیکت
+            </Button>
+          )
         ) : null}
       </>
     );
@@ -794,26 +843,37 @@ export function SupportDesk({
               ref={threadRef}
               className="flex h-[min(32rem,70dvh)] min-h-0 min-w-0 scroll-mt-20 flex-col lg:h-auto"
             >
-              <div className="shrink-0 border-b border-ink-100 px-4 py-3.5 sm:px-5">
-                <button
-                  type="button"
-                  onClick={closeTicket}
-                  className="mb-2 inline-flex items-center gap-1 text-[0.6875rem] font-bold text-brand-700 hover:underline lg:hidden"
-                >
-                  <Icon name="chevron-right" className="h-3.5 w-3.5" />
-                  بازگشت به فهرست تیکت‌ها
-                </button>
+              <div className="shrink-0 border-b border-ink-100 px-4 py-3 sm:px-5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-sm font-extrabold text-ink-900">
-                        {active.subject}
-                      </h3>
-                      <Badge tone={meta[active.status].tone}>
+                      <div className="flex min-w-0 max-w-full items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={closeTicket}
+                          aria-label="بازگشت به فهرست تیکت‌ها"
+                          title="بازگشت به فهرست تیکت‌ها"
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-ink-200 bg-card text-ink-500 shadow-card transition-colors hover:bg-ink-50 hover:text-ink-900 lg:hidden"
+                        >
+                          <Icon name="chevron-right" className="h-3.5 w-3.5" />
+                        </button>
+                        <h3 className="min-w-0 truncate text-sm font-extrabold text-ink-900 lg:whitespace-normal">
+                          {active.subject}
+                        </h3>
+                      </div>
+                      <Badge
+                        tone={meta[active.status].tone}
+                        className="max-lg:hidden"
+                      >
                         {meta[active.status].label}
                       </Badge>
                     </div>
-                    <p className="mt-1 text-[0.6875rem] text-ink-500">
+                    {/* Phones keep only the ticket title and sender name; the
+                        remaining metadata lives inside the info panel. */}
+                    <p className="mt-0.5 truncate text-[0.6875rem] text-ink-500 lg:hidden">
+                      {active.studentName}
+                    </p>
+                    <p className="mt-1 hidden text-[0.6875rem] text-ink-500 lg:block">
                       <span className="font-semibold text-brand-700">
                         {active.category}
                       </span>{" "}
@@ -825,7 +885,7 @@ export function SupportDesk({
                       {formatJalali(dayPart(active.updatedAt), "weekday")}
                     </p>
                   </div>
-                  {role === "admin" ? (
+                  <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
                     <button
                       ref={statusTriggerRef}
                       type="button"
@@ -835,7 +895,7 @@ export function SupportDesk({
                       aria-expanded={statusOpen}
                       aria-controls={statusOpen ? statusPanelId : undefined}
                       className={cn(
-                        "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border bg-card shadow-card transition-colors lg:hidden",
+                        "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border bg-card shadow-card transition-colors",
                         statusOpen
                           ? "border-brand-400 text-brand-700 ring-2 ring-brand-500/15"
                           : "border-ink-200 text-ink-500 hover:bg-ink-50 hover:text-ink-900",
@@ -843,7 +903,7 @@ export function SupportDesk({
                     >
                       <Icon name="info" className="h-4.5 w-4.5" />
                     </button>
-                  ) : null}
+                  </div>
                 </div>
               </div>
 
@@ -947,8 +1007,8 @@ export function SupportDesk({
       </Card>
       </div>
 
-      {/* Phones show the ticket status as an on-demand floating panel. */}
-      {role === "admin" && active && statusOpen ? (
+      {/* Phones show the ticket status/details as an on-demand panel. */}
+      {active && statusOpen ? (
         <Portal>
           <div
             ref={statusPanelRef}
@@ -1110,6 +1170,38 @@ export function SupportDesk({
           </div>
         </Modal>
       ) : null}
+
+      <ConfirmDialog
+        open={Boolean(active) && deleteOpen}
+        onClose={() => {
+          if (!busy) setDeleteOpen(false);
+        }}
+        title="حذف کامل تیکت"
+        description={
+          active
+            ? `تیکت «${active.subject}» برای همیشه حذف می‌شود.`
+            : undefined
+        }
+        tone="danger"
+        confirmLabel="حذف تیکت"
+        loading={busy}
+        onConfirm={() => {
+          if (!active || busy) return;
+          deleteIntentRef.current = active.id;
+          fetcher.submit(
+            { intent: "delete", ticketId: active.id },
+            { method: "post", encType: "application/json" },
+          );
+        }}
+      >
+        <div className="flex items-start gap-2.5 rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-3 text-xs leading-6 text-danger-800">
+          <Icon name="warning" className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>
+            همهٔ پیام‌ها، رویدادها، پیوست‌ها و فایل‌های ذخیره‌شدهٔ این تیکت پاک
+            می‌شوند و قابل بازیابی نیستند.
+          </p>
+        </div>
+      </ConfirmDialog>
     </div>
   );
 }
