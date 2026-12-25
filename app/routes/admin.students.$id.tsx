@@ -35,6 +35,7 @@ import { toPersianDigits } from "~/shared/persian";
 import type { ActionResult } from "~/shared/types";
 import {
   Alert,
+  BackButton,
   Badge,
   Button,
   Card,
@@ -49,7 +50,6 @@ import {
   Textarea,
   Toast,
   toastKey,
-  buttonClass,
   cn,
 } from "~/components/ui";
 import { Icon } from "~/components/icons";
@@ -370,28 +370,10 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
           the punch action on one line at every phone width. */}
       <div className="flex flex-nowrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2 max-sm:gap-1.5">
-          <LinkButton
-            to="/admin/students"
-            variant="outline"
-            size="sm"
-            icon="chevron-right"
-            className="max-sm:hidden"
-          >
-            بازگشت به لیست اعضا
-          </LinkButton>
-          {/* Phones: icon-only back button with the member name right in
-              front of it. */}
-          <Link
-            to="/admin/students"
-            aria-label="بازگشت به لیست اعضا"
-            className={buttonClass({
-              variant: "outline",
-              size: "sm",
-              className: "sm:hidden max-sm:min-w-11 max-sm:px-2",
-            })}
-          >
-            <Icon name="chevron-right" className="h-4 w-4" />
-          </Link>
+          <BackButton
+            fallback="/admin/students"
+            label="بازگشت به لیست اعضا"
+          />
           <span className="flex min-w-0 items-center gap-1.5 rounded-lg border border-ink-200 bg-ink-50/60 px-2 py-1 text-[0.6875rem] font-bold text-ink-900 max-sm:gap-1 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:py-0 sm:hidden">
             {/* Fluid by viewport width (never by name length): the chip only
                 exists below `sm`, so the size ramps 320 → 640px and truncate

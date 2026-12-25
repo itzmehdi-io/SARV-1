@@ -428,10 +428,11 @@ export function SupportWidget({
                       setServerFieldErrors(undefined);
                       setView("list");
                     }}
-                    className="inline-flex items-center gap-1 text-[0.6875rem] font-bold text-brand-700 hover:underline"
+                    aria-label="بازگشت به تیکت‌ها"
+                    title="بازگشت به تیکت‌ها"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-ink-200 bg-card text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-50"
                   >
                     <Icon name="arrow-right" className="h-3.5 w-3.5" />
-                    بازگشت به تیکت‌ها
                   </button>
                 ) : null}
                 <div className="space-y-3">

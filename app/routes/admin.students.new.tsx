@@ -5,7 +5,7 @@ import { clientIp } from "~/.server/session";
 import { createStudent } from "~/.server/services/students";
 import { getSettings } from "~/.server/services/settings";
 import { studentCreateSchema } from "~/shared/schemas";
-import { LinkButton, PageHeader, toastKey } from "~/components/ui";
+import { BackButton, PageHeader, toastKey } from "~/components/ui";
 import { StudentForm, type StudentFormValues } from "~/components/student-form";
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -84,37 +84,16 @@ export default function NewStudent({ loaderData, actionData }: Route.ComponentPr
 
   return (
     <div>
-      {/* Phones get a single tight title row; desktop keeps the original
-          eyebrow, explanatory line and full back button above the page. */}
-      <div className="sm:hidden">
-        <PageHeader
-          title="افزودن عضو جدید"
-          inlineActions
-          actions={
-            <LinkButton
-              to="/admin/students"
-              variant="outline"
-              size="sm"
-              icon="chevron-right"
-            >
-              بازگشت
-            </LinkButton>
-          }
-        />
-      </div>
-      <div className="hidden sm:block">
-        <div className="mb-3 flex justify-start">
-          <LinkButton
-            to="/admin/students"
-            variant="outline"
-            size="sm"
-            icon="chevron-right"
-          >
-            بازگشت به لیست اعضا
-          </LinkButton>
-        </div>
-        <PageHeader title="افزودن عضو جدید" />
-      </div>
+      <PageHeader
+        title="افزودن عضو جدید"
+        inlineActions
+        actions={
+          <BackButton
+            fallback="/admin/students"
+            label="بازگشت به لیست اعضا"
+          />
+        }
+      />
       <StudentForm
         mode="create"
         values={values}
