@@ -16,7 +16,7 @@ import {
   membershipStatusText,
 } from "~/shared/membership";
 import { TodayTimeline } from "~/components/attendance";
-import { LinkButton, Card, CardHeader, PageHeader, Stat, Badge, EmptyState, Toast, cn } from "~/components/ui";
+import { LinkButton, Card, CardHeader, MobileStatTable, PageHeader, Stat, Badge, EmptyState, Toast, cn } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { MembershipCard } from "~/components/membership-card";
 import { formatToman } from "~/lib/format";
@@ -146,45 +146,77 @@ export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
         </div>
       </Card>
 
-      <div className="mb-4 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5" data-tour-id="member-stats">
-        <Stat label="صندلی" value={user.seatNo > 0 ? toPersianDigits(user.seatNo) : "—"} icon="seat" tone="brand" />
-        <Stat
-          label="تعداد پرداخت"
-          value={toPersianDigits(paymentCount)}
-          icon="card"
-          tone="sky"
-        />
-        <Stat
-          label="مجموع پرداخت‌ها"
-          value={formatToman(totalPaid)}
-          valueTitle={formatToman(totalPaid)}
-          icon="check-circle"
-          tone="green"
-        />
-        <Stat
-          label="آخرین پرداخت"
-          value={lastPayment ? formatToman(lastPayment.amount) : "-"}
-          valueTitle={lastPayment ? formatToman(lastPayment.amount) : undefined}
-          hint={lastPayment ? formatJalali(lastPayment.paidOn) : "بدون پرداخت"}
-          icon="calendar"
-          tone="amber"
-        />
-        <div className="min-[360px]:col-span-2 md:col-span-1">
-          <Stat
-            label="اعتبار عضویت"
-            value={
-              student?.membershipEnd
+      <div className="mb-4" data-tour-id="member-stats">
+        <MobileStatTable
+          layout="rows"
+          items={[
+            {
+              label: "صندلی",
+              value:
+                user.seatNo > 0 ? toPersianDigits(user.seatNo) : "—",
+            },
+            {
+              label: "تعداد پرداخت",
+              value: toPersianDigits(paymentCount),
+            },
+            {
+              label: "مجموع پرداخت‌ها",
+              value: formatToman(totalPaid),
+            },
+            {
+              label: "آخرین پرداخت",
+              value: lastPayment
+                ? formatToman(lastPayment.amount)
+                : "بدون پرداخت",
+            },
+            {
+              label: "اعتبار عضویت",
+              value: student?.membershipEnd
                 ? formatJalali(student.membershipEnd, "numeric")
-                : "—"
-            }
-            hint={membershipStatusText(
-              student?.membershipStart ?? null,
-              student?.membershipEnd ?? null,
-              today.date,
-            )}
-            icon="ticket"
-            tone={membershipInfo.state === "expired" ? "red" : "green"}
+                : "—",
+            },
+          ]}
+        />
+        <div className="hidden grid-cols-2 gap-3 sm:grid md:grid-cols-3 xl:grid-cols-5">
+          <Stat label="صندلی" value={user.seatNo > 0 ? toPersianDigits(user.seatNo) : "—"} icon="seat" tone="brand" />
+          <Stat
+            label="تعداد پرداخت"
+            value={toPersianDigits(paymentCount)}
+            icon="card"
+            tone="sky"
           />
+          <Stat
+            label="مجموع پرداخت‌ها"
+            value={formatToman(totalPaid)}
+            valueTitle={formatToman(totalPaid)}
+            icon="check-circle"
+            tone="green"
+          />
+          <Stat
+            label="آخرین پرداخت"
+            value={lastPayment ? formatToman(lastPayment.amount) : "-"}
+            valueTitle={lastPayment ? formatToman(lastPayment.amount) : undefined}
+            hint={lastPayment ? formatJalali(lastPayment.paidOn) : "بدون پرداخت"}
+            icon="calendar"
+            tone="amber"
+          />
+          <div>
+            <Stat
+              label="اعتبار عضویت"
+              value={
+                student?.membershipEnd
+                  ? formatJalali(student.membershipEnd, "numeric")
+                  : "—"
+              }
+              hint={membershipStatusText(
+                student?.membershipStart ?? null,
+                student?.membershipEnd ?? null,
+                today.date,
+              )}
+              icon="ticket"
+              tone={membershipInfo.state === "expired" ? "red" : "green"}
+            />
+          </div>
         </div>
       </div>
 

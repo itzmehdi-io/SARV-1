@@ -256,6 +256,19 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
     : [SUGGESTED_SCHOOL, ...schools];
   const [params] = useSearchParams();
   const [importOpen, setImportOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const hasPanelFilters = Boolean(
+    filters.grade ||
+      filters.school ||
+      (filters.active && filters.active !== "all"),
+  );
+  const [filtersOpen, setFiltersOpen] = useState(() => hasPanelFilters);
+  const activeFilterCount = [
+    filters.grade,
+    filters.school,
+    filters.active !== "all" ? filters.active : "",
+  ].filter(Boolean).length;
+  const hasActiveFilters = Boolean(filters.q) || hasPanelFilters;
   const navigate = useNavigate();
 
   // Clicking anywhere on a row that is not a control opens the member page.
@@ -283,49 +296,99 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
         actionsGrid
         actions={
           <>
-            <a
-              href="/admin/students/template"
-              download
-              className={buttonClass({
-                variant: "outline",
-                size: "md",
-                className:
-                  "whitespace-nowrap max-sm:gap-1! max-sm:px-2! max-sm:text-[length:clamp(0.625rem,3.1vw,0.8125rem)]!",
-              })}
-            >
-              <Icon name="download" className="h-4 w-4" />
-              دانلود فایل نمونه
-            </a>
-            <Button
-              type="button"
-              variant="outline"
-              size="md"
-              icon="clipboard"
-              className="max-sm:gap-1! max-sm:px-2! max-sm:text-[length:clamp(0.625rem,3.1vw,0.8125rem)]!"
-              onClick={() => setImportOpen(true)}
-            >
-              ورود از اکسل
-            </Button>
-            <LinkButton
-              to="/admin/cards"
-              icon="printer"
-              variant="outline"
-              size="md"
-              className="max-sm:gap-1! max-sm:px-2! max-sm:text-[length:clamp(0.625rem,3.1vw,0.8125rem)]!"
-            >
-              چاپ کارتها
-            </LinkButton>
+            <div className="hidden sm:contents">
+              <a
+                href="/admin/students/template"
+                download
+                className={buttonClass({
+                  variant: "outline",
+                  size: "md",
+                  className: "whitespace-nowrap",
+                })}
+              >
+                <Icon name="download" className="h-4 w-4" />
+                دانلود فایل نمونه
+              </a>
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                icon="clipboard"
+                onClick={() => setImportOpen(true)}
+              >
+                ورود از اکسل
+              </Button>
+              <LinkButton
+                to="/admin/cards"
+                icon="printer"
+                variant="outline"
+                size="md"
+              >
+                چاپ کارتها
+              </LinkButton>
+            </div>
             <LinkButton
               to="/admin/students/new"
               icon="plus"
               size="md"
-              className="max-sm:gap-1! max-sm:px-2! max-sm:text-[length:clamp(0.625rem,3.1vw,0.8125rem)]!"
+              className="max-sm:order-first"
             >
               افزودن عضو
             </LinkButton>
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              icon={toolsOpen ? "x" : "list"}
+              className="sm:hidden"
+              aria-expanded={toolsOpen}
+              aria-controls="students-mobile-tools"
+              onClick={() => setToolsOpen((value) => !value)}
+            >
+              {toolsOpen ? "بستن ابزارها" : "ابزارها"}
+            </Button>
           </>
         }
       />
+
+      {toolsOpen ? (
+        <div
+          id="students-mobile-tools"
+          className="mb-4 grid grid-cols-2 gap-2 rounded-2xl border border-ink-200 bg-card p-3 shadow-card sm:hidden"
+        >
+          <Button
+            type="button"
+            variant="outline"
+            size="md"
+            icon="clipboard"
+            className="col-span-2 justify-start"
+            onClick={() => setImportOpen(true)}
+          >
+            ورود از اکسل
+          </Button>
+          <a
+            href="/admin/students/template"
+            download
+            className={buttonClass({
+              variant: "outline",
+              size: "md",
+              className: "whitespace-nowrap",
+            })}
+          >
+            <Icon name="download" className="h-4 w-4" />
+            دانلود نمونه
+          </a>
+          <LinkButton
+            to="/admin/cards"
+            icon="printer"
+            variant="outline"
+            size="md"
+            className="whitespace-nowrap"
+          >
+            چاپ کارتها
+          </LinkButton>
+        </div>
+      ) : null}
 
       <Card className="mb-4 overflow-hidden" data-tour-id="students-search">
         {/* Keyed by the active filters so clearing them remounts the form and
@@ -354,33 +417,41 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
               />
             </div>
           </Field>
-          <Field label="پایه" className="min-w-0 sm:w-36">
-            <Select name="grade" defaultValue={filters.grade}>
-              <option value="">همه</option>
-              {settings.grades.map((grade) => (
-                <option key={grade} value={grade}>
-                  {grade}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="وضعیت" className="min-w-0 sm:w-32">
-            <Select name="active" defaultValue={filters.active}>
-              <option value="all">همه</option>
-              <option value="active">فعال</option>
-              <option value="inactive">غیرفعال</option>
-            </Select>
-          </Field>
-          <Field label="مدرسه" className="col-span-2 min-w-0 sm:w-44">
-            <Select name="school" defaultValue={filters.school}>
-              <option value="">همه</option>
-              {schoolOptions.map((school) => (
-                <option key={school} value={school}>
-                  {school}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          <div
+            id="students-filter-fields"
+            className={cn(
+              "col-span-2 grid grid-cols-2 items-end gap-2 sm:contents",
+              !filtersOpen && "max-sm:hidden",
+            )}
+          >
+            <Field label="پایه" className="min-w-0 sm:w-36">
+              <Select name="grade" defaultValue={filters.grade}>
+                <option value="">همه</option>
+                {settings.grades.map((grade) => (
+                  <option key={grade} value={grade}>
+                    {grade}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="وضعیت" className="min-w-0 sm:w-32">
+              <Select name="active" defaultValue={filters.active}>
+                <option value="all">همه</option>
+                <option value="active">فعال</option>
+                <option value="inactive">غیرفعال</option>
+              </Select>
+            </Field>
+            <Field label="مدرسه" className="col-span-2 min-w-0 sm:w-44">
+              <Select name="school" defaultValue={filters.school}>
+                <option value="">همه</option>
+                {schoolOptions.map((school) => (
+                  <option key={school} value={school}>
+                    {school}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
           <div className="col-span-2 flex items-center gap-2 sm:col-auto">
             <Button
               type="submit"
@@ -390,17 +461,41 @@ export default function AdminStudents({ loaderData }: Route.ComponentProps) {
             >
               جستجو
             </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              className="flex-1 sm:hidden"
+              aria-expanded={filtersOpen}
+              aria-controls="students-filter-fields"
+              onClick={() => setFiltersOpen((value) => !value)}
+            >
+              {filtersOpen ? "بستن" : "فیلترها"}
+              {!filtersOpen && activeFilterCount > 0
+                ? ` (${toPersianDigits(activeFilterCount)})`
+                : ""}
+            </Button>
             <Link
               to="/admin/students"
               className={buttonClass({
                 variant: "ghost",
                 size: "md",
-                className: "flex-1 sm:flex-none",
+                className: "flex-1 sm:flex-none max-sm:hidden",
               })}
             >
               پاک‌سازی
             </Link>
           </div>
+          {hasActiveFilters ? (
+            <div className="col-span-2 sm:hidden">
+              <Link
+                to="/admin/students"
+                className="text-[0.6875rem] font-bold text-brand-700 hover:underline"
+              >
+                پاک‌سازی فیلترها و جستجو
+              </Link>
+            </div>
+          ) : null}
         </Form>
       </Card>
 

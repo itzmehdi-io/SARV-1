@@ -154,7 +154,7 @@ export default function AdminSupport({ loaderData }: Route.ComponentProps) {
     <div>
       <PageHeader
         title="تیکت پشتیبانی"
-        description="از این قسمت میتوانید به تیکت های ارسالی توسط اعضا رسیدگی کنید."
+        description="رسیدگی به تیکت‌های ارسالی اعضا"
       />
       <SupportDesk
         tickets={tickets}

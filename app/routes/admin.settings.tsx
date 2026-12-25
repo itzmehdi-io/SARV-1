@@ -75,6 +75,16 @@ import {
 import { Icon } from "~/components/icons";
 import { TimeInput24 } from "~/components/time-input-24";
 
+const MOBILE_SECTIONS = [
+  { id: "basic", label: "مشخصات سامانه" },
+  { id: "halls", label: "دسترسی سالن‌ها" },
+  { id: "security", label: "امنیت و نشست‌ها" },
+  { id: "public", label: "صفحه عمومی" },
+  { id: "hours", label: "ساعت کاری" },
+  { id: "intro", label: "معرفی کمپ" },
+] as const;
+type MobileSettingsSection = (typeof MOBILE_SECTIONS)[number]["id"];
+
 function draftFromWorkHours(
   workHours: Record<string, { start: string; end: string }>,
 ): Record<string, { start: string; end: string }> {
@@ -509,6 +519,8 @@ export default function AdminSettings({
   actionData,
 }: Route.ComponentProps) {
   const { settings, students, counts, isPrimary } = loaderData;
+  const [mobileSection, setMobileSection] =
+    useState<MobileSettingsSection | null>("basic");
   const [workDraft, setWorkDraft] = useState<
     Record<string, { start: string; end: string }>
   >(() => draftFromWorkHours(settings.workHours));
@@ -791,6 +803,46 @@ export default function AdminSettings({
     <div>
       <PageHeader title="تنظیمات سامانه" />
 
+      {/* Below desktop, the settings cards fold into a section switcher: the
+          chosen form opens directly under the grid instead of jumping away.
+          Desktop shows every section in its original two-column layout. */}
+      <nav
+        aria-label="بخش‌های تنظیمات"
+        className="mb-4 grid grid-cols-2 gap-2 lg:hidden"
+      >
+        {MOBILE_SECTIONS.map((item) => {
+          const active = mobileSection === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() =>
+                setMobileSection((current) =>
+                  current === item.id ? null : item.id,
+                )
+              }
+              aria-expanded={active}
+              aria-controls={`settings-${item.id}`}
+              className={cn(
+                "flex min-h-11 items-center justify-between gap-1 rounded-xl border px-3 py-2 text-[0.6875rem] font-bold shadow-card transition-colors",
+                active
+                  ? "border-brand-700 bg-brand-700 text-white"
+                  : "border-ink-200 bg-card text-ink-700 hover:border-brand-300 hover:text-brand-800",
+              )}
+            >
+              {item.label}
+              <Icon
+                name="chevron-down"
+                className={cn(
+                  "h-3.5 w-3.5 shrink-0 transition-transform",
+                  active ? "rotate-180 text-white/80" : "text-ink-400",
+                )}
+              />
+            </button>
+          );
+        })}
+      </nav>
+
       {actionData?.ok ? (
         <Toast key={toastKey(actionData)} tone="success">
           {actionData.message}
@@ -871,10 +923,30 @@ export default function AdminSettings({
         encType="multipart/form-data"
         onChange={markDirty}
         onInput={markDirty}
+        onInvalid={(event) => {
+          // A hidden mobile section must reveal itself when the browser
+          // rejects one of its controls, otherwise saving fails silently.
+          const target = event.target as HTMLElement | null;
+          const holder = target?.closest<HTMLElement>(
+            "[data-mobile-section]",
+          );
+          const section = holder?.dataset
+            .mobileSection as MobileSettingsSection | undefined;
+          if (!section) return;
+          setMobileSection(section);
+          window.requestAnimationFrame(() => target?.focus());
+        }}
         className="grid gap-4 lg:grid-cols-2"
       >
-        <div className="flex flex-col gap-4">
-          <Card className="flex-auto overflow-hidden">
+        <div className="flex flex-col gap-4 max-lg:contents">
+          <div
+            data-mobile-section="basic"
+            className={cn(
+              "lg:contents",
+              mobileSection !== "basic" && "max-lg:hidden",
+            )}
+          >
+          <Card id="settings-basic" className="flex-auto scroll-mt-24 overflow-hidden">
             <CardHeader title="مشخصات سامانه" icon="home" />
             <div className="space-y-3.5 p-4 sm:p-5">
               <Field
@@ -1070,10 +1142,22 @@ export default function AdminSettings({
               </div>
             </div>
           </Card>
+          </div>
         </div>
 
-        <div className="flex flex-col gap-4">
-          <Card className="flex-auto min-h-fit" data-tour-id="settings-halls">
+        <div className="flex flex-col gap-4 max-lg:contents">
+          <div
+            data-mobile-section="halls"
+            className={cn(
+              "lg:contents",
+              mobileSection !== "halls" && "max-lg:hidden",
+            )}
+          >
+          <Card
+            id="settings-halls"
+            className="flex-auto min-h-fit scroll-mt-24"
+            data-tour-id="settings-halls"
+          >
             <CardHeader
               title="دسترسی سالن‌ها"
               description="با غیر فعال کردن هر یک از سالن ها، انتخاب صندلی در آنها غیرفعال می شود."
@@ -1160,9 +1244,18 @@ export default function AdminSettings({
               })}
             </div>
           </Card>
+          </div>
 
+          <div
+            data-mobile-section="security"
+            className={cn(
+              "lg:contents",
+              mobileSection !== "security" && "max-lg:hidden",
+            )}
+          >
           <Card
-            className="flex-auto min-h-fit overflow-hidden"
+            id="settings-security"
+            className="flex-auto min-h-fit scroll-mt-24 overflow-hidden"
             data-tour-id="settings-approval"
           >
             <CardHeader title="امنیت و نشست‌ها" icon="shield" />
@@ -1227,9 +1320,18 @@ export default function AdminSettings({
               </Field>
             </div>
           </Card>
+          </div>
 
+          <div
+            data-mobile-section="public"
+            className={cn(
+              "lg:contents",
+              mobileSection !== "public" && "max-lg:hidden",
+            )}
+          >
           <Card
-            className="flex-auto min-h-fit overflow-hidden"
+            id="settings-public"
+            className="flex-auto min-h-fit scroll-mt-24 overflow-hidden"
             data-tour-id="settings-public"
           >
             <CardHeader
@@ -1292,10 +1394,19 @@ export default function AdminSettings({
               </div>
             </div>
           </Card>
+          </div>
         </div>
 
+        <div
+          data-mobile-section="hours"
+          className={cn(
+            "lg:contents",
+            mobileSection !== "hours" && "max-lg:hidden",
+          )}
+        >
         <Card
-          className="overflow-hidden lg:col-span-2"
+          id="settings-hours"
+          className="scroll-mt-24 overflow-hidden lg:col-span-2"
           data-tour-id="settings-workhours"
         >
           <CardHeader title="ساعت کاری" icon="clock" />
@@ -1355,15 +1466,33 @@ export default function AdminSettings({
             </p>
           ) : null}
         </Card>
+        </div>
 
-        <div className="flex justify-end lg:col-span-2">
+        <div
+          className={cn(
+            "flex justify-end lg:col-span-2",
+            (mobileSection === "intro" || mobileSection === null) &&
+              "max-lg:hidden",
+          )}
+        >
           <Button type="submit" icon="check" size="lg">
             ذخیره تنظیمات
           </Button>
         </div>
       </Form>
 
-      <Card className="mt-4 overflow-hidden" data-tour-id="settings-camp-intro">
+      <div
+        data-mobile-section="intro"
+        className={cn(
+          "lg:contents",
+          mobileSection !== "intro" && "max-lg:hidden",
+        )}
+      >
+      <Card
+        id="settings-intro"
+        className="mt-4 scroll-mt-24 overflow-hidden"
+        data-tour-id="settings-camp-intro"
+      >
         <CardHeader
           title="معرفی کمپ مطالعاتی"
           description="باکس‌ها و تصاویر اسلایدر بخش معرفی کمپ در صفحه اصلی"
@@ -1609,6 +1738,7 @@ export default function AdminSettings({
           </div>
         </Form>
       </Card>
+      </div>
 
       <Modal
         open={galleryModalOpen}

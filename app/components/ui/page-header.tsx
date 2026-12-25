@@ -7,16 +7,22 @@ export function PageHeader({
   actions,
   eyebrow,
   actionsGrid = false,
+  inlineActions = false,
 }: {
   title: string;
   description?: string;
   actions?: ReactNode;
   eyebrow?: string;
   actionsGrid?: boolean;
+  /** Keep a compact action beside the title on phones instead of below it. */
+  inlineActions?: boolean;
 }) {
   return (
     <div
-      className="mb-6 flex flex-wrap items-end justify-between gap-3"
+      className={cn(
+        "mb-6 flex flex-wrap items-end justify-between gap-3",
+        inlineActions && "max-sm:items-center",
+      )}
       data-tour-id="page-header"
     >
       <div className="relative min-w-0 ps-4">
@@ -43,10 +49,13 @@ export function PageHeader({
       </div>
       {actions ? (
         <div
+          data-page-actions=""
           className={cn(
             actionsGrid
               ? "grid w-full grid-cols-2 items-stretch gap-2 max-sm:[&>*]:min-w-0 max-sm:[&>*]:w-full sm:flex sm:w-auto sm:flex-wrap sm:items-center"
-              : "flex w-full flex-wrap items-center gap-2 max-sm:[&>a]:flex-1 max-sm:[&>button]:flex-1 sm:w-auto",
+              : inlineActions
+                ? "flex w-auto flex-wrap items-center gap-2 max-sm:[&>a]:flex-none max-sm:[&>button]:flex-none sm:w-auto"
+                : "flex w-full flex-wrap items-center gap-2 max-sm:[&>a]:flex-[1_1_auto] max-sm:[&>button]:flex-[1_1_auto] sm:w-auto",
           )}
         >
           {actions}

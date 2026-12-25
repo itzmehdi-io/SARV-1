@@ -87,8 +87,8 @@ export function CardHeader({
  * Compact stat table for phones. Pages pair it with their `hidden sm:grid`
  * KPI tiles so phones get a dense table and wider screens keep the icon
  * cards. `layout="rows"` stacks one label/value line per row; `layout="grid"`
- * folds the first two stats into a 2-column row and the rest into a
- * 3-column row so five KPIs take two lines instead of five.
+ * lays four KPIs out as a 2x2 grid (and five as a 2 + 3 grid) with the value
+ * under its label so long labels never squeeze into a narrow column.
  */
 export function MobileStatTable({
   items,
@@ -105,22 +105,29 @@ export function MobileStatTable({
   );
 
   if (layout === "grid") {
+    // Four (or fewer) KPIs form a clean 2x2 grid; five fall back to the
+    // 2 + 3 arrangement so no cell is left empty.
+    const twoColumn = items.length <= 4;
     return (
       <div className={shell}>
-        <dl className="grid grid-cols-6 gap-px bg-ink-100">
+        <dl
+          className={cn(
+            "grid gap-px bg-ink-100",
+            twoColumn ? "grid-cols-2" : "grid-cols-6",
+          )}
+        >
           {items.map((item, index) => (
             <div
               key={item.label}
               className={cn(
-                "min-w-0 bg-card px-2.5 py-1.5",
-                index < 2 ? "col-span-3" : "col-span-2",
+                "flex min-w-0 flex-col justify-between gap-0.5 bg-card px-3 py-2",
+                !twoColumn && (index < 2 ? "col-span-3" : "col-span-2"),
               )}
             >
-              {/* Number flows inline right after its own label. */}
-              <dt className="inline text-[0.6875rem] leading-5 text-ink-500">
+              <dt className="text-[0.6875rem] leading-5 text-ink-500">
                 {item.label}
               </dt>
-              <dd className="ms-1.5 inline whitespace-nowrap text-sm font-bold leading-5 text-ink-900 tabular">
+              <dd className="whitespace-nowrap text-sm font-bold leading-5 text-ink-900 tabular">
                 {item.value}
               </dd>
             </div>
