@@ -418,34 +418,41 @@ export default function AdminPayments({
               </table>
             </div>
 
-            <ul className="divide-y divide-ink-100 md:hidden">
+            <ul className="divide-y divide-ink-300 md:hidden">
               {rows.map((row) => (
-                <li key={row.id} className="px-4 py-3.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
+                <li key={row.id} className="px-3.5 py-3">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <div className="flex min-w-0 flex-1 items-center gap-1.5">
                       <Link
                         to={`/admin/students/${row.studentId}`}
-                        className="block truncate text-sm font-bold text-ink-900 hover:text-brand-700"
+                        className="min-w-0 truncate text-sm font-bold text-ink-900 hover:text-brand-700"
                       >
                         {row.firstName} {row.lastName}
                       </Link>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[0.6875rem] text-ink-500">
-                        <Badge tone="brand">
-                          {toPersianDigits(row.seatNo)}
-                        </Badge>
-                        <span>{formatJalali(row.paidOn)}</span>
-                      </div>
+                      <Badge
+                        tone={row.seatNo > 0 ? "brand" : "slate"}
+                        className="shrink-0"
+                      >
+                        {row.seatNo > 0
+                          ? `صندلی ${toPersianDigits(row.seatNo)}`
+                          : "بدون صندلی"}
+                      </Badge>
                     </div>
                     <PaymentRowActions row={row} today={today} />
                   </div>
                   <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-ink-50 px-3 py-2">
-                    <span className="shrink-0 whitespace-nowrap text-xs font-bold text-success-700">
-                      {formatToman(row.amount)}
-                    </span>
+                    <div className="flex min-w-0 flex-1 items-center gap-2">
+                      <span className="shrink-0 whitespace-nowrap text-xs font-bold text-success-700">
+                        {formatToman(row.amount)}
+                      </span>
+                      <span className="shrink-0 whitespace-nowrap text-[0.625rem] text-ink-500">
+                        {formatJalali(row.paidOn)}
+                      </span>
+                    </div>
                     {row.note ? (
                       <span
                         title={row.note}
-                        className="min-w-0 flex-1 truncate text-end text-[0.6875rem] text-ink-500"
+                        className="min-w-0 max-w-[42%] truncate text-end text-[0.6875rem] text-ink-500"
                       >
                         {row.note}
                       </span>

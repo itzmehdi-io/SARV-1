@@ -716,7 +716,6 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
         <Card className="min-w-0 overflow-hidden">
         <CardHeader
           title="اعتبار عضویت"
-          description={membershipEndText(student.membershipEnd)}
           icon="ticket"
           className="max-sm:flex-nowrap max-sm:items-center max-sm:gap-2 max-sm:px-3 max-sm:py-2.5 max-sm:[&>div:first-child>span]:hidden"
           action={
@@ -778,7 +777,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
           />
         ) : (
           <ul className="divide-y divide-ink-100">
-            {payments.slice(0, 6).map((payment) => (
+            {payments.slice(0, 3).map((payment) => (
               <li key={payment.id} className="flex items-center justify-between gap-2 px-3.5 py-2.5">
                 <div>
                   <p className="text-xs font-bold text-ink-800">{formatToman(payment.amount)}</p>
