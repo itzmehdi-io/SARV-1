@@ -452,30 +452,63 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
             icon="user"
             className="max-sm:px-3.5 max-sm:py-2.5"
           />
-          <dl className="grid grid-cols-2 gap-px bg-ink-100">
+          {/* Compact three-row layout on >=sm: name/national ID/phone,
+              seat/grade/school, membership/last edit. Phones keep a readable
+              2-column fallback while using the same larger value font. */}
+          <dl className="grid grid-cols-2 gap-px bg-ink-100 sm:grid-cols-6">
             {[
               {
                 label: "نام و نام خانوادگی",
                 value: `${student.firstName} ${student.lastName}`,
-                wide: true,
+                span: "col-span-2",
               },
-              { label: "کد ملی", value: formatNationalId(student.nationalId) },
-              { label: "شماره تماس", value: <PhoneNumber value={student.phone} /> },
-              { label: "پایه تحصیلی", value: student.grade ?? "—" },
-              { label: "صندلی", value: toPersianDigits(student.seatNo) },
-              { label: "مدرسه", value: student.school ?? "—", wide: true },
-              { label: "تاریخ عضویت", value: formatJalali(student.createdAt.slice(0, 10)) },
-              { label: "آخرین ویرایش", value: formatJalali(student.updatedAt.slice(0, 10)) },
+              {
+                label: "کد ملی",
+                value: formatNationalId(student.nationalId),
+                span: "sm:col-span-2",
+              },
+              {
+                label: "شماره تماس",
+                value: <PhoneNumber value={student.phone} />,
+                span: "sm:col-span-2",
+              },
+              {
+                label: "صندلی",
+                value: toPersianDigits(student.seatNo),
+                span: "sm:col-span-2",
+              },
+              {
+                label: "پایه تحصیلی",
+                value: student.grade ?? "—",
+                span: "sm:col-span-2",
+              },
+              {
+                label: "مدرسه",
+                value: student.school ?? "—",
+                span: "col-span-2 sm:col-span-2",
+              },
+              {
+                label: "تاریخ عضویت",
+                value: formatJalali(student.createdAt.slice(0, 10)),
+                span: "sm:col-span-3",
+              },
+              {
+                label: "آخرین ویرایش",
+                value: formatJalali(student.updatedAt.slice(0, 10)),
+                span: "sm:col-span-3",
+              },
             ].map((row) => (
               <div
                 key={row.label}
                 className={cn(
                   "min-w-0 bg-card px-3 py-1.5 sm:px-3.5 sm:py-2",
-                  row.wide && "col-span-2",
+                  row.span,
                 )}
               >
-                <dt className="text-[0.625rem] text-ink-500">{row.label}</dt>
-                <dd className="break-words text-[0.6875rem] font-semibold leading-5 text-ink-800 tabular sm:text-xs">
+                <dt className="text-[0.6875rem] leading-4 text-ink-500">
+                  {row.label}
+                </dt>
+                <dd className="mt-0.5 break-words text-[0.8125rem] font-bold leading-5 text-ink-800 tabular sm:text-sm">
                   {row.value}
                 </dd>
               </div>
