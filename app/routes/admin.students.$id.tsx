@@ -45,7 +45,6 @@ import {
   LinkButton,
   MobileStatTable,
   Modal,
-  PageHeader,
   Stat,
   Textarea,
   Toast,
@@ -366,25 +365,34 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
 
   return (
     <div className="space-y-3">
-      {/* Flex-nowrap + a shrinkable name chip keeps back button, name and
-          the punch action on one line at every phone width. */}
+      {/* One header row on every width: back button to the right of the
+          member name, the active status right beside the name, and the punch
+          action pinned to the opposite end. Flex-nowrap + truncate keep long
+          names on a single line down to 320px. */}
       <div className="flex flex-nowrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2 max-sm:gap-1.5">
           <BackButton
             fallback="/admin/students"
             label="بازگشت به لیست اعضا"
           />
-          <span className="flex min-w-0 items-center gap-1.5 rounded-lg border border-ink-200 bg-ink-50/60 px-2 py-1 text-[0.6875rem] font-bold text-ink-900 max-sm:gap-1 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:py-0 sm:hidden">
-            {/* Fluid by viewport width (never by name length): the chip only
-                exists below `sm`, so the size ramps 320 → 640px and truncate
-                keeps long names on one line. */}
-            <span className="truncate text-[clamp(0.6875rem,3.6vw,0.9375rem)]">
-              {student.firstName} {student.lastName}
-            </span>
-            <Badge tone={student.isActive ? "green" : "red"} dot className="shrink-0 max-sm:px-1.5 max-sm:text-[0.625rem]">
-              {student.isActive ? "فعال" : "غیرفعال"}
-            </Badge>
-          </span>
+          <div className="relative min-w-0 sm:ps-4">
+            <span
+              aria-hidden="true"
+              className="absolute inset-y-1 start-0 hidden w-1 rounded-full bg-cypress-600 sm:block"
+            />
+            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+              <h1 className="truncate text-[clamp(0.6875rem,3.6vw,0.9375rem)] font-extrabold tracking-tight text-ink-900 sm:text-[1.625rem] sm:leading-9">
+                {student.firstName} {student.lastName}
+              </h1>
+              <Badge
+                tone={student.isActive ? "green" : "red"}
+                dot
+                className="shrink-0 max-sm:px-1.5 max-sm:text-[0.625rem]"
+              >
+                {student.isActive ? "فعال" : "غیرفعال"}
+              </Badge>
+            </div>
+          </div>
         </div>
         <Button
           type="button"
@@ -418,19 +426,6 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
               ? "ثبت خروج"
               : "ثبت حضور"}
         </Button>
-      </div>
-
-      {/* Desktop keeps the classic big member title (without eyebrow or
-          description); phones carry the name in the row above. */}
-      <div className="hidden sm:block">
-        <PageHeader
-          title={`${student.firstName} ${student.lastName}`}
-          actions={
-            <Badge tone={student.isActive ? "green" : "red"} dot>
-              {student.isActive ? "فعال" : "غیرفعال"}
-            </Badge>
-          }
-        />
       </div>
 
       {created ? (
