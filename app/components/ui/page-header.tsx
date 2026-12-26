@@ -8,6 +8,7 @@ export function PageHeader({
   eyebrow,
   actionsGrid = false,
   inlineActions = false,
+  titleClassName,
 }: {
   title: string;
   description?: string;
@@ -16,12 +17,13 @@ export function PageHeader({
   actionsGrid?: boolean;
   /** Keep a compact action beside the title on phones instead of below it. */
   inlineActions?: boolean;
+  titleClassName?: string;
 }) {
   return (
     <div
       className={cn(
         "mb-4 flex flex-wrap items-end justify-between gap-3 sm:mb-6",
-        inlineActions && "max-sm:items-center",
+        inlineActions && "max-sm:items-center max-sm:gap-2",
       )}
       data-tour-id="page-header"
     >
@@ -34,7 +36,12 @@ export function PageHeader({
         {eyebrow ? (
           <p className="mb-1 text-xs font-semibold text-cypress-700">{eyebrow}</p>
         ) : null}
-        <h1 className="text-[1.375rem] font-extrabold leading-8 tracking-tight text-ink-900 sm:text-[1.625rem] sm:leading-9">
+        <h1
+          className={cn(
+            "text-[1.375rem] font-extrabold leading-8 tracking-tight text-ink-900 sm:text-[1.625rem] sm:leading-9",
+            titleClassName,
+          )}
+        >
           {title}
         </h1>
         {description ? (

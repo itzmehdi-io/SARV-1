@@ -30,6 +30,8 @@ export function CardHeader({
   action,
   icon,
   className,
+  descriptionClassName,
+  actionClassName,
   inlineDescription = false,
 }: {
   title: string;
@@ -37,6 +39,8 @@ export function CardHeader({
   action?: ReactNode;
   icon?: IconName;
   className?: string;
+  descriptionClassName?: string;
+  actionClassName?: string;
   /** On phones the description rides next to the title after a separator
       instead of taking its own line. */
   inlineDescription?: boolean;
@@ -71,6 +75,7 @@ export function CardHeader({
               className={cn(
                 "mt-0.5 text-xs leading-5 text-ink-500",
                 inlineDescription && "max-sm:hidden",
+                descriptionClassName,
               )}
             >
               {description}
@@ -78,7 +83,9 @@ export function CardHeader({
           ) : null}
         </div>
       </div>
-      {action ? <div className="shrink-0">{action}</div> : null}
+      {action ? (
+        <div className={cn("shrink-0", actionClassName)}>{action}</div>
+      ) : null}
     </div>
   );
 }
