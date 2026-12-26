@@ -178,6 +178,7 @@ export function Stat({
   tone = "brand",
   icon,
   valueTitle,
+  inline = false,
 }: {
   label: string;
   value: ReactNode;
@@ -185,8 +186,46 @@ export function Stat({
   tone?: Tone;
   icon?: IconName;
   valueTitle?: string;
+  /** Place the value beside its label on the same row instead of below it. */
+  inline?: boolean;
 }) {
   const palette = STAT_TONES[tone];
+  if (inline) {
+    return (
+      <div className="relative overflow-hidden rounded-2xl border border-ink-200 bg-card p-3.5 ps-4 shadow-card sm:p-3 sm:ps-4">
+        <span
+          aria-hidden="true"
+          className={cn("absolute inset-y-4 start-0 w-1 rounded-e-full", palette.bar)}
+        />
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+            <p className="min-w-0 text-xs font-medium leading-5 text-ink-500">
+              {label}
+            </p>
+            <p
+              title={valueTitle}
+              className="min-w-0 text-lg font-bold leading-7 tracking-tight text-ink-900 tabular [overflow-wrap:anywhere] sm:text-xl sm:leading-7"
+            >
+              {value}
+            </p>
+          </div>
+          {icon ? (
+            <span
+              className={cn(
+                "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
+                palette.icon,
+              )}
+            >
+              <Icon name={icon} className="h-[1.125rem] w-[1.125rem]" />
+            </span>
+          ) : null}
+        </div>
+        {hint ? (
+          <p className="mt-1 text-[0.6875rem] leading-5 text-ink-500">{hint}</p>
+        ) : null}
+      </div>
+    );
+  }
   return (
     <div className="relative overflow-hidden rounded-2xl border border-ink-200 bg-card p-3.5 ps-4 shadow-card sm:p-3 sm:ps-4">
       <span

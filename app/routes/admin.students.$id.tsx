@@ -12,7 +12,10 @@ import {
   setStudentActive,
   updateStudent,
 } from "~/.server/services/students";
-import { getStudentHistory } from "~/.server/services/attendance";
+import {
+  getStudentAverageAttendanceMinutes,
+  getStudentHistory,
+} from "~/.server/services/attendance";
 import { createPayment, getStudentPayments } from "~/.server/services/payments";
 import { getSettings } from "~/.server/services/settings";
 import {
@@ -57,7 +60,7 @@ import { JalaliDatePicker } from "~/components/jalali-date-picker";
 import { MoneyInput } from "~/components/money-input";
 import { StudentForm, type StudentFormValues } from "~/components/student-form";
 import { formatDurationFa } from "~/shared/date";
-import { formatNationalId, formatToman } from "~/lib/format";
+import { formatMinutes, formatNationalId, formatToman } from "~/lib/format";
 import { PhoneNumber } from "~/components/phone-number";
 import { PasswordReveal } from "~/components/password-reveal";
 import { MembershipCard } from "~/components/membership-card";
@@ -68,12 +71,20 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const admin = await requireAdmin(request);
   const id = params.id;
   const url = new URL(request.url);
-  const [student, settings, history, payments, attendanceDays] = await Promise.all([
+  const [
+    student,
+    settings,
+    history,
+    payments,
+    attendanceDays,
+    averageAttendanceMinutes,
+  ] = await Promise.all([
     getStudent(id),
     getSettings(),
     getStudentHistory(id, { pageSize: 10 }),
     getStudentPayments(id),
     getStudentAttendanceDays(id),
+    getStudentAverageAttendanceMinutes(id),
   ]);
   if (!student) throw new Response("عضو پیدا نشد", { status: 404 });
   const cardToken =
@@ -91,6 +102,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     totalPaid: payments.reduce((sum, p) => sum + p.amount, 0),
     lastPayment: payments[0] ?? null,
     attendanceDays,
+    averageAttendanceMinutes,
     created: url.searchParams.get("created") === "1",
     today: todayLocalDate(settings.timezone),
     cardToken,
@@ -235,11 +247,24 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
     totalPaid,
     lastPayment,
     attendanceDays,
+    averageAttendanceMinutes,
     created,
     today,
     cardToken,
     passUrl,
   } = loaderData;
+  const lastPaymentValue = lastPayment ? (
+    <span className="inline-flex flex-wrap items-baseline gap-x-1 gap-y-0">
+      <span className="whitespace-nowrap text-[0.9375rem] font-bold leading-6">
+        {formatToman(lastPayment.amount)}
+      </span>
+      <span className="whitespace-nowrap text-[0.625rem] font-medium text-ink-500">
+        {formatJalali(lastPayment.paidOn)}
+      </span>
+    </span>
+  ) : (
+    "—"
+  );
   const [confirm, setConfirm] = useState<
     null | "toggle" | "reset" | "delete" | "card-token"
   >(null);
@@ -445,70 +470,130 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
         <Toast key={`account-notice-${accountNotice.id}`} tone="success">{accountNotice.text}</Toast>
       ) : null}
 
+      <div>
+        <MobileStatTable
+          items={[
+            { label: "وضعیت حضور امروز", value: stateText(todayState) },
+            { label: "آخرین پرداخت", value: lastPaymentValue },
+            {
+              label: "مجموع روزهای حضور",
+              value: `${toPersianDigits(attendanceDays)} روز`,
+            },
+            {
+              label: "میانگین مدت حضور",
+              value: formatMinutes(averageAttendanceMinutes),
+            },
+            {
+              label: "آخرین ورود",
+              value: student.lastLoginAt ? formatJalali(student.lastLoginAt.slice(0, 10)) : "—",
+            },
+          ]}
+        />
+        <div className="hidden auto-rows-fr grid-cols-2 gap-2.5 sm:grid xl:grid-cols-5">
+          <Stat label="وضعیت حضور امروز" value={<span className="text-base">{stateText(todayState)}</span>} icon="clock" tone="brand" />
+          <Stat
+            label="آخرین پرداخت"
+            value={lastPaymentValue}
+            icon="card"
+            tone="green"
+          />
+          <Stat label="مجموع روزهای حضور" value={`${toPersianDigits(attendanceDays)} روز`} icon="calendar" tone="sky" />
+          <Stat
+            label="میانگین مدت حضور"
+            value={formatMinutes(averageAttendanceMinutes)}
+            icon="clock"
+            tone="sky"
+          />
+          <Stat label="آخرین ورود" value={student.lastLoginAt ? formatJalali(student.lastLoginAt.slice(0, 10)) : "—"} icon="lock" tone="amber" />
+        </div>
+      </div>
+
       <div className="grid gap-3 md:grid-cols-[1.6fr_1fr]">
-        <Card className="min-w-0 overflow-hidden">
+        <Card className="flex min-w-0 flex-col overflow-hidden">
           <CardHeader
             title="اطلاعات عضو"
             icon="user"
             className="max-sm:px-3.5 max-sm:py-2.5"
           />
           {/* Compact three-row layout on >=sm: name/national ID/phone,
-              seat/grade/school, membership/last edit. Phones keep a readable
-              2-column fallback while using the same larger value font. */}
-          <dl className="grid grid-cols-2 gap-px bg-ink-100 sm:grid-cols-6">
+              seat/grade/school, membership/last edit. The 12-column split
+              gives the school extra width so it stays on one line, and the
+              rows fill the shared card height beside the account panel. */}
+          <dl className="grid flex-1 grid-cols-2 gap-px bg-ink-100 sm:grid-cols-12 md:auto-rows-fr">
             {[
               {
                 label: "نام و نام خانوادگی",
                 value: `${student.firstName} ${student.lastName}`,
-                span: "col-span-2",
+                span: "col-span-2 sm:col-span-5",
+                truncate: false,
               },
               {
                 label: "کد ملی",
                 value: formatNationalId(student.nationalId),
-                span: "sm:col-span-2",
+                span: "sm:col-span-3",
+                truncate: false,
               },
               {
                 label: "شماره تماس",
                 value: <PhoneNumber value={student.phone} />,
-                span: "sm:col-span-2",
+                span: "sm:col-span-4",
+                truncate: false,
               },
               {
                 label: "صندلی",
                 value: toPersianDigits(student.seatNo),
                 span: "sm:col-span-2",
+                truncate: false,
               },
               {
                 label: "پایه تحصیلی",
                 value: student.grade ?? "—",
-                span: "sm:col-span-2",
+                span: "sm:col-span-3",
+                truncate: false,
               },
               {
                 label: "مدرسه",
                 value: student.school ?? "—",
-                span: "col-span-2 sm:col-span-2",
+                span: "col-span-2 sm:col-span-7",
+                truncate: true,
               },
               {
                 label: "تاریخ عضویت",
                 value: formatJalali(student.createdAt.slice(0, 10)),
-                span: "sm:col-span-3",
+                span: "sm:col-span-6",
+                truncate: false,
               },
               {
                 label: "آخرین ویرایش",
                 value: formatJalali(student.updatedAt.slice(0, 10)),
-                span: "sm:col-span-3",
+                span: "sm:col-span-6",
+                truncate: false,
               },
             ].map((row) => (
               <div
                 key={row.label}
                 className={cn(
-                  "min-w-0 bg-card px-3 py-1.5 sm:px-3.5 sm:py-2",
+                  "flex min-w-0 content-center items-center justify-between gap-x-1 gap-y-0.5 bg-card px-3 py-1.5 sm:px-3 sm:py-2 md:py-1 xl:px-2",
+                  row.truncate ? "flex-nowrap" : "flex-wrap",
                   row.span,
                 )}
               >
-                <dt className="text-[0.6875rem] leading-4 text-ink-500">
+                <dt className="shrink-0 text-[0.6875rem] leading-4 text-ink-500 md:leading-[0.8125rem]">
                   {row.label}
                 </dt>
-                <dd className="mt-0.5 break-words text-[0.8125rem] font-bold leading-5 text-ink-800 tabular sm:text-sm">
+                <dd
+                  title={
+                    row.truncate && typeof row.value === "string"
+                      ? row.value
+                      : undefined
+                  }
+                  className={cn(
+                    "text-[0.8125rem] font-bold leading-5 text-ink-800 tabular sm:text-sm md:leading-[1.125rem]",
+                    row.truncate
+                      ? "min-w-0 truncate"
+                      : "max-w-full shrink-0 break-words",
+                  )}
+                >
                   {row.value}
                 </dd>
               </div>
@@ -516,29 +601,35 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
           </dl>
         </Card>
 
-        <Card className="min-w-0 overflow-hidden">
+        <Card className="flex min-w-0 flex-col overflow-hidden">
           <CardHeader
             title="حساب کاربری"
             icon="shield"
             className="max-sm:px-3.5 max-sm:py-2.5"
           />
-          <div className="divide-y divide-ink-100">
-            <div className="flex items-center justify-between gap-2 px-3 py-2 sm:px-3.5 sm:py-2.5">
-              <span className="text-[0.6875rem] text-ink-500">نام کاربری</span>
-              <span className="text-xs font-bold text-ink-800 tabular">
-                {formatNationalId(student.username)}
-              </span>
+          {/* Fields and actions wrap by their own minimum width, and the
+              action area absorbs any shared height so both cards match. */}
+          <div className="flex flex-1 flex-col bg-ink-100">
+            <div className="flex flex-wrap gap-px">
+              <div className="flex min-w-0 flex-1 basis-[10rem] items-center justify-between gap-2 bg-card px-3 py-1.5 sm:px-3.5 sm:py-2">
+                <span className="text-[0.6875rem] text-ink-500">
+                  نام کاربری
+                </span>
+                <span className="truncate text-xs font-bold text-ink-800 tabular">
+                  {formatNationalId(student.username)}
+                </span>
+              </div>
+              <div className="flex min-w-0 flex-1 basis-[10rem] items-center justify-between gap-2 bg-card px-3 py-1.5 sm:px-3.5 sm:py-2">
+                <span className="text-[0.6875rem] text-ink-500">رمز عبور</span>
+                <PasswordReveal password={student.passwordPlain} />
+              </div>
             </div>
-            <div className="flex items-center justify-between gap-2 px-3 py-2 sm:px-3.5 sm:py-2.5">
-              <span className="text-[0.6875rem] text-ink-500">رمز عبور</span>
-              <PasswordReveal password={student.passwordPlain} />
-            </div>
-            <div className="grid grid-cols-2 gap-2 p-2.5 sm:grid-cols-1">
+            <div className="mt-px flex flex-1 flex-wrap content-center gap-1.5 bg-card p-2 sm:gap-2 sm:p-2.5">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="w-full"
+                className="min-w-0 flex-1 basis-[9.5rem]"
                 icon="lock"
                 onClick={() => openConfirm("reset")}
               >
@@ -548,7 +639,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
                 type="button"
                 variant={student.isActive ? "danger" : "success"}
                 size="sm"
-                className="w-full"
+                className="min-w-0 flex-1 basis-[9.5rem]"
                 icon={student.isActive ? "x" : "check"}
                 onClick={() => openConfirm("toggle")}
               >
@@ -558,7 +649,7 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
                 type="button"
                 variant="danger"
                 size="sm"
-                className="col-span-2 w-full sm:col-span-1"
+                className="min-w-0 flex-1 basis-[9.5rem]"
                 icon="trash"
                 onClick={() => openConfirm("delete")}
               >
@@ -567,47 +658,6 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
             </div>
           </div>
         </Card>
-      </div>
-
-      <div>
-        <MobileStatTable
-          items={[
-            { label: "وضعیت حضور امروز", value: stateText(todayState) },
-            {
-              label: "تاریخ آخرین پرداخت",
-              value: lastPayment ? formatJalali(lastPayment.paidOn) : "—",
-            },
-            {
-              label: "مبلغ آخرین پرداخت",
-              value: lastPayment ? formatToman(lastPayment.amount) : "—",
-            },
-            {
-              label: "مجموع روزهای حضور",
-              value: `${toPersianDigits(attendanceDays)} روز`,
-            },
-            {
-              label: "آخرین ورود",
-              value: student.lastLoginAt ? formatJalali(student.lastLoginAt.slice(0, 10)) : "—",
-            },
-          ]}
-        />
-        <div className="hidden grid-cols-2 gap-2.5 sm:grid lg:grid-cols-5">
-          <Stat label="وضعیت حضور امروز" value={<span className="text-base">{stateText(todayState)}</span>} icon="clock" tone="brand" />
-          <Stat
-            label="تاریخ آخرین پرداخت"
-            value={lastPayment ? formatJalali(lastPayment.paidOn) : "—"}
-            icon="calendar"
-            tone="green"
-          />
-          <Stat
-            label="مبلغ آخرین پرداخت"
-            value={lastPayment ? formatToman(lastPayment.amount) : "—"}
-            icon="card"
-            tone="green"
-          />
-          <Stat label="مجموع روزهای حضور" value={`${toPersianDigits(attendanceDays)} روز`} icon="calendar" tone="sky" />
-          <Stat label="آخرین ورود" value={student.lastLoginAt ? formatJalali(student.lastLoginAt.slice(0, 10)) : "—"} icon="lock" tone="amber" />
-        </div>
       </div>
 
       {/* Latest attendance sits beside the membership card: the two boxes

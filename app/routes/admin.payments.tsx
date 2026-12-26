@@ -212,12 +212,14 @@ export default function AdminPayments({
         />
         <div className="hidden gap-3 sm:grid sm:grid-cols-2">
           <Stat
+            inline
             label="مجموع پرداخت‌ها"
             value={formatToman(sum)}
             icon="card"
             tone="green"
           />
           <Stat
+            inline
             label="تعداد رکورد"
             value={toPersianDigits(total)}
             icon="list"
@@ -334,7 +336,7 @@ export default function AdminPayments({
       <Card className="overflow-hidden" data-tour-id="payments-list">
         <CardHeader
           title="فهرست پرداخت‌ها"
-          description={filters.studentId ? "فیلترشده برای یک عضو" : "همه اعضا"}
+          description={filters.studentId ? "فیلترشده برای یک عضو" : undefined}
           icon="card"
           action={
             filters.studentId ? (
@@ -390,23 +392,23 @@ export default function AdminPayments({
                       <td className="border-b border-ink-100 px-3 py-2.5">
                         <Link
                           to={`/admin/students/${row.studentId}`}
-                          className="text-xs font-bold text-ink-900 hover:text-brand-700"
+                          className="text-sm font-bold text-ink-900 hover:text-brand-700"
                         >
                           {row.firstName} {row.lastName}
                         </Link>
                       </td>
                       <td className="border-b border-ink-100 px-3 py-2.5 text-center">
-                        <Badge tone="brand">
+                        <Badge tone="brand" className="text-xs!">
                           {toPersianDigits(row.seatNo)}
                         </Badge>
                       </td>
-                      <td className="border-b border-ink-100 px-3 py-2.5 text-center text-xs font-bold text-success-700">
+                      <td className="border-b border-ink-100 px-3 py-2.5 text-center text-sm font-bold text-success-700">
                         {formatToman(row.amount)}
                       </td>
-                      <td className="border-b border-ink-100 px-3 py-2.5 text-center text-[0.6875rem] text-ink-600">
+                      <td className="border-b border-ink-100 px-3 py-2.5 text-center text-xs text-ink-600">
                         {formatJalali(row.paidOn)}
                       </td>
-                      <td className="max-w-56 truncate border-b border-ink-100 px-3 py-2.5 text-[0.6875rem] text-ink-500">
+                      <td className="max-w-56 truncate border-b border-ink-100 px-3 py-2.5 text-xs text-ink-500">
                         {row.note ?? "—"}
                       </td>
                       <td className="border-b border-ink-100 px-3 py-2.5">

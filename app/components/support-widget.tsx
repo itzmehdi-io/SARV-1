@@ -315,7 +315,7 @@ export function SupportWidget({
             id={panelId}
             role="dialog"
             aria-label="پشتیبانی"
-            className="fade-in flex h-[min(70dvh,30rem)] w-[min(23rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-ink-200 bg-popover text-popover-foreground shadow-pop"
+            className="fade-in flex max-h-[min(70dvh,30rem)] w-[min(23rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-ink-200 bg-popover text-popover-foreground shadow-pop"
           >
             <div className="flex shrink-0 items-center gap-2 border-b border-ink-200 px-3 py-2">
               <button

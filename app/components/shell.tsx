@@ -242,28 +242,15 @@ function DrawerNav({
             className="sarv-stars-fade pointer-events-none absolute inset-x-0 bottom-0 h-1/2"
           />
           <div className="relative z-10 flex h-14 items-center justify-between gap-2 border-b border-white/10 px-3">
-            {onSearch ? (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onSearch();
-                }}
-                aria-label="جستجوی سریع"
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/15 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
-              >
-                <Icon name="search" className="h-4 w-4" />
-              </button>
-            ) : (
-              <Link
-                to="/"
-                onClick={onClose}
-                className="min-w-0"
-                aria-label="صفحه اصلی"
-              >
-                <BrandLogo compact light imgClassName="h-10" />
-              </Link>
-            )}
+            <Link
+              to="/"
+              onClick={onClose}
+              aria-label="صفحه اصلی"
+              title="صفحه اصلی"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/15 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              <Icon name="home" className="h-4 w-4" />
+            </Link>
             <button
               ref={closeRef}
               type="button"
@@ -277,10 +264,32 @@ function DrawerNav({
 
           <nav
             aria-label="منوی اصلی"
-            className="relative z-10 mt-2.5 flex-1 overflow-y-auto px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            className={cn(
+              "relative z-10 mt-2.5 flex-1 overflow-y-auto px-2",
+              onSearch
+                ? "pb-3"
+                : "pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+            )}
           >
             <NavList nav={nav} onNavigate={onClose} compact />
           </nav>
+
+          {onSearch ? (
+            <div className="relative z-10 shrink-0 border-t border-white/10 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onSearch();
+                }}
+                aria-label="جستجوی سریع"
+                title="جستجوی سریع"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/15 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+              >
+                <Icon name="search" className="h-4 w-4" />
+              </button>
+            </div>
+          ) : null}
         </div>
       </div>
     </Portal>
