@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { Icon } from "../icons";
 import { cn } from "./cn";
 
@@ -18,14 +18,17 @@ export function BackButton({
   className?: string;
 }) {
   const navigate = useNavigate();
-  const location = useLocation();
 
   return (
     <button
       type="button"
       onClick={() => {
-        const hasInAppHistory =
-          location.key !== "default" && window.history.length > 1;
+        // React Router stores the position inside its own session in
+        // history.state.idx. idx > 0 means the previous entry is an in-app
+        // page (including its query string/filters); idx 0/undefined means
+        // this page was opened directly, so we go to its parent instead.
+        const idx = window.history.state?.idx;
+        const hasInAppHistory = typeof idx === "number" && idx > 0;
         if (hasInAppHistory) navigate(-1);
         else navigate(fallback, { replace: true });
       }}
