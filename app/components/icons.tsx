@@ -52,7 +52,7 @@ export type IconName =
   | "check-check"
   | "user-plus"
   | "login"
-  | "eraser"
+  | "key"
   | "more";
 
 const paths: Record<IconName, React.ReactNode> = {
@@ -307,11 +307,13 @@ const paths: Record<IconName, React.ReactNode> = {
       <path d="M14 8l4 4-4 4M18 12H9" />
     </>
   ),
-  eraser: (
-    <>
-      <path d="M19 14l-6-6a2 2 0 0 0-2.8 0l-6 6a2 2 0 0 0 0 2.8L8 20h8l3-3a2 2 0 0 0 0-3z" />
-      <path d="M8 20h12" />
-    </>
+  key: (
+    <g transform="translate(12 12) rotate(45) scale(1.1) translate(-12 -12)">
+      <circle cx="6.5" cy="12" r="3.8" />
+      <circle cx="6.5" cy="12" r="1.25" />
+      <path d="M10.2 10.6h10.4v2.9h-2.4v1.7h-1.4v-1.7h-1.5v1.7h-1.4v-1.7h-1.5v1.4h-1.4L9.3 13.5z" />
+      <path d="M11.4 11.9h6.7" />
+    </g>
   ),
   more: (
     <>

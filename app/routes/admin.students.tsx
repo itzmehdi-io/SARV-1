@@ -937,7 +937,7 @@ function RowActions({
           aria-label="بازنشانی رمز"
           title="بازنشانی رمز"
         >
-          <Icon name="eraser" className="h-5 w-5" />
+          <Icon name="key" className="h-5 w-5" />
         </button>
         <button
           type="button"
@@ -1039,7 +1039,7 @@ function RowActions({
                 "text-ink-700 hover:bg-warning-50 hover:text-warning-800 focus-visible:bg-warning-50",
               )}
             >
-              <Icon name="eraser" className="h-4 w-4 text-ink-500" />
+              <Icon name="key" className="h-4 w-4 text-ink-500" />
               بازنشانی رمز
             </button>
             <button
