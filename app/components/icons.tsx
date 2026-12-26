@@ -308,11 +308,13 @@ const paths: Record<IconName, React.ReactNode> = {
     </>
   ),
   key: (
-    <g transform="translate(12 12) rotate(45) scale(1.1) translate(-12 -12)">
-      <circle cx="6.5" cy="12" r="3.8" />
-      <circle cx="6.5" cy="12" r="1.25" />
-      <path d="M10.2 10.6h10.4v2.9h-2.4v1.7h-1.4v-1.7h-1.5v1.7h-1.4v-1.7h-1.5v1.4h-1.4L9.3 13.5z" />
-      <path d="M11.4 11.9h6.7" />
+    <g
+      transform="translate(12 12) rotate(-45) scale(1.08) translate(-12 -12)"
+      strokeWidth={2}
+    >
+      <circle cx="15" cy="12" r="4.8" />
+      <circle cx="15" cy="12" r="1.5" fill="currentColor" stroke="none" />
+      <path d="M10.9 10.2H3.4v3.4h1.4v2.2h1.6v-2.2h1.6v2.8h1.6v-2.8h1.6" />
     </g>
   ),
   more: (
