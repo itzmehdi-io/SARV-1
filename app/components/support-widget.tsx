@@ -315,7 +315,14 @@ export function SupportWidget({
             id={panelId}
             role="dialog"
             aria-label="پشتیبانی"
-            className="fade-in flex max-h-[min(70dvh,30rem)] w-[min(23rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-ink-200 bg-popover text-popover-foreground shadow-pop"
+            className={cn(
+              "fade-in flex w-[min(23rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-ink-200 bg-popover text-popover-foreground shadow-pop",
+              // Ticket list and conversation keep one fixed height; only the
+              // new-ticket form shrinks to fit its shorter content.
+              effectiveView === "new"
+                ? "max-h-[min(70dvh,30rem)]"
+                : "h-[min(70dvh,30rem)]",
+            )}
           >
             <div className="flex shrink-0 items-center gap-2 border-b border-ink-200 px-3 py-2">
               <button
