@@ -70,6 +70,7 @@ const NAV: NavItem[] = [
     icon: "clock",
     badgeTone: "amber" as const,
   },
+  { to: "/admin/scan", label: "اسکنر کارت", icon: "qr" },
   { to: "/admin/seats", label: "صندلی‌ها", icon: "seat" },
   { to: "/admin/payments", label: "پرداخت‌ها", icon: "card" },
   { to: "/admin/reports", label: "گزارش‌ها", icon: "clipboard" },

@@ -214,7 +214,7 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
                     className={cn(
                       "max-sm:px-1.5 max-sm:text-[0.625rem]",
                       pendingCount > 0
-                        ? "!bg-warning-400 !text-warning-950 !ring-warning-500/40"
+                        ? "bg-warning-400! text-warning-950! ring-warning-500/40!"
                         : undefined,
                     )}
                   >
@@ -290,7 +290,7 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
                       className={cn(
                         "max-sm:px-1.5 max-sm:text-[0.625rem]",
                         pendingPunchCount > 0
-                          ? "!bg-warning-400 !text-warning-950 !ring-warning-500/40"
+                          ? "bg-warning-400! text-warning-950! ring-warning-500/40!"
                           : undefined,
                       )}
                     >

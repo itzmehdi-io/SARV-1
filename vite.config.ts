@@ -14,6 +14,11 @@ export default defineConfig(({ command }) => ({
   // Dev must not do the same: Vite's dev SSR runner has no CommonJS `module`
   // binding, so inlining `jalaali-js` there throws `module is not defined`.
   // Dev leaves dependencies external and Node loads them as CommonJS.
+
+    server: {
+    host: "0.0.0.0",
+    port: 5173,
+  },
   ssr:
     command === "build"
       ? { noExternal: /^(?!react(?:-dom|\/|$)|react-router$|better-sqlite3$)/ }

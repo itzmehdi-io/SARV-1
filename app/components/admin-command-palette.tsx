@@ -133,11 +133,11 @@ export function AdminCommandPalette({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="جستجوی سریع"
+        aria-label="جستجوی سریع Ctrl K"
         className="no-print fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] start-4 z-sticky hidden h-11 w-11 items-center justify-center gap-2 rounded-lg border border-ink-200 bg-card px-0 text-xs font-semibold text-ink-700 shadow-pop transition-colors hover:border-brand-300 hover:text-brand-800 sm:start-5 sm:inline-flex sm:h-10 sm:w-auto sm:px-3.5"
       >
         <Icon name="search" className="h-4 w-4" />
-        <span className="hidden sm:inline">جستجوی سریع</span>
+        <span className="hidden sm:inline">جستجوی سریع</span>{" "}
         <kbd className="hidden rounded-md border border-ink-200 bg-ink-50 px-1.5 py-0.5 text-[0.625rem] font-bold text-ink-500 sm:inline">
           Ctrl K
         </kbd>

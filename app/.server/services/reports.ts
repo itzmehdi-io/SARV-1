@@ -1,5 +1,10 @@
 import { env } from "~/.server/env";
-import { minutesBetween } from "~/shared/date";
+import {
+  addDaysToDateString,
+  minutesBetween,
+  weekRange,
+  zonedDateTimeToUtcIso,
+} from "~/shared/date";
 import { buildState, type SlotRow } from "~/shared/attendance";
 import type { AttendanceState, StudentSummaryRow } from "~/shared/types";
 import { autoCloseExpiredSessions } from "./attendance";
@@ -287,4 +292,210 @@ export async function getPaymentsRange(
     lastName: row.last_name,
     seatNo: row.seat_no,
   }));
+}
+
+export type AbsenteeRow = {
+  studentId: string;
+  firstName: string;
+  lastName: string;
+  seatNo: number;
+  grade: string | null;
+  school: string | null;
+  phone: string | null;
+};
+
+export type HourlyDensityBucket = {
+  /** Camp-local hour, 0 to 23. */
+  hour: number;
+  /** Distinct members with an approved session overlapping this hour. */
+  members: number;
+  /** Total member-minutes inside this hour. */
+  minutes: number;
+};
+
+export type WeeklyTrendPoint = {
+  weekStart: string;
+  weekEnd: string;
+  presentMembers: number;
+  sessions: number;
+  minutes: number;
+};
+
+/**
+ * Active, seated members with a valid membership on `date` who have not
+ * recorded any punch that day. Pending self-punches count as recorded, so a
+ * member waiting for approval is not reported absent; only approved entries
+ * contribute to attendance reports, while any session row clears the absentee
+ * list.
+ */
+export async function getAbsentees(date: string): Promise<AbsenteeRow[]> {
+  const result = await env.DB.prepare(
+    `SELECT s.id, s.first_name, s.last_name, s.seat_no, s.grade, s.school, s.phone
+     FROM students s
+     WHERE s.is_active = 1
+       AND s.seat_no > 0
+       AND (s.membership_start IS NULL OR s.membership_start <= ?)
+       AND (s.membership_end IS NULL OR s.membership_end >= ?)
+       AND NOT EXISTS (
+         SELECT 1 FROM attendance_sessions a
+         WHERE a.student_id = s.id
+           AND a.local_date = ?
+           AND a.entry_status IN ('approved', 'pending')
+       )
+     ORDER BY s.name_sort_key, s.seat_no`,
+  )
+    .bind(date, date, date)
+    .all<{
+      id: string;
+      first_name: string;
+      last_name: string;
+      seat_no: number;
+      grade: string | null;
+      school: string | null;
+      phone: string | null;
+    }>();
+
+  return result.results.map((row) => ({
+    studentId: row.id,
+    firstName: row.first_name,
+    lastName: row.last_name,
+    seatNo: row.seat_no,
+    grade: row.grade,
+    school: row.school,
+    phone: row.phone,
+  }));
+}
+
+/**
+ * Occupancy per camp-local hour for one day, derived from the overlap of
+ * approved attendance sessions with each hour boundary. Open sessions (not
+ * yet exited, or with a pending exit) run until `now`, capped at the end of
+ * the local day, so the current day's chart fills in as time passes.
+ */
+export async function getHourlyDensity(
+  date: string,
+  timeZone: string,
+  now: Date = new Date(),
+): Promise<HourlyDensityBucket[]> {
+  await autoCloseExpiredSessions();
+  const sessions = await env.DB.prepare(
+    `SELECT student_id, entry_at, exit_at, exit_status
+     FROM attendance_sessions
+     WHERE local_date = ? AND entry_status = 'approved'`,
+  )
+    .bind(date)
+    .all<{
+      student_id: string;
+      entry_at: string;
+      exit_at: string | null;
+      exit_status: string | null;
+    }>();
+
+  const bounds: number[] = [];
+  for (let hour = 0; hour <= 24; hour += 1) {
+    const boundaryDate =
+      hour === 24 ? addDaysToDateString(date, 1) : date;
+    const boundaryTime = `${String(hour % 24).padStart(2, "0")}:00`;
+    bounds.push(
+      Date.parse(zonedDateTimeToUtcIso(boundaryDate, boundaryTime, timeZone)),
+    );
+  }
+  const dayEnd = bounds[24]!;
+  const nowMs = now.getTime();
+  const memberSets = Array.from({ length: 24 }, () => new Set<string>());
+  const minutes = new Array<number>(24).fill(0);
+
+  for (const row of sessions.results) {
+    const start = Date.parse(row.entry_at);
+    if (!Number.isFinite(start)) continue;
+    const recordedExit =
+      row.exit_at && row.exit_status !== "pending"
+        ? Date.parse(row.exit_at)
+        : Number.NaN;
+    const end = Math.min(
+      Number.isFinite(recordedExit) ? recordedExit : nowMs,
+      dayEnd,
+    );
+    if (end <= start) continue;
+    for (let hour = 0; hour < 24; hour += 1) {
+      const overlap =
+        Math.min(end, bounds[hour + 1]!) - Math.max(start, bounds[hour]!);
+      if (overlap <= 0) continue;
+      memberSets[hour]!.add(row.student_id);
+      minutes[hour]! += overlap / 60_000;
+    }
+  }
+
+  return Array.from({ length: 24 }, (_, hour) => ({
+    hour,
+    members: memberSets[hour]!.size,
+    minutes: Math.round(minutes[hour]!),
+  }));
+}
+
+/**
+ * Weekly attendance trend for the `weeks` weeks (Persian week, Saturday to
+ * Friday) ending with the week containing `endDate`, oldest first.
+ */
+export async function getWeeklyTrend(
+  endDate: string,
+  weeks = 8,
+): Promise<WeeklyTrendPoint[]> {
+  const count = Math.min(Math.max(Math.trunc(weeks) || 1, 1), 52);
+  const points: WeeklyTrendPoint[] = [];
+  for (let index = count - 1; index >= 0; index -= 1) {
+    const anchor = addDaysToDateString(endDate, -7 * index);
+    const { from, to } = weekRange(anchor);
+    points.push({
+      weekStart: from,
+      weekEnd: to,
+      presentMembers: 0,
+      sessions: 0,
+      minutes: 0,
+    });
+  }
+  const first = points[0]!;
+  const last = points[points.length - 1]!;
+  const sessions = await env.DB.prepare(
+    `SELECT student_id, local_date, entry_at, exit_at, exit_status
+     FROM attendance_sessions
+     WHERE local_date >= ? AND local_date <= ?
+       AND entry_status = 'approved'`,
+  )
+    .bind(first.weekStart, last.weekEnd)
+    .all<{
+      student_id: string;
+      local_date: string;
+      entry_at: string;
+      exit_at: string | null;
+      exit_status: string | null;
+    }>();
+
+  const aggregates = new Map(
+    points.map((point) => [
+      point.weekStart,
+      { members: new Set<string>(), sessions: 0, minutes: 0 },
+    ]),
+  );
+  for (const row of sessions.results) {
+    const aggregate = aggregates.get(weekRange(row.local_date).from);
+    if (!aggregate) continue;
+    aggregate.members.add(row.student_id);
+    aggregate.sessions += 1;
+    const minutes =
+      row.exit_status === "pending"
+        ? null
+        : minutesBetween(row.entry_at, row.exit_at);
+    if (minutes !== null) aggregate.minutes += minutes;
+  }
+
+  return points.map((point) => {
+    const aggregate = aggregates.get(point.weekStart)!;
+    return {
+      ...point,
+      presentMembers: aggregate.members.size,
+      sessions: aggregate.sessions,
+      minutes: aggregate.minutes,
+    };
+  });
 }

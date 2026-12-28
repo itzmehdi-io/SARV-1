@@ -329,6 +329,12 @@ export function PortalShell({
 
   return (
     <div className="app-shell min-h-screen bg-ink-100 lg:grid lg:grid-cols-[272px_minmax(0,1fr)]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:end-2 focus:z-tooltip focus:rounded-lg focus:bg-brand-700 focus:px-3 focus:py-2 focus:text-xs focus:font-bold focus:text-white focus:shadow-pop"
+      >
+        پرش به محتوای اصلی
+      </a>
       {navigation.state !== "idle" ? (
         <div
           role="progressbar"
@@ -447,7 +453,11 @@ export function PortalShell({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1720px] flex-1 px-4 pt-4 pb-8 sm:px-6 sm:py-6 lg:px-8">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-[1720px] flex-1 px-4 pt-4 pb-8 outline-none sm:px-6 sm:py-6 lg:px-8"
+        >
           {children}
         </main>
       </div>

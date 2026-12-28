@@ -6,7 +6,30 @@ import {
   MAX_SUPPORT_ATTACHMENTS,
 } from "~/shared/constants";
 import type { SupportAttachmentUpload } from "~/shared/types";
-import { compressImageToLimit } from "~/lib/image-compress";
+import {
+  compressImageToLimit,
+  isHeicImage,
+  isImageFile,
+} from "~/lib/image-compress";
+
+const MIME_BY_EXTENSION: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+  bmp: "image/bmp",
+  avif: "image/avif",
+  heic: "image/heic",
+  heif: "image/heif",
+  pdf: "application/pdf",
+};
+
+function mimeForFile(file: File): string {
+  if (file.type) return file.type;
+  const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+  return MIME_BY_EXTENSION[extension] ?? "application/octet-stream";
+}
 
 export type PendingSupportAttachment = {
   id: string;
@@ -64,11 +87,9 @@ export function useSupportAttachments() {
       setBusy(true);
       try {
         let next = selected;
-        if (selected.size > MAX_SUPPORT_ATTACHMENT_BYTES) {
-          const isImage =
-            selected.type.startsWith("image/") ||
-            /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(selected.name);
-          if (!isImage) {
+        const heic = isHeicImage(selected);
+        if (heic || selected.size > MAX_SUPPORT_ATTACHMENT_BYTES) {
+          if (!isImageFile(selected)) {
             setError("حجم فایل نباید بیشتر از ۵ مگابایت باشد.");
             return;
           }
@@ -78,7 +99,9 @@ export function useSupportAttachments() {
           );
           if (next.size > MAX_SUPPORT_ATTACHMENT_BYTES) {
             setError(
-              "حجم تصویر پس از فشرده‌سازی هم بیشتر از ۵ مگابایت شد. تصویر کوچک‌تری انتخاب کنید.",
+              heic
+                ? "حجم تصویر HEIC پس از تبدیل هم بیشتر از ۵ مگابایت شد. تصویر کوچک‌تری انتخاب کنید."
+                : "حجم تصویر پس از فشرده‌سازی هم بیشتر از ۵ مگابایت شد. تصویر کوچک‌تری انتخاب کنید.",
             );
             return;
           }
@@ -101,7 +124,7 @@ export function useSupportAttachments() {
           id: crypto.randomUUID(),
           name: next.name,
           size: next.size,
-          mime: next.type || "application/octet-stream",
+          mime: mimeForFile(next),
           file: next,
         };
         commit((current) => [...current, item]);

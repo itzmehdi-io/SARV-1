@@ -16,6 +16,7 @@
 #   sarv restore <file>    restore a backup archive (or a plain .db snapshot)
 #   sarv cert              renew the certificate now (and reload nginx)
 #   sarv logs [-f]         service logs
+#   sarv alert             run the health/disk/backup/TLS watchdog now
 #   sarv doctor            diagnose the usual failure modes
 #   sarv uninstall         remove service, vhost and CLI; data is kept
 #   sarv uninstall --backup  back the data up to /root, then remove everything
@@ -47,6 +48,8 @@ RENEWAL_HOOK="${CAMP_RENEWAL_HOOK:-/etc/letsencrypt/renewal-hooks/deploy/sarv.sh
 # Where `uninstall --backup` leaves its archive: outside the repo, so the
 # purge that follows cannot take the only copy of the data with it.
 BACKUP_DIR="${CAMP_BACKUP_DIR:-/root}"
+# Optional KEY=value file read by the alert cron (Telegram/webhook secrets).
+ALERT_ENV_FILE="${CAMP_ALERT_ENV_FILE:-/etc/camp-attendance-alert.env}"
 
 # ---------------------------------------------------------------- helpers ---
 
@@ -59,6 +62,19 @@ need_root() { [ "$(id -u)" -eq 0 ] || die "run as root (sudo)"; }
 # Migrations run as root, so the database, its -wal/-shm siblings and the
 # vault key come out root-owned while the service is unprivileged: without
 # this the next write fails and the site goes down on a re-run.
+# Disk, uptime, backup-age and certificate watchdog every five minutes. It
+# only logs unless ALERT_TELEGRAM_* / ALERT_WEBHOOK_URL are configured in
+# /etc/camp-attendance-alert.env (see deploy/alert.env.example).
+ensure_alert_schedule() {
+  local line="*/5 * * * * set -a; [ -f $ALERT_ENV_FILE ] && . $ALERT_ENV_FILE; set +a; cd $REPO_DIR && PORT=$PORT $NODE_BIN scripts/health-alert.ts >> $REPO_DIR/backups/alert.log 2>&1"
+  if crontab -l 2>/dev/null | grep -q 'scripts/health-alert.ts'; then
+    log "health/disk alert check already scheduled"
+  else
+    (crontab -l 2>/dev/null; echo "$line") | crontab -
+    log "health/disk alert check scheduled every 5 minutes"
+  fi
+}
+
 # A server that only backs up when someone remembers to will lose data on
 # the day it matters. Daily snapshot at 02:17, well clear of certbot's 03:17.
 ensure_backup_schedule() {
@@ -320,6 +336,7 @@ cmd_setup() {
     log "certificate installed for $domain"
   fi
   ensure_backup_schedule
+  ensure_alert_schedule
 
   log "done — open https://$domain"
 }
@@ -885,6 +902,17 @@ cmd_cert() {
   log "certificate renewal attempted and nginx reloaded"
 }
 
+cmd_alert() {
+  cd "$REPO_DIR"
+  if [ -f "$ALERT_ENV_FILE" ]; then
+    set -a
+    # shellcheck disable=SC1090
+    . "$ALERT_ENV_FILE"
+    set +a
+  fi
+  "$NODE_BIN" scripts/health-alert.ts
+}
+
 cmd_logs() {
   if [ "${1:-}" = "-f" ]; then
     journalctl -u "$UNIT" -f
@@ -962,6 +990,7 @@ case "$cmd" in
   status)  cmd_status "$@" ;;
   backup)  cmd_backup "$@" ;;
   cert)    cmd_cert "$@" ;;
+  alert)   cmd_alert "$@" ;;
   logs)    cmd_logs "$@" ;;
   doctor)   cmd_doctor "$@" ;;
   help|-h|--help) cmd_help ;;
