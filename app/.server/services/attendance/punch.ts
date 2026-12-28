@@ -6,9 +6,14 @@ import {
   zonedDateTimeToUtcIso,
 } from "~/shared/date";
 import { clockToMinutes } from "~/shared/time";
-import type { AttendanceState, PunchAction } from "~/shared/types";
+import type {
+  AdminSessionUser,
+  AttendanceState,
+  PunchAction,
+} from "~/shared/types";
 import { ACTION_ORDER, isWithinWorkHours } from "~/shared/attendance";
 import { getSettings } from "../settings";
+import { logAudit } from "../audit";
 import { loadStudentState, publishStudentRow, workDayFor } from "./common";
 
 export type PunchResult = {
@@ -16,6 +21,17 @@ export type PunchResult = {
   date: string;
   timeZone: string;
   already: boolean;
+  /**
+   * The member repeated an action that is still waiting for approval.
+   * Nothing was written; callers say «در انتظار تأیید مدیر».
+   */
+  pendingApproval?: boolean;
+  /**
+   * An admin scan approved the member's pending punch in place, keeping the
+   * original self-punched time. The scanner is definitive — same authority
+   * as the admin — so this is a registered, approved punch.
+   */
+  approvedPending?: boolean;
 };
 
 export type PunchOptions = {
@@ -27,6 +43,8 @@ export type PunchOptions = {
    * attributed to `admin` in `entry_source`.
    */
   byAdmin?: boolean;
+  /** The admin behind the scan, for audit/attribution when approving. */
+  admin?: AdminSessionUser;
 };
 
 export async function punchStudent(
@@ -93,6 +111,55 @@ export async function punchStudent(
     };
   }
 
+  // Scanner rule (Mohammad): an admin scan of a member whose self-punch is
+  // pending approves that punch on the spot, at the ORIGINAL time the
+  // member recorded — the scan time never replaces it. Entry and exit alike.
+  if (options.byAdmin && before.pendingAction === action) {
+    const slot = action === "entry1" || action === "exit1" ? 1 : 2;
+    const isEntry = action.startsWith("entry");
+    const row = await env.DB.prepare(
+      `SELECT id FROM attendance_sessions
+       WHERE student_id = ? AND local_date = ? AND slot = ?`,
+    )
+      .bind(studentId, date, slot)
+      .first<{ id: string }>();
+    if (row) {
+      const sql = isEntry
+        ? `UPDATE attendance_sessions
+           SET entry_status = 'approved', updated_by = ?, updated_at = ?
+           WHERE id = ? AND entry_status = 'pending'`
+        : `UPDATE attendance_sessions
+           SET exit_status = 'approved', updated_by = ?, updated_at = ?
+           WHERE id = ? AND exit_status = 'pending'`;
+      const result = await env.DB.prepare(sql)
+        .bind(options.admin?.adminId ?? "scanner", nowIso, row.id)
+        .run();
+      if ((result.meta?.changes ?? 0) > 0) {
+        if (options.admin) {
+          await logAudit({
+            actor: options.admin,
+            action: "attendance.approve",
+            targetType: "attendance",
+            targetId: row.id,
+            before: { action, status: "pending" },
+            after: { action, status: "approved", via: "scanner" },
+          });
+        }
+        await publishStudentRow(studentId, date);
+        return {
+          ok: true,
+          data: {
+            state: await loadStudentState(studentId, date),
+            date,
+            timeZone: settings.timezone,
+            already: false,
+            approvedPending: true,
+          },
+        };
+      }
+    }
+  }
+
   if (before.nextAction !== action) {
     if (before.pendingAction && before.pendingAction !== action) {
       return {
@@ -112,6 +179,9 @@ export async function punchStudent(
           date,
           timeZone: settings.timezone,
           already: true,
+          // Member repeating their own pending action (admin scans are
+          // handled above and approve it instead).
+          pendingApproval: before.pendingAction === action,
         },
       };
     }

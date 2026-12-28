@@ -1,6 +1,10 @@
 import type { Route } from "./+types/support.attachments.$id";
 import { getSessionUser } from "~/.server/session";
-import { getSupportAttachment } from "~/.server/services/support-attachments";
+import {
+  ALLOWED_SUPPORT_ATTACHMENT_MIMES,
+  getSupportAttachment,
+  sanitizeSupportFileName,
+} from "~/.server/services/support-attachments";
 import { base64ToBytes } from "~/.server/services/receipts";
 
 function contentDisposition(name: string): string {
@@ -27,13 +31,25 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const bytes = base64ToBytes(attachment.data);
   const body = new ArrayBuffer(bytes.byteLength);
   new Uint8Array(body).set(bytes);
+  // Rows stored before the upload allowlist can carry any claimed MIME or a
+  // bidi-spoofed name; they still download, but never served back verbatim.
+  const mime = (ALLOWED_SUPPORT_ATTACHMENT_MIMES as readonly string[]).includes(
+    attachment.mime,
+  )
+    ? attachment.mime
+    : "application/octet-stream";
   return new Response(body, {
     headers: {
-      "Content-Type": attachment.mime || "application/octet-stream",
+      "Content-Type": mime,
       "Content-Length": String(bytes.byteLength),
-      "Content-Disposition": contentDisposition(attachment.name),
+      "Content-Disposition": contentDisposition(
+        sanitizeSupportFileName(attachment.name),
+      ),
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
+      // Even if a browser renders the download inline, it gets an opaque
+      // origin with no script execution.
+      "Content-Security-Policy": "sandbox",
     },
   });
 }

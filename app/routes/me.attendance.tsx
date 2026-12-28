@@ -79,7 +79,10 @@ export async function action({ request }: Route.ActionArgs) {
     date: result.data.date,
     timeZone: result.data.timeZone,
     already: result.data.already,
-    message: result.data.already
+    pendingApproval: Boolean(result.data.pendingApproval),
+    message: result.data.pendingApproval
+      ? "در انتظار تأیید مدیر"
+      : result.data.already
       ? "این عمل قبلاً ثبت شده است."
       : result.data.state.pendingAction
         ? `${ACTION_LABELS[parsed.data.action as PunchAction]} ثبت شد و در انتظار تایید مدیر است.`
@@ -335,7 +338,10 @@ export default function StudentAttendance({
         <div className="rounded-2xl border border-ink-200 bg-card p-3.5 shadow-card sm:p-4">
           <div className="flex items-center gap-2.5">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cypress-50 text-cypress-700 ring-1 ring-inset ring-cypress-100">
-              <Icon name="check-circle" className="h-[1.125rem] w-[1.125rem]" />
+                <Icon
+                  name="check-circle"
+                  className="h-[1.125rem] w-[1.125rem]"
+                />
             </span>
             <div>
               <p className="text-sm font-extrabold text-ink-900">ثبت ورود</p>

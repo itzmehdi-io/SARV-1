@@ -41,6 +41,13 @@ type PunchRow = {
   exit_status: string | null;
 };
 
+/**
+ * Pending punches up to and including `date` (callers pass today). The bound
+ * is `<=`, not `=`: a punch nobody reviewed on its own day must stay in the
+ * admin's list, badge and counts the next morning instead of vanishing —
+ * approving it late is what puts its minutes back into the reports.
+ * Oldest first, so a backlog is cleared in the order it was created.
+ */
 export async function listPendingPunches(
   date: string,
 ): Promise<PendingPunch[]> {
@@ -50,9 +57,9 @@ export async function listPendingPunches(
             s.first_name, s.last_name, s.seat_no
      FROM attendance_sessions a
      JOIN students s ON s.id = a.student_id
-     WHERE a.local_date = ?
+     WHERE a.local_date <= ?
        AND (a.entry_status = 'pending' OR a.exit_status = 'pending')
-     ORDER BY a.updated_at, s.name_sort_key, s.seat_no, a.slot`,
+     ORDER BY a.local_date, a.updated_at, s.name_sort_key, s.seat_no, a.slot`,
   )
     .bind(date)
     .all<PendingRow>();
@@ -78,10 +85,11 @@ export async function listPendingPunches(
   });
 }
 
+/** Same `<= date` window as {@link listPendingPunches}, so badge == list. */
 export async function getPendingPunchCount(date: string): Promise<number> {
   const row = await env.DB.prepare(
     `SELECT COUNT(*) AS total FROM attendance_sessions
-     WHERE local_date = ? AND (entry_status = 'pending' OR exit_status = 'pending')`,
+     WHERE local_date <= ? AND (entry_status = 'pending' OR exit_status = 'pending')`,
   )
     .bind(date)
     .first<{ total: number }>();

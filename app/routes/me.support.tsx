@@ -1,4 +1,5 @@
 import type { Route } from "./+types/me.support";
+import { useNavigate } from "react-router";
 import {
   fail,
   mutationGuard,
@@ -16,14 +17,42 @@ import {
 import { PageHeader } from "~/components/ui";
 import { SupportDesk } from "~/components/SupportDesk";
 
+const PAGE_SIZE = 20;
+
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireStudent(request);
-  const { listTicketsForStudent } = await import(
-    "~/.server/services/support-tickets"
-  );
-  const tickets = await listTicketsForStudent(user.studentId);
+  const {
+    listTicketsPageForStudent,
+    countOpenTicketsForStudent,
+    getSupportTicketById,
+  } = await import("~/.server/services/support-tickets");
+  const url = new URL(request.url);
+  const requestedPage = Math.floor(Number(url.searchParams.get("page") ?? 1));
+  const q = (url.searchParams.get("q") ?? "").slice(0, 120);
+  const [result, openTotal] = await Promise.all([
+    listTicketsPageForStudent(user.studentId, {
+      page:
+        Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1,
+      pageSize: PAGE_SIZE,
+      q,
+    }),
+    countOpenTicketsForStudent(user.studentId),
+  ]);
+  // Notification deep links (?ticket=<id>) open their ticket even when it
+  // falls outside the page/search being shown.
+  const ticketParam = url.searchParams.get("ticket");
+  let tickets = result.tickets;
+  if (ticketParam && !tickets.some((ticket) => ticket.id === ticketParam)) {
+    const linked = await getSupportTicketById(ticketParam, user.studentId);
+    if (linked) tickets = [linked, ...tickets];
+  }
   return {
     tickets,
+    page: result.page,
+    pages: result.pages,
+    total: result.total,
+    openTotal,
+    q,
   };
 }
 
@@ -108,14 +137,33 @@ export function meta() {
 }
 
 export default function MemberSupport({ loaderData }: Route.ComponentProps) {
-  const { tickets } = loaderData;
+  const { tickets, page, pages, total, openTotal, q } = loaderData;
+  const navigate = useNavigate();
+  const go = (next: { page?: number; q?: string }) => {
+    const params = new URLSearchParams();
+    const nextQ = next.q ?? q;
+    if (nextQ) params.set("q", nextQ);
+    if ((next.page ?? 1) > 1) params.set("page", String(next.page));
+    const query = params.toString();
+    navigate(query ? `/me/support?${query}` : "/me/support");
+  };
   return (
     <div>
       <PageHeader
         title="تیکت پشتیبانی"
         description="ارسال و پیگیری درخواست‌های پشتیبانی"
       />
-      <SupportDesk tickets={tickets} role="student" />
+      <SupportDesk
+        tickets={tickets}
+        role="student"
+        openTotal={openTotal}
+        page={page}
+        pages={pages}
+        total={total}
+        onPageChange={(next) => go({ page: next })}
+        searchQuery={q}
+        onSearchChange={(next) => go({ q: next, page: 1 })}
+      />
     </div>
   );
 }

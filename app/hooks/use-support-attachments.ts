@@ -61,6 +61,22 @@ export function useSupportAttachments() {
         return;
       }
 
+      // Mirror of the server allowlist (images/PDF/text) so the member hears
+      // about a rejected type before uploading it; the server re-checks the
+      // actual bytes regardless.
+      const allowedType =
+        /^(image\/(jpeg|png|webp|gif|bmp|avif|heic|heif)|application\/pdf|text\/plain)$/.test(
+          selected.type,
+        ) ||
+        (!selected.type &&
+          /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif|pdf|txt)$/i.test(
+            selected.name,
+          ));
+      if (!allowedType) {
+        setError("فقط تصویر، PDF یا فایل متنی قابل ارسال است.");
+        return;
+      }
+
       setBusy(true);
       try {
         let next = selected;

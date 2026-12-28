@@ -71,7 +71,11 @@ type ScanBody = {
   action?: unknown;
 };
 
-export async function action({ request }: { request: Request }): Promise<Response> {
+export async function action({
+  request,
+}: {
+  request: Request;
+}): Promise<Response> {
   if (request.method !== "POST") {
     return json({ ok: false, error: "متد نامعتبر است." }, 405);
   }
@@ -104,19 +108,14 @@ export async function action({ request }: { request: Request }): Promise<Respons
     return json({ ok: false, error: "درخواست نامعتبر است." }, 400);
   }
 
-  const token = tokenFromScan(
-    typeof body.token === "string" ? body.token : "",
-  );
+  const token = tokenFromScan(typeof body.token === "string" ? body.token : "");
   if (!TOKEN_RE.test(token)) {
     return json({ ok: false, error: "کارت خوانده نشد یا نامعتبر است." }, 400);
   }
 
   const student = await getStudentByCardToken(token);
   if (!student) {
-    return json(
-      { ok: false, error: "کارت پیدا نشد یا عضو غیرفعال است." },
-      404,
-    );
+    return json({ ok: false, error: "کارت پیدا نشد یا عضو غیرفعال است." }, 404);
   }
 
   const settings = await getSettings();
@@ -130,11 +129,16 @@ export async function action({ request }: { request: Request }): Promise<Respons
       state,
       date,
       timeZone: settings.timezone,
-      nextAction: state.nextAction,
-      nextLabel: nextActionLabel(state.nextAction),
+      // A pending self-punch is scannable: the scan approves it at its
+      // original time (scanner = admin), so offer that action as next.
+      nextAction: state.nextAction ?? state.pendingAction,
+      nextLabel: nextActionLabel(state.nextAction ?? state.pendingAction),
+      pendingAction: state.pendingAction,
+      pendingApproval: Boolean(state.pendingAction),
       pendingLabel: state.pendingAction
         ? ACTION_LABELS[state.pendingAction]
         : null,
+      message: state.pendingAction ? "در انتظار تأیید مدیر" : null,
     });
   }
 
@@ -150,17 +154,23 @@ export async function action({ request }: { request: Request }): Promise<Respons
       student.id,
       parsed.data.action as PunchAction,
       "",
-      { byAdmin: true },
+      { byAdmin: true, admin },
     );
 
     if (!result.ok) {
       return json(
-        { ok: false, error: result.error, state: result.state, date: result.date },
+        {
+          ok: false,
+          error: result.error,
+          state: result.state,
+          date: result.date,
+        },
         409,
       );
     }
 
     const action = parsed.data.action as PunchAction;
+    const approvedPending = Boolean(result.data.approvedPending);
     return json({
       ok: true,
       student,
@@ -168,9 +178,17 @@ export async function action({ request }: { request: Request }): Promise<Respons
       date: result.data.date,
       timeZone: result.data.timeZone,
       already: result.data.already,
+      approvedPending,
+      status: approvedPending
+        ? "approved_pending"
+        : result.data.already
+          ? "already"
+          : "recorded",
+      // Scanning a pending punch approves it at the member's original
+      // time; report it as registered, because it now is.
       message: result.data.already
         ? "این عمل قبلاً ثبت شده است."
-        : `${ACTION_LABELS[action]} ثبت شد.`,
+        : `${ACTION_LABELS[action]} ثبت و تایید شد.`,
     });
   }
 

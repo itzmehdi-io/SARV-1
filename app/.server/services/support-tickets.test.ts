@@ -12,6 +12,9 @@ let env: typeof import("../env").env;
 let createTicket: typeof import("./support-tickets").createTicket;
 let listTicketsForStudent: typeof import("./support-tickets").listTicketsForStudent;
 let listTicketsForAdmin: typeof import("./support-tickets").listTicketsForAdmin;
+let listTicketsPageForStudent: typeof import("./support-tickets").listTicketsPageForStudent;
+let listTicketsPageForAdmin: typeof import("./support-tickets").listTicketsPageForAdmin;
+let getSupportTicketById: typeof import("./support-tickets").getSupportTicketById;
 let countOpenTickets: typeof import("./support-tickets").countOpenTickets;
 let countWaitingTicketsForStudent: typeof import("./support-tickets").countWaitingTicketsForStudent;
 let markTicketAsRead: typeof import("./support-tickets").markTicketAsRead;
@@ -76,6 +79,9 @@ beforeAll(async () => {
     createTicket,
     listTicketsForStudent,
     listTicketsForAdmin,
+    listTicketsPageForStudent,
+    listTicketsPageForAdmin,
+    getSupportTicketById,
     countOpenTickets,
     countWaitingTicketsForStudent,
     markTicketAsRead,
@@ -354,7 +360,9 @@ describe("support tickets", () => {
     };
 
     const data = btoa("small");
-    const reply = (attachments: { name: string; mime: string; data: string }[]) =>
+    const reply = (
+      attachments: { name: string; mime: string; data: string }[],
+    ) =>
       replyToTicket({
         ticketId,
         body: "",
@@ -364,14 +372,18 @@ describe("support tickets", () => {
 
     // one byte under: the incoming file still fits
     await seed(MAX_MEMBER_ATTACHMENT_BYTES - 8);
-    expect(await reply([{ name: "ok.txt", mime: "text/plain", data }])).toEqual({
+    expect(await reply([{ name: "ok.txt", mime: "text/plain", data }])).toEqual(
+      {
       ok: true,
-    });
+      },
+    );
 
     // exactly at the cap: another upload must be refused, with a message
     // the caller can render rather than a thrown 500
     await seed(MAX_MEMBER_ATTACHMENT_BYTES);
-    const refused = await reply([{ name: "more.txt", mime: "text/plain", data }]);
+    const refused = await reply([
+      { name: "more.txt", mime: "text/plain", data },
+    ]);
     expect(refused.ok).toBe(false);
     expect(refused.ok === false && refused.error).toContain("سهمیه");
   });
@@ -522,8 +534,9 @@ describe("support tickets", () => {
       ],
       student: student(studentId),
     });
-    const attachmentId = (await listTicketsForStudent(studentId))[0].messages
-      .flatMap((message) => message.attachments)[0]?.id;
+    const attachmentId = (
+      await listTicketsForStudent(studentId)
+    )[0].messages.flatMap((message) => message.attachments)[0]?.id;
     expect(attachmentId).toBeTruthy();
 
     const openResult = await deleteTicket({ ticketId, admin });
@@ -572,5 +585,72 @@ describe("support tickets", () => {
       .bind(ticketId)
       .first<{ count: number }>();
     expect(Number(oldAudits?.count ?? 0)).toBeGreaterThan(0);
+  });
+});
+
+describe("support ticket pagination", () => {
+  it("pages past the old 50/100 caps so old tickets stay reachable", async () => {
+    const studentId = await makeStudent();
+    const ids: string[] = [];
+    for (let i = 0; i < 25; i += 1) {
+      const id = await createTicket({
+        student: student(studentId),
+        subject: `تیکت شماره ${i}`,
+        body: "متن",
+        ip: "127.0.0.1",
+      });
+      ids.push(id);
+      // Distinct, increasing update times: ticket 0 is the oldest.
+      await env.DB.prepare(
+        "UPDATE support_tickets SET updated_at = ?, created_at = ? WHERE id = ?",
+      )
+        .bind(
+          new Date(Date.UTC(2026, 11, 1, 0, i)).toISOString(),
+          new Date(Date.UTC(2026, 11, 1, 0, i)).toISOString(),
+          id,
+        )
+        .run();
+    }
+
+    const page1 = await listTicketsPageForStudent(studentId, {
+      page: 1,
+      pageSize: 20,
+    });
+    expect(page1.total).toBe(25);
+    expect(page1.pages).toBe(2);
+    expect(page1.tickets).toHaveLength(20);
+    expect(page1.tickets[0].id).toBe(ids[24]);
+
+    const page2 = await listTicketsPageForStudent(studentId, {
+      page: 2,
+      pageSize: 20,
+    });
+    expect(page2.tickets).toHaveLength(5);
+    // The oldest ticket — the one the old LIMIT silently dropped — is here.
+    expect(page2.tickets.map((ticket) => ticket.id)).toContain(ids[0]);
+
+    // Out-of-range pages clamp to the last page instead of going empty.
+    const clamped = await listTicketsPageForStudent(studentId, {
+      page: 99,
+      pageSize: 20,
+    });
+    expect(clamped.page).toBe(2);
+
+    const adminPage = await listTicketsPageForAdmin({
+      page: 2,
+      pageSize: 20,
+      q: "تیکت شماره",
+    });
+    expect(adminPage.total).toBeGreaterThanOrEqual(25);
+    expect(adminPage.tickets.length).toBeGreaterThan(0);
+
+    // Search finds a specific old ticket directly.
+    const found = await listTicketsPageForAdmin({ q: "تیکت شماره 0" });
+    expect(found.tickets.some((ticket) => ticket.id === ids[0])).toBe(true);
+
+    // Deep-link lookup: owner gets it, another member does not.
+    expect((await getSupportTicketById(ids[0], studentId))?.id).toBe(ids[0]);
+    expect(await getSupportTicketById(ids[0], "someone-else")).toBeNull();
+    expect((await getSupportTicketById(ids[0]))?.id).toBe(ids[0]);
   });
 });
