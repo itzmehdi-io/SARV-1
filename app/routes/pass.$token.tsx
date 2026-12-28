@@ -337,7 +337,7 @@ function PassDenied({
               <Icon name="lock" className="h-5 w-5" />
             </span>
             <div className="min-w-0">
-              <p className="text-base font-black leading-6">{title}</p>
+              <h1 className="text-base font-black leading-6">{title}</h1>
               <p className="mt-0.5 text-[0.625rem] font-semibold text-danger-100">
                 صفحه ثبت سریع هر عضو اختصاصی است
               </p>

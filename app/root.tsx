@@ -1,7 +1,7 @@
 import "@fontsource-variable/vazirmatn/index.css";
+import { useEffect } from "react";
 import {
   isRouteErrorResponse,
-  Link,
   Links,
   Meta,
   Outlet,
@@ -11,19 +11,28 @@ import {
 
 import type { Route } from "./+types/root";
 import { SITE_NAME } from "./shared/constants";
+import { NotFoundPage } from "./components/not-found-page";
+import { LinkButton } from "./components/ui";
 import "./app.css";
 
 export const links: Route.LinksFunction = () => [
   { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
-  { rel: "apple-touch-icon", href: "/brand/sarv-logo-white.png" },
+  {
+    rel: "icon",
+    href: "/icons/icon-192.png",
+    type: "image/png",
+    sizes: "192x192",
+  },
+  {
+    rel: "apple-touch-icon",
+    href: "/icons/apple-touch-icon.png",
+    sizes: "180x180",
+  },
+  { rel: "manifest", href: "/manifest.webmanifest" },
 ];
 
 export const meta: Route.MetaFunction = () => [
   { title: "سرو | سامانه هوشمند حضور و غیاب" },
-  {
-    name: "description",
-    content: SITE_NAME,
-  },
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -37,10 +46,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
         />
         <meta name="theme-color" content="#0b2d5b" />
         <meta name="color-scheme" content="light" />
-        <meta
-          name="description"
-          content={SITE_NAME}
-        />
+        <meta name="application-name" content="سرو" />
+        <meta name="apple-mobile-web-app-title" content="سرو" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+        <meta name="description" content={SITE_NAME} />
         <script src="/theme-init.js" />
         <Meta />
         <Links />
@@ -61,20 +72,49 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
+  // Register the app-shell service worker in production builds only, after
+  // the page has loaded so it never competes with first paint. Development
+  // keeps no service worker so hot reload and dev assets are never stale.
+  useEffect(() => {
+    if (!import.meta.env.PROD) return;
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+      return;
+    }
+    let cancelled = false;
+    const register = () => {
+      if (cancelled) return;
+      navigator.serviceWorker
+        .register("/sw.js", { scope: "/" })
+        .catch(() => {
+          // Registration can be unavailable (private mode, blocked storage);
+          // the app continues to work online without it.
+        });
+    };
+    if (document.readyState === "complete") {
+      register();
+    } else {
+      window.addEventListener("load", register, { once: true });
+    }
+    return () => {
+      cancelled = true;
+      window.removeEventListener("load", register);
+    };
+  }, []);
   return <Outlet />;
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  if (isRouteErrorResponse(error) && error.status === 404) {
+    return <NotFoundPage />;
+  }
+
   let title = "خطایی رخ داد";
   let message = "مشکلی در بارگذاری صفحه پیش آمد. لطفاً دوباره تلاش کنید.";
   let status = 500;
 
   if (isRouteErrorResponse(error)) {
     status = error.status;
-    if (error.status === 404) {
-      title = "صفحه پیدا نشد";
-      message = "آدرسی که وارد کرده‌اید وجود ندارد یا جابه‌جا شده است.";
-    } else if (error.status === 401 || error.status === 403) {
+    if (error.status === 401 || error.status === 403) {
       title = "دسترسی غیرمجاز";
       message = "شما اجازه مشاهده این بخش را ندارید.";
     } else if (error.status === 400) {
@@ -106,25 +146,9 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
           {title}
         </h1>
         <p className="mt-3 text-sm leading-7 text-ink-500">{message}</p>
-        <Link
-          to="/"
-          aria-label="بازگشت به صفحه اصلی"
-          title="بازگشت به صفحه اصلی"
-          className="mt-6 inline-flex h-11 w-11 items-center justify-center rounded-[10px] bg-brand-700 text-white transition-colors hover:bg-brand-800"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="h-4 w-4"
-            aria-hidden="true"
-          >
-            <path d="M4 12h16M9.5 6.5 4 12l5.5 5.5" />
-          </svg>
-        </Link>
+        <LinkButton to="/" icon="home" className="mt-6">
+          بازگشت به صفحه اصلی
+        </LinkButton>
       </div>
     </main>
   );

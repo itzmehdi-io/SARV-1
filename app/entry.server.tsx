@@ -27,8 +27,8 @@ installLiveBridge();
  * `style-src` keeps `'unsafe-inline'`: React sets `style` attributes directly,
  * and Tailwind ships as a real stylesheet, so there is nothing to gain there.
  */
-function contentSecurityPolicy(nonce: string): string {
-  return [
+function contentSecurityPolicy(nonce: string, isHttps: boolean): string {
+  const directives = [
     "default-src 'self'",
     "base-uri 'self'",
     "object-src 'none'",
@@ -38,9 +38,16 @@ function contentSecurityPolicy(nonce: string): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
-    "connect-src 'self'",
-    "upgrade-insecure-requests",
-  ].join("; ");
+    // blob: is needed to decode locally selected image files (HEIC fallback)
+    // and export/download blobs without sending them to another origin.
+    "connect-src 'self' blob:",
+  ];
+  // Only secure pages should ask the browser to upgrade subresources. On a
+  // plain-HTTP dev/LAN origin (e.g. http://192.168.x.x:5173) this directive
+  // rewrites every stylesheet/script/font request to https:// and the page
+  // renders unstyled because the dev server only speaks HTTP.
+  if (isHttps) directives.push("upgrade-insecure-requests");
+  return directives.join("; ");
 }
 
 const SCRIPT_OPEN = "<script";
@@ -161,7 +168,10 @@ export default async function handleRequest(
   }
 
   responseHeaders.set("Content-Type", "text/html; charset=utf-8");
-  responseHeaders.set("Content-Security-Policy", contentSecurityPolicy(nonce));
+  responseHeaders.set(
+    "Content-Security-Policy",
+    contentSecurityPolicy(nonce, request.url.startsWith("https://")),
+  );
   return new Response(stampNonce(body, nonce), {
     headers: responseHeaders,
     status: responseStatusCode,

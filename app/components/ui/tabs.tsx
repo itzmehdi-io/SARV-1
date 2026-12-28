@@ -8,6 +8,9 @@ type Ctx = {
   setValue: (v: string) => void;
   variant: "segmented" | "underline";
   id: string;
+  /** Panel values mounted through `TabsContent`; only those get aria-controls. */
+  panels: ReadonlySet<string>;
+  registerPanel: (value: string) => void;
 };
 const TabsCtx = React.createContext<Ctx | null>(null);
 
@@ -32,13 +35,26 @@ export function Tabs({
 }: TabsProps) {
   const [internal, setInternal] = React.useState(defaultValue);
   const id = React.useId();
+  const [panels, setPanels] = React.useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const registerPanel = React.useCallback((panelValue: string) => {
+    setPanels((previous) => {
+      if (previous.has(panelValue)) return previous;
+      const next = new Set(previous);
+      next.add(panelValue);
+      return next;
+    });
+  }, []);
   const v = value ?? internal;
   const setValue = (next: string) => {
     if (value === undefined) setInternal(next);
     onValueChange?.(next);
   };
   return (
-    <TabsCtx.Provider value={{ value: v, setValue, variant, id }}>
+    <TabsCtx.Provider
+      value={{ value: v, setValue, variant, id, panels, registerPanel }}
+    >
       <div className={className}>{children}</div>
     </TabsCtx.Provider>
   );
@@ -143,7 +159,9 @@ export function TabsTrigger({
       disabled={disabled}
       id={`${ctx.id}-tab-${value}`}
       aria-selected={active}
-      aria-controls={`${ctx.id}-panel-${value}`}
+      aria-controls={
+        ctx.panels.has(value) ? `${ctx.id}-panel-${value}` : undefined
+      }
       tabIndex={active ? 0 : -1}
       onClick={() => ctx.setValue(value)}
       className={cn(
@@ -179,6 +197,10 @@ export function TabsContent({
   children: React.ReactNode;
 }) {
   const ctx = React.useContext(TabsCtx)!;
+  const { registerPanel } = ctx;
+  React.useEffect(() => {
+    registerPanel(value);
+  }, [registerPanel, value]);
   if (ctx.value !== value) return null;
   return (
     <div

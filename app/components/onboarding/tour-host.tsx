@@ -32,6 +32,11 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
 }
 
+/** Height cap for the mobile tooltip sheet; enough for the full step body. */
+function mobileTipMaxHeight(viewportHeight: number) {
+  return Math.max(120, Math.min(480, viewportHeight - 24));
+}
+
 export function TourHost({
   steps,
   index,
@@ -128,10 +133,21 @@ export function TourHost({
       if (revealedSection) return;
       const hiddenNode = document.querySelector<HTMLElement>(selector);
       const holder = hiddenNode?.closest<HTMLElement>("[data-mobile-section]");
-      if (!holder || !hiddenNode?.id) return;
-      const opener = document.querySelector<HTMLButtonElement>(
-        `button[aria-controls="${hiddenNode.id}"]`,
-      );
+      if (!holder) return;
+      const section = holder.dataset.mobileSection;
+      // Prefer the target's own id; fall back to the section id convention so
+      // a target that only carries data-tour-id can still be revealed.
+      const opener =
+        (hiddenNode?.id
+          ? document.querySelector<HTMLButtonElement>(
+              `button[aria-controls="${CSS.escape(hiddenNode.id)}"]`,
+            )
+          : null) ??
+        (section
+          ? document.querySelector<HTMLButtonElement>(
+              `button[aria-controls="settings-${CSS.escape(section)}"]`,
+            )
+          : null);
       if (!opener) return;
       revealedSection = true;
       opener.click();
@@ -238,35 +254,54 @@ export function TourHost({
     };
 
     // On phones the tooltip is a compact sheet placed in whichever free band
-    // (above or below the spotlight) is larger, with its own internal scroll.
-    // This keeps the navigation buttons visible even on very short screens.
+    // (above or below the spotlight) can hold it, with its own internal
+    // scroll. When the target is taller than the free space (e.g. the work
+    // hours table or a full card), the sheet docks to the viewport edge that
+    // leaves the most of the target visible instead of shrinking until its
+    // content is clipped.
     if (viewport.width < 640) {
       const margin = 12;
       const gap = 10;
-      const spaceBelow =
-        viewport.height - (hole.top + hole.height) - gap - margin;
+      const maxHeight = mobileTipMaxHeight(viewport.height);
+      const tipHeight = Math.min(tipEl.offsetHeight, maxHeight);
+      const holeBottom = hole.top + hole.height;
+      const spaceBelow = viewport.height - holeBottom - gap - margin;
       const spaceAbove = hole.top - gap - margin;
+      const fitsAbove = spaceAbove >= tipHeight;
+      const fitsBelow = spaceBelow >= tipHeight;
       let placement: "top" | "bottom";
-      if (step.placement === "top" && spaceAbove >= 140) placement = "top";
-      else if (step.placement === "bottom" && spaceBelow >= 140)
-        placement = "bottom";
-      else placement = spaceBelow >= spaceAbove ? "bottom" : "top";
-      const available = placement === "bottom" ? spaceBelow : spaceAbove;
-      const maxHeight = Math.max(
-        140,
-        Math.min(available, viewport.height - margin * 2),
-      );
-      let top: number;
-      if (placement === "bottom") {
-        top = hole.top + hole.height + gap;
-        top = Math.min(top, viewport.height - margin - maxHeight);
-        top = Math.max(margin, top);
-      } else {
-        top = hole.top - gap - maxHeight;
-        top = Math.max(margin, top);
+      if (step.placement === "top" && fitsAbove) placement = "top";
+      else if (step.placement === "bottom" && fitsBelow) placement = "bottom";
+      else if (fitsAbove && fitsBelow)
+        placement = spaceBelow >= spaceAbove ? "bottom" : "top";
+      else if (fitsAbove) placement = "top";
+      else if (fitsBelow) placement = "bottom";
+      else {
+        // Neither band fits: dock to the edge that covers less of the target.
+        const visibleIfTop = Math.max(
+          0,
+          Math.min(holeBottom, viewport.height - margin) -
+            Math.max(hole.top, margin + tipHeight),
+        );
+        const visibleIfBottom = Math.max(
+          0,
+          Math.min(holeBottom, viewport.height - margin - tipHeight) -
+            Math.max(hole.top, margin),
+        );
+        placement = visibleIfBottom >= visibleIfTop ? "bottom" : "top";
       }
+      const anchoredTop = fitsAbove || (!fitsBelow && placement === "top");
+      const top = anchoredTop
+        ? fitsAbove
+          ? hole.top - gap - tipHeight
+          : margin
+        : fitsBelow
+          ? holeBottom + gap
+          : viewport.height - margin - tipHeight;
       setTip({
-        top: Math.round(top),
+        top: Math.round(
+          clamp(top, margin, Math.max(margin, viewport.height - margin - tipHeight)),
+        ),
         left: margin,
         placement,
         arrowX: 0,
@@ -429,7 +464,7 @@ export function TourHost({
   const tipStyle: CSSProperties = isMobile
     ? {
         top: tip ? tip.top : -9999,
-        maxHeight: tip?.maxHeight,
+        maxHeight: mobileTipMaxHeight(viewport.height),
         opacity: tip ? 1 : 0,
       }
     : {

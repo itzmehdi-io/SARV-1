@@ -50,8 +50,21 @@ export function Field({
   const hintId = `${controlId}-hint`;
   const describedBy = error ? errorId : hint ? hintId : undefined;
 
+  const childType = hasControl
+    ? (children as ReactElement<unknown>).type
+    : undefined;
+  // Wrappers such as `<div className="relative"><Input id="…" /></div>` are
+  // not labelable: cloning `id` onto them duplicates the nested control's id
+  // and points the label at a plain div. Only patch direct form controls and
+  // components, which forward `id` to the element they render.
+  const isWrapper =
+    typeof childType === "string" &&
+    childType !== "input" &&
+    childType !== "select" &&
+    childType !== "textarea";
+
   let control = children;
-  if (hasControl && childProps) {
+  if (hasControl && childProps && !isWrapper) {
     const patch: Record<string, unknown> = {};
     if (!existingId) patch.id = controlId;
     if (describedBy) {

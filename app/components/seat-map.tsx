@@ -178,7 +178,15 @@ export function SeatMapGrid({
   }, [highlightSeat, hall]);
 
   return (
-    <div ref={wrapRef} className="overflow-x-auto">
+    <div
+      ref={wrapRef}
+      // A wide hall scrolls horizontally; keyboard users need a focus stop on
+      // the scroll container itself to pan it with the arrow keys.
+      role={printMode ? undefined : "region"}
+      aria-label={printMode ? undefined : `پیمایش ${ariaLabel}`}
+      tabIndex={printMode ? undefined : 0}
+      className="overflow-x-auto rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+    >
       <div
         role="group"
         aria-label={ariaLabel}

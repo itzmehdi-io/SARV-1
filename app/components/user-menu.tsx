@@ -147,9 +147,13 @@ export function UserMenu({
             : "border-ink-200 bg-card text-ink-700 hover:border-ink-300 hover:bg-ink-50",
         )}
       >
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-brand-700 text-[0.6875rem] font-bold text-white">
-          {initials}
-        </span>
+        {/* Initials are drawn by CSS so the visible label only contains the
+            account name (which the accessible name includes). */}
+        <span
+          aria-hidden="true"
+          data-initials={initials}
+          className="user-initials flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-brand-700 text-[0.6875rem] font-bold text-white"
+        />
         <span className="hidden truncate min-[400px]:block">{name}</span>
         <Icon
           name="chevron-down"

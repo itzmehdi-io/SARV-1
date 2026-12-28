@@ -28,7 +28,12 @@ import {
   paymentSchema,
   studentUpdateSchema,
 } from "~/shared/schemas";
-import { formatJalali, localTimeString, todayLocalDate } from "~/shared/date";
+import {
+  formatClockFa,
+  formatJalali,
+  localTimeString,
+  todayLocalDate,
+} from "~/shared/date";
 import {
   renewalDefaultMembershipEnd,
   membershipEndText,
@@ -473,7 +478,10 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
       <div>
         <MobileStatTable
           items={[
-            { label: "وضعیت حضور امروز", value: stateText(todayState) },
+            {
+              label: "وضعیت حضور امروز",
+              value: stateText(todayState, settings.timezone),
+            },
             { label: "آخرین پرداخت", value: lastPaymentValue },
             {
               label: "مجموع روزهای حضور",
@@ -490,7 +498,16 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
           ]}
         />
         <div className="hidden auto-rows-fr grid-cols-2 gap-2.5 sm:grid xl:grid-cols-5">
-          <Stat label="وضعیت حضور امروز" value={<span className="text-base">{stateText(todayState)}</span>} icon="clock" tone="brand" />
+          <Stat
+            label="وضعیت حضور امروز"
+            value={
+              <span className="text-base">
+                {stateText(todayState, settings.timezone)}
+              </span>
+            }
+            icon="clock"
+            tone="brand"
+          />
           <Stat
             label="آخرین پرداخت"
             value={lastPaymentValue}
@@ -691,13 +708,32 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
         ) : (
           <ul className="divide-y divide-ink-100">
             {history.slice(0, 6).map((row) => (
-              <li key={row.id} className="flex items-center justify-between gap-2 px-3.5 py-2">
-                <div>
+              <li
+                key={row.id}
+                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3.5 py-2"
+              >
+                <div className="min-w-0">
                   <p className="text-[0.6875rem] font-bold text-ink-800">
                     {formatJalali(row.localDate, "weekday")}
                   </p>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.625rem] text-ink-500">
+                    <span>
+                      ورود{" "}
+                      <span className="font-bold text-ink-700 tabular">
+                        {formatClockFa(row.entryAt, settings.timezone)}
+                      </span>
+                    </span>
+                    <span>
+                      خروج{" "}
+                      <span className="font-bold text-ink-700 tabular">
+                        {formatClockFa(row.exitAt, settings.timezone)}
+                      </span>
+                    </span>
+                  </p>
                 </div>
-                <span className="text-[0.625rem] text-ink-500">{formatDurationFa(row.minutes)}</span>
+                <span className="shrink-0 text-[0.625rem] text-ink-500">
+                  {formatDurationFa(row.minutes)}
+                </span>
               </li>
             ))}
           </ul>
@@ -1015,10 +1051,23 @@ export default function StudentDetail({ loaderData, actionData }: Route.Componen
   );
 }
 
-function stateText(state: ReturnType<typeof buildState>): string {
+function stateText(
+  state: ReturnType<typeof buildState>,
+  timeZone: string,
+): string {
+  if (state.pendingAction) return "در انتظار تایید";
   if (!state.entry1) return "ثبت نشده";
   if (state.completed) return "تکمیل شده";
-  return "ناقص";
+  // An incomplete day shows the last recorded punch (entry or exit) with its
+  // clock time instead of a bare «ناقص».
+  const last = state.exit2
+    ? { label: "خروج", at: state.exit2 }
+    : state.entry2
+      ? { label: "ورود", at: state.entry2 }
+      : state.exit1
+        ? { label: "خروج", at: state.exit1 }
+        : { label: "ورود", at: state.entry1 };
+  return `${last.label} ${formatClockFa(last.at, timeZone)}`;
 }
 
 function AddPaymentModal({

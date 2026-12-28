@@ -2053,7 +2053,8 @@ function CleanupSection({
 
   return (
     <Card
-      className="mt-4 overflow-hidden border-danger-200"
+      id="settings-cleanup"
+      className="mt-4 scroll-mt-24 overflow-hidden border-danger-200"
       data-tour-id="settings-cleanup"
     >
       <CardHeader
@@ -2102,7 +2103,7 @@ function CleanupSection({
                   {toPersianDigits(counts[item.key])}
                 </span>
               </span>
-              <span className="mt-1 block text-[0.625rem] leading-5 text-ink-500">
+              <span className="mt-1 block text-[0.625rem] leading-5 text-ink-600">
                 {item.description}
               </span>
             </button>

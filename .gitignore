@@ -12,6 +12,11 @@ data
 worker-configuration.d.ts
 *.tsbuildinfo
 
+# Playwright browser tests: throwaway database, traces and reports
+e2e/.tmp
+test-results
+playwright-report
+
 # Android scanner build output
 .gradle
 local.properties

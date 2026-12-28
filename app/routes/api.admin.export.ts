@@ -1,5 +1,6 @@
 import { requireApiAdmin } from "~/.server/guards";
 import {
+  getAbsentees,
   getAttendanceRange,
   getDailyReport,
   getPaymentsRange,
@@ -130,6 +131,32 @@ export async function loader({ request }: { request: Request }) {
       ],
     };
     filename = `payments-${from}_${to}.xlsx`;
+  } else if (tab === "absentees") {
+    const rows = await getAbsentees(date);
+    sheet = {
+      name: "غایبان",
+      title: "گزارش غایبان",
+      subtitle: `تاریخ گزارش: ${formatJalali(date, "weekday")} — ${preparedLabel}`,
+      columns: [
+        { header: "ردیف", width: 8 },
+        { header: "نام", width: 18 },
+        { header: "نام خانوادگی", width: 20 },
+        { header: "شماره صندلی", width: 12 },
+        { header: "پایه", width: 12 },
+        { header: "مدرسه", width: 24 },
+        { header: "تلفن", width: 16 },
+      ],
+      rows: rows.map((row, index) => [
+        index + 1,
+        row.firstName,
+        row.lastName,
+        row.seatNo,
+        row.grade ?? "",
+        row.school ?? "",
+        row.phone ?? "",
+      ]),
+    };
+    filename = `attendance-absentees-${date}.xlsx`;
   } else {
     const rows = await getDailyReport(date);
     sheet = {

@@ -3,10 +3,13 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Form, Link, useNavigate, useSearchParams } from "react-router";
 import { requireAdmin, getParam } from "~/.server/guards";
 import {
+  getAbsentees,
   getAttendanceRange,
   getDailyReport,
+  getHourlyDensity,
   getPaymentsRange,
   getStudentSummaries,
+  getWeeklyTrend,
 } from "~/.server/services/reports";
 import { getSettings } from "~/.server/services/settings";
 import {
@@ -25,6 +28,7 @@ import {
   Field,
   CardHeader,
   EmptyState,
+  LinkButton,
   MobileStatTable,
   PageHeader,
   Stat,
@@ -42,16 +46,35 @@ import {
 import { JalaliDatePicker } from "~/components/jalali-date-picker";
 import { ExportButton } from "~/components/export-button";
 import { useMorphPanelIn } from "~/components/animations/morph";
-import { formatMinutes, formatToman, formatHours } from "~/lib/format";
+import {
+  HourlyDensityChart,
+  WeeklyTrendChart,
+} from "~/components/report-charts";
+import {
+  formatMinutes,
+  formatToman,
+  formatHours,
+  formatPhone,
+} from "~/lib/format";
 
-type Tab = "daily" | "summary" | "detail" | "payments";
+type Tab =
+  | "daily"
+  | "charts"
+  | "absentees"
+  | "summary"
+  | "detail"
+  | "payments";
 
 const TAB_LABELS: Record<Tab, string> = {
   daily: "گزارش روزانه",
+  charts: "نمودارها",
+  absentees: "غایبان",
   summary: "خلاصه اعضا",
   detail: "ریز رکوردها",
   payments: "پرداخت‌ها",
 };
+
+const TABS = Object.keys(TAB_LABELS) as Tab[];
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireAdmin(request);
@@ -60,11 +83,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const today = todayLocalDate(settings.timezone);
 
   const tabRaw = getParam(url, "tab", "daily");
-  const tab: Tab = (
-    ["daily", "summary", "detail", "payments"] as const
-  ).includes(tabRaw as Tab)
-    ? (tabRaw as Tab)
-    : "daily";
+  const tab: Tab = TABS.includes(tabRaw as Tab) ? (tabRaw as Tab) : "daily";
 
   const dateRaw = getParam(url, "date", today);
   const date = isDateString(dateRaw) ? dateRaw : today;
@@ -73,12 +92,27 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   const studentId = getParam(url, "studentId");
 
-  const [daily, summaries, payments, detail] = await Promise.all([
+  const [
+    daily,
+    summaries,
+    payments,
+    detail,
+    absentees,
+    hourly,
+    weekly,
+  ] = await Promise.all([
     tab === "daily" ? getDailyReport(date) : Promise.resolve([]),
     tab === "summary" ? getStudentSummaries(from, to) : Promise.resolve([]),
     tab === "payments" ? getPaymentsRange(from, to) : Promise.resolve([]),
     tab === "detail"
       ? getAttendanceRange(from, to, studentId || undefined)
+      : Promise.resolve([]),
+    tab === "absentees" ? getAbsentees(date) : Promise.resolve([]),
+    tab === "charts"
+      ? getHourlyDensity(date, settings.timezone)
+      : Promise.resolve([]),
+    tab === "charts"
+      ? getWeeklyTrend(date, 8)
       : Promise.resolve([]),
   ]);
 
@@ -117,6 +151,9 @@ export async function loader({ request }: Route.LoaderArgs) {
     payments,
     paymentTotals,
     detail,
+    absentees,
+    hourly,
+    weekly,
   };
 }
 
@@ -138,11 +175,15 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
     payments,
     paymentTotals,
     detail,
+    absentees,
+    hourly,
+    weekly,
   } = loaderData;
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const [fromValue, setFromValue] = useState(from);
   const [toValue, setToValue] = useState(to);
+  const [dateValue, setDateValue] = useState(date);
   // Phones render long report lists in pages instead of one huge DOM: the
   // desktop tables stay complete, mobile card lists grow on demand.
   const [mobileLimit, setMobileLimit] = useState(20);
@@ -158,6 +199,9 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
     setFromValue(from);
     setToValue(to);
   }, [from, to]);
+  useEffect(() => {
+    setDateValue(date);
+  }, [date]);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -213,13 +257,27 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
   exportParams.set("from", from);
   exportParams.set("to", to);
   const exportHref = `/api/admin/export?${exportParams.toString()}`;
+  const printHref = `/admin/reports/print?${exportParams.toString()}`;
 
   return (
     <div>
       <PageHeader
         title="گزارش‌ها"
         inlineActions
-        actions={<ExportButton href={exportHref} />}
+        actions={
+          <>
+            <LinkButton
+              to={printHref}
+              target="_blank"
+              rel="noreferrer"
+              icon="printer"
+              variant="outline"
+            >
+              چاپ / PDF
+            </LinkButton>
+            {tab !== "charts" ? <ExportButton href={exportHref} /> : null}
+          </>
+        }
       />
 
       <div className="mb-4" data-tour-id="reports-tabs">
@@ -287,7 +345,7 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
                 }}
                 className="z-dropdown max-h-[min(70dvh,20rem)] overflow-y-auto overscroll-contain rounded-xl border border-ink-200 bg-popover p-1.5 text-popover-foreground shadow-pop"
               >
-                {(Object.keys(TAB_LABELS) as Tab[]).map((item) => {
+                {TABS.map((item) => {
                   const active = tab === item;
                   return (
                     <Link
@@ -321,7 +379,7 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
             onValueChange={(next) => navigate(tabLink(next as Tab))}
           >
             <TabsList aria-label="بخش‌های گزارش" fill>
-              {(Object.keys(TAB_LABELS) as Tab[]).map((item) => (
+              {TABS.map((item) => (
                 <TabsTrigger
                   key={item}
                   value={item}
@@ -335,7 +393,40 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
         </div>
       </div>
 
-      {tab !== "daily" ? (
+      {tab === "daily" || tab === "charts" || tab === "absentees" ? (
+        <Card className="mb-4 p-3">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-bold text-ink-800">تاریخ گزارش</p>
+              <p className="mt-0.5 text-[0.625rem] text-ink-500">
+                روز موردنظر را برای گزارش انتخاب کنید.
+              </p>
+            </div>
+            <div className="text-[0.6875rem] font-semibold text-ink-600">
+              {formatJalali(date, "weekday")}
+            </div>
+          </div>
+          <Form
+            method="get"
+            className="grid items-end gap-2 sm:grid-cols-[1fr_auto] sm:gap-3"
+          >
+            <input type="hidden" name="tab" value={tab} />
+            <Field label="تاریخ گزارش" htmlFor="report-date" className="min-w-0">
+              <JalaliDatePicker
+                value={dateValue}
+                today={loaderData.today}
+                onChange={setDateValue}
+              />
+              <input type="hidden" name="date" value={dateValue} />
+            </Field>
+            <Button type="submit" icon="calendar">
+              نمایش روز
+            </Button>
+          </Form>
+        </Card>
+      ) : null}
+
+      {tab !== "daily" && tab !== "charts" && tab !== "absentees" ? (
         <Card className="mb-4 p-3">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -601,6 +692,173 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
                 </div>
                 <MobileShowMore
                   shown={daily.length}
+                  limit={mobileLimit}
+                  onMore={showMoreMobile}
+                />
+              </>
+            )}
+          </Card>
+        </>
+      ) : null}
+
+      {tab === "charts" ? (
+        <section aria-labelledby="report-charts-heading" className="space-y-3">
+          <div>
+            <h2
+              id="report-charts-heading"
+              className="text-sm font-extrabold text-ink-900"
+            >
+              نمودارهای حضور
+            </h2>
+            <p className="mt-0.5 text-[0.6875rem] text-ink-500">
+              {formatJalali(date, "weekday")} — تراکم حضور ساعتی و روند هفتگی
+            </p>
+          </div>
+          <div className="grid gap-3 lg:grid-cols-2">
+            <HourlyDensityChart buckets={hourly} date={date} />
+            <WeeklyTrendChart points={weekly} />
+          </div>
+        </section>
+      ) : null}
+
+      {tab === "absentees" ? (
+        <>
+          <MobileStatTable
+            layout="grid"
+            className="mb-4"
+            items={[
+              { label: "غایبان", value: toPersianDigits(absentees.length) },
+              { label: "تاریخ", value: formatJalali(date, "weekday") },
+            ]}
+          />
+          <div className="mb-4 hidden gap-3 sm:grid sm:grid-cols-3">
+            <Stat
+              label="غایبان"
+              value={toPersianDigits(absentees.length)}
+              icon="users"
+              tone="amber"
+              hint="بدون ورودی ثبت‌شده در این روز"
+            />
+            <Stat
+              label="تاریخ گزارش"
+              value={formatJalali(date, "weekday")}
+              icon="calendar"
+              tone="brand"
+              inline
+            />
+          </div>
+
+          <Card className="overflow-hidden">
+            <CardHeader
+              title={`غایبان ${formatJalali(date, "weekday")}`}
+              description="اعضای فعال دارای صندلی و عضویت معتبر که در این روز ورودی ثبت نکرده‌اند."
+              icon="warning"
+              action={
+                <Badge tone={absentees.length > 0 ? "amber" : "green"}>
+                  {toPersianDigits(absentees.length)} غایب
+                </Badge>
+              }
+            />
+            {absentees.length === 0 ? (
+              <EmptyState
+                title="همهٔ اعضای فعال حاضر بوده‌اند"
+                description="در این روز غایبی ثبت نشده است."
+                icon="check-circle"
+              />
+            ) : (
+              <>
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-sm">
+                    <thead>
+                      <tr className="bg-ink-50/80 text-[0.6875rem] text-ink-500">
+                        <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">
+                          عضو
+                        </th>
+                        <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">
+                          صندلی
+                        </th>
+                        <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">
+                          پایه
+                        </th>
+                        <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">
+                          مدرسه
+                        </th>
+                        <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">
+                          تماس
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {absentees.map((row) => (
+                        <tr
+                          key={row.studentId}
+                          className="odd:bg-card even:bg-ink-50/40"
+                        >
+                          <td className="border-b border-ink-100 px-3 py-2.5">
+                            <Link
+                              to={`/admin/students/${row.studentId}`}
+                              className="text-xs font-bold text-ink-900 hover:text-brand-700"
+                            >
+                              {row.firstName} {row.lastName}
+                            </Link>
+                          </td>
+                          <td className="border-b border-ink-100 px-3 py-2.5 text-center">
+                            <Badge tone="brand">
+                              {toPersianDigits(row.seatNo)}
+                            </Badge>
+                          </td>
+                          <td className="border-b border-ink-100 px-3 py-2.5 text-[0.6875rem] text-ink-700">
+                            {row.grade ?? "—"}
+                          </td>
+                          <td className="border-b border-ink-100 px-3 py-2.5 text-[0.6875rem] text-ink-600">
+                            {row.school ?? "—"}
+                          </td>
+                          <td className="border-b border-ink-100 px-3 py-2.5 text-[0.6875rem] text-ink-700 tabular">
+                            {row.phone ? formatPhone(row.phone) : "—"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div
+                  role="list"
+                  aria-label="فهرست غایبان"
+                  className="space-y-2 p-3 md:hidden"
+                >
+                  {absentees.slice(0, mobileLimit).map((row) => (
+                    <div
+                      key={row.studentId}
+                      role="listitem"
+                      className="rounded-xl border border-ink-200 bg-card p-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <Link
+                            to={`/admin/students/${row.studentId}`}
+                            className="block truncate text-sm font-bold text-ink-900 hover:text-brand-700"
+                          >
+                            {row.firstName} {row.lastName}
+                          </Link>
+                          <p className="mt-0.5 truncate text-[0.6875rem] text-ink-500">
+                            {[row.grade, row.school].filter(Boolean).join(" — ") || "—"}
+                          </p>
+                        </div>
+                        <Badge tone="brand" className="shrink-0">
+                          صندلی {toPersianDigits(row.seatNo)}
+                        </Badge>
+                      </div>
+                      {row.phone ? (
+                        <p className="mt-2 text-[0.6875rem] font-semibold text-ink-700 tabular">
+                          {formatPhone(row.phone)}
+                        </p>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+                <MobileShowMore
+                  shown={absentees.length}
                   limit={mobileLimit}
                   onMore={showMoreMobile}
                 />

@@ -28,6 +28,13 @@ import { FillButton, RippleButton } from "~/components/animations";
 import { useJsonFetcher } from "~/lib/use-json";
 import { useState } from "react";
 
+/** Per-IP login attempts per 10 minutes; configurable for shared-IP sites/tests. */
+function loginIpLimit(): number {
+  const raw = process.env.LOGIN_IP_LIMIT;
+  const parsed = raw ? Number(raw) : NaN;
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : 30;
+}
+
 function safeNext(value: string | null): string | null {
   if (!value) return null;
   if (!value.startsWith("/") || value.startsWith("//")) return null;
@@ -108,7 +115,7 @@ export async function action({ request }: Route.ActionArgs) {
 
   const ipLimit = await consumeRateLimit(
     `login:ip:${clientIp(request)}`,
-    30,
+    loginIpLimit(),
     10 * 60 * 1000,
   );
   if (!ipLimit.allowed) {

@@ -35,6 +35,7 @@ const MIME = {
   ".mjs": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json",
   ".map": "application/json; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
@@ -58,7 +59,7 @@ const CONTENT_SECURITY_POLICY = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self' ws: wss:",
+  "connect-src 'self' blob: ws: wss:",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -95,9 +96,14 @@ function applySecurityHeaders(headers, pathname, isHttps) {
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   headers.set("X-Frame-Options", "DENY");
+  // The web card scanner needs `getUserMedia`; every other page keeps the
+  // camera fully blocked. Microphone, location and payment stay off everywhere.
+  const camera = /^\/admin\/scan\/?$/.test(pathname)
+    ? "camera=(self)"
+    : "camera=()";
   headers.set(
     "Permissions-Policy",
-    "camera=(), microphone=(), geolocation=(), payment=()",
+    `${camera}, microphone=(), geolocation=(), payment=()`,
   );
   // The document entry sets a stricter nonce-based CSP. Only supply the
   // fallback policy when the app did not already choose one (API/redirect
@@ -116,7 +122,7 @@ function applySecurityHeaders(headers, pathname, isHttps) {
   // `.data` fetches must never be stored by a shared cache or restored from
   // the back/forward cache after logout.
   if (
-    /^\/(admin|me|pass|apply|log)(\/|$)/.test(pathname) ||
+    /^\/(admin|me|pass|apply|log|login|register|logout)(\/|$)/.test(pathname) ||
     pathname.startsWith("/api/") ||
     pathname.endsWith(".data")
   ) {
@@ -291,12 +297,17 @@ async function serveStatic(req, res, pathname) {
 
   const type = MIME[extname(file).toLowerCase()] ?? "application/octet-stream";
   const immutable = /^\/assets\//.test(pathname);
+  // The service worker script must always be revalidated so clients pick up
+  // new versions promptly instead of running a five-minute-old worker.
+  const noCache = pathname === "/sw.js";
   const headers = {
     "Content-Type": type,
     "Content-Length": String(info.size),
     "Cache-Control": immutable
       ? "public, max-age=31536000, immutable"
-      : "public, max-age=300",
+      : noCache
+        ? "no-cache"
+        : "public, max-age=300",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "X-Frame-Options": "DENY",
