@@ -211,8 +211,12 @@ server.mjs       سرور HTTP، هدرها، محدودیتها و ارتقای
 ## کیفیت و تست
 
 ```bash
-npm run typecheck   #react-router typegen + tsc -b
-npm test            # 186 تست Vitest
+npm run typecheck   # react-router typegen + tsc -b
+npm test            # تست‌های Vitest
+npm run build       # ساخت production
+```
+
+CI در `.github/workflows/ci.yml` همین سه مرحله را روی Node 22.18 اجرا میکند. هشدار deprecation مربوط به `envFile` در typegen بیخطر است.
 
 ## استقرار (روی سرور)
 
@@ -225,13 +229,27 @@ curl -fsSL https://raw.githubusercontent.com/mhm-hossein/camp-attendance/main/in
 اولین ادمین و بکاپ روزانه را راه‌اندازی می‌کند. بعد از آن:
 
 ```bash
-sarv        # منوی تعاملی (وضعیت، آپدیت، نصب، تعمیر)
-sarv status · sarv update · sarv backup · sarv doctor · sarv logs -f
-```
-npm run build       # ساخت production
+sarv                    # منوی تعاملی (وضعیت، آپدیت، دیتابیس، سرویس، نصب و حذف)
+sarv status             # وضعیت سرویس، گواهی، دیسک و کامیت
+sarv update --check     # فقط بررسی اینکه آپدیت جدیدی هست یا نه
+sarv update             # آپدیت کامل: pull، بیلد، مهاجرت (با بکاپ)، ری‌استارت
+sarv backup             # پشتیبان از دیتابیس
+sarv doctor             # عیب‌یابی
+sarv logs -f            # لاگ زنده
+sarv domain new.example.com   # تغییر دامنه؛ دیتا و اعضا سر جایشان می‌مانند
+                              # (اول DNS دامنه جدید را به همین سرور وصل کنید)
+sarv uninstall --backup # بکاپ از دیتا در /root، بعد حذف کامل بقیه
+sarv uninstall --purge  # حذف کامل، شامل دیتابیس و بکاپ‌ها (قابل برگشت نیست)
+sarv restore /root/camp-attendance-backup-….tar.gz   # برگرداندن بکاپ
 ```
 
-CI در `.github/workflows/ci.yml` همین سه مرحله را روی Node 22.18 اجرا میکند. هشدار deprecation مربوط به `envFile` در typegen بیخطر است.
+برای آپدیت یا تغییر دامنه نیازی به حذف و نصب دوباره نیست؛ `sarv update` و
+`sarv domain` همان کار را بدون از دست رفتن دیتا انجام می‌دهند. اگر خواستید
+از صفر نصب کنید ولی دیتا برگردد: اول `sarv uninstall --backup` (یک فایل
+بکاپ در `/root` می‌گذارد)، بعد دستور نصب بالا را با دامنه جدید بزنید؛
+نصب‌کننده خودش می‌پرسد بکاپ دارید یا نه و همان فایل را پیدا و بازیابی
+می‌کند (یا مستقیم: `--restore /root/camp-attendance-backup-….tar.gz`).
+سامانه کاملاً خالی می‌خواهید؟ `sarv uninstall --purge` و بعد نصب.
 
 ## عیبیابی
 

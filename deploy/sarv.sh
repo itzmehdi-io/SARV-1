@@ -1,18 +1,25 @@
 #!/usr/bin/env bash
 #
-# camp — operator CLI for a self-hosted camp-attendance server.
+# sarv — operator CLI for a self-hosted camp-attendance server.
 #
-# Installed to /usr/local/bin/camp by install.sh. Every subcommand is safe to
-# re-run; `setup` is the only one that changes system state, and it is
-# idempotent (existing user, unit, vhost and certificate are reused).
+# The interactive menu (deploy/sarv.mjs) is installed to /usr/local/bin/sarv
+# by install.sh and shells out to this engine. `setup` is idempotent
+# (existing user, unit, vhost and certificate are reused); `uninstall`
+# asks before removing anything, and only `--purge` deletes data.
 #
 #   sarv setup --domain example.com [--email a@b] [--port 3000] [--no-cert]
+#   sarv domain example.com  move the site to a new domain (data is kept)
 #   sarv update            git pull + install + build + migrate + restart
+#   sarv update --check    only report whether a newer commit exists
 #   sarv status            service, health, certificate, disk
 #   sarv backup            snapshot the database, list recent copies
+#   sarv restore <file>    restore a backup archive (or a plain .db snapshot)
 #   sarv cert              renew the certificate now (and reload nginx)
 #   sarv logs [-f]         service logs
 #   sarv doctor            diagnose the usual failure modes
+#   sarv uninstall         remove service, vhost and CLI; data is kept
+#   sarv uninstall --backup  back the data up to /root, then remove everything
+#   sarv uninstall --purge remove everything, including data and backups
 #   sarv                   interactive menu (status, update, install, repair)
 #   sarv help
 set -euo pipefail
@@ -29,9 +36,17 @@ if [ -z "$NODE_BIN" ]; then
   [ -n "$NODE_BIN" ] || NODE_BIN="/usr/local/bin/node"
 fi
 PORT="${CAMP_PORT:-3000}"
-NGINX_SITE="/etc/nginx/sites-available/camp-attendance.conf"
-NGINX_LINK="/etc/nginx/sites-enabled/camp-attendance.conf"
-CERT_DIR="/etc/letsencrypt/live"
+# Paths are overridable so `uninstall --dry-run` (and its tests) can point at
+# a throwaway tree instead of the real system locations.
+NGINX_SITE="${CAMP_NGINX_SITE:-/etc/nginx/sites-available/camp-attendance.conf}"
+NGINX_LINK="${CAMP_NGINX_LINK:-/etc/nginx/sites-enabled/camp-attendance.conf}"
+CERT_DIR="${CAMP_CERT_DIR:-/etc/letsencrypt/live}"
+UNIT_FILE="${CAMP_UNIT_FILE:-/etc/systemd/system/$UNIT}"
+CLI_PATH="${CAMP_CLI_PATH:-/usr/local/bin/sarv}"
+RENEWAL_HOOK="${CAMP_RENEWAL_HOOK:-/etc/letsencrypt/renewal-hooks/deploy/sarv.sh-nginx.sh}"
+# Where `uninstall --backup` leaves its archive: outside the repo, so the
+# purge that follows cannot take the only copy of the data with it.
+BACKUP_DIR="${CAMP_BACKUP_DIR:-/root}"
 
 # ---------------------------------------------------------------- helpers ---
 
@@ -86,11 +101,67 @@ http_code() {
   curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$1" 2>/dev/null || echo 000
 }
 
+# The domain the installed unit currently serves, or empty when not installed.
+current_domain() {
+  local origin=""
+  origin="$(grep -oP '(?<=^Environment=PUBLIC_ORIGIN=).*' "$UNIT_FILE" 2>/dev/null || true)"
+  [ -n "$origin" ] && domain_of "$origin" || true
+}
+
+# `uninstall --purge` deletes REPO_DIR recursively. Refuse anything that is
+# not plainly this app's own directory, so a stray CAMP_REPO_DIR can never
+# turn the command into `rm -rf /` or `rm -rf /srv`.
+guard_repo_dir() {
+  case "$REPO_DIR" in
+    /*/*) : ;;  # absolute and at least two components deep
+    *) die "refusing to touch suspicious CAMP_REPO_DIR: $REPO_DIR" ;;
+  esac
+  case "$REPO_DIR" in
+    /|/srv|/etc|/usr|/var|/home|/root) die "refusing to delete $REPO_DIR" ;;
+  esac
+  if [ -d "$REPO_DIR" ] && [ ! -f "$REPO_DIR/deploy/sarv.sh" ] \
+     && [ ! -f "$REPO_DIR/package.json" ]; then
+    die "$REPO_DIR does not look like a camp-attendance checkout — refusing"
+  fi
+}
+
+# Destructive commands ask first. --yes (scripts, the TUI after its own
+# confirmation) skips the prompt; without a TTY there is nobody to ask, so
+# refuse instead of guessing.
+confirm() { # confirm <question> <word-to-type>
+  local question="$1" word="$2" answer=""
+  [ -t 0 ] || die "not a terminal — re-run with --yes if you really mean it"
+  printf '%s\nType %s to continue: ' "$question" "$word" >&2
+  read -r answer || true
+  [ "$answer" = "$word" ] || die "cancelled"
+}
+
+# Drop only the cron lines setup added: the daily backup for this repo and
+# the exact certbot renewal line. Everything else in the crontab stays.
+remove_cron_lines() {
+  command -v crontab >/dev/null 2>&1 || return 0
+  local current="" filtered=""
+  current="$(crontab -l 2>/dev/null || true)"
+  [ -n "$current" ] || return 0
+  filtered="$(printf '%s\n' "$current" | awk -v repo="$REPO_DIR" '
+    index($0, "cd " repo " && ") && index($0, "scripts/backup-db.ts") { next }
+    $0 == "17 3 * * * certbot renew --quiet" { next }
+    { print }' || true)"
+  if [ "$filtered" != "$current" ]; then
+    if [ -n "$filtered" ]; then
+      printf '%s\n' "$filtered" | crontab -
+    else
+      crontab -r 2>/dev/null || true
+    fi
+    log "removed sarv cron entries"
+  fi
+}
+
 # -------------------------------------------------------------- subcommands --
 
 cmd_setup() {
   need_root
-  local domain="" email="" skip_cert=0 admin_user="" admin_pass=""
+  local domain="" email="" skip_cert=0 admin_user="" admin_pass="" restored=0
 
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -102,6 +173,7 @@ cmd_setup() {
       --admin-user) admin_user="${2:?--admin-user needs a value}"; shift 2 ;;
       --admin-pass) admin_pass="${2:?--admin-pass needs a value}"; shift 2 ;;
       --admin-pass-env) shift ;;   # value arrives via CAMP_ADMIN_PASSWORD
+      --restored) restored=1; shift ;;  # database came from a backup; admins exist
       *) die "setup: unknown option $1" ;;
     esac
   done
@@ -140,7 +212,7 @@ cmd_setup() {
   fi
 
   # --- systemd unit ---------------------------------------------------------
-  install -m 644 "$REPO_DIR/deploy/$UNIT" "/etc/systemd/system/$UNIT"
+  install -m 644 "$REPO_DIR/deploy/$UNIT" "$UNIT_FILE"
   # Only a --no-cert install serves plain HTTP, so only that one may list an
   # http origin; keeping it on a certified install would let a downgrade
   # satisfy the CSRF check.
@@ -153,10 +225,10 @@ cmd_setup() {
   sed -i \
     -e "s#^Environment=PORT=.*#Environment=PORT=$PORT#" \
     -e "s#^Environment=PUBLIC_ORIGIN=.*#Environment=PUBLIC_ORIGIN=$origin_list#" \
-    "/etc/systemd/system/$UNIT"
-  if ! grep -q '^Environment=PUBLIC_ORIGIN=' "/etc/systemd/system/$UNIT"; then
+    "$UNIT_FILE"
+  if ! grep -q '^Environment=PUBLIC_ORIGIN=' "$UNIT_FILE"; then
     sed -i "/^Environment=PORT=/a Environment=PUBLIC_ORIGIN=$origin_list" \
-      "/etc/systemd/system/$UNIT"
+      "$UNIT_FILE"
   fi
   systemctl daemon-reload
   # Enabled, not started yet: the database is migrated first so the very first
@@ -186,6 +258,8 @@ cmd_setup() {
     else
       warn "could not create the administrator — run: sarv logs"
     fi
+  elif [ "$restored" -eq 1 ]; then
+    log "administrator accounts restored from the backup"
   else
     warn "no administrator yet — the site will load but no one can sign in."
     warn "create one with:  cd $REPO_DIR && ADMIN_PASSWORD='<password>' $NODE_BIN scripts/create-admin.ts <username>"
@@ -388,10 +462,9 @@ ensure_renewal() {
 
   # A deploy hook reloads nginx after every successful renewal, however it was
   # triggered (timer, cron or `sarv cert`).
-  local conf="/etc/letsencrypt/renewal-hooks/deploy/sarv.sh-nginx.sh"
-  mkdir -p /etc/letsencrypt/renewal-hooks/deploy
-  printf '#!/bin/sh\nsystemctl reload nginx\n' > "$conf"
-  chmod 755 "$conf"
+  mkdir -p "$(dirname "$RENEWAL_HOOK")"
+  printf '#!/bin/sh\nsystemctl reload nginx\n' > "$RENEWAL_HOOK"
+  chmod 755 "$RENEWAL_HOOK"
 
   if ! crontab -l 2>/dev/null | grep -q 'certbot renew'; then
     (crontab -l 2>/dev/null; echo "17 3 * * * certbot renew --quiet") | crontab -
@@ -402,13 +475,34 @@ ensure_renewal() {
 }
 
 cmd_update() {
-  need_root
+  local check_only=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --check) check_only=1; shift ;;
+      --yes) shift ;;  # accepted for scripts/TUI; update itself never prompts
+      *) die "update: unknown option $1" ;;
+    esac
+  done
+
   [ -d "$REPO_DIR/.git" ] || die "repository not found at $REPO_DIR"
   cd "$REPO_DIR"
 
-  local before after
+  local before after behind
   before="$(git rev-parse --short HEAD)"
-  git fetch --all --quiet
+  git fetch --all --quiet || die "could not fetch from the remote — check the network"
+  behind="$(git rev-list --count 'HEAD..@{u}' 2>/dev/null || echo 0)"
+
+  if [ "$check_only" -eq 1 ]; then
+    if [ "$behind" -eq 0 ]; then
+      log "already up to date ($before)"
+    else
+      log "$behind new commit(s) available — run 'sarv update' to install"
+      git log --oneline "HEAD..@{u}" | head -10
+    fi
+    return 0
+  fi
+
+  need_root
   git merge --ff-only '@{u}' --quiet || die "local changes block the update — inspect 'git status' in $REPO_DIR"
   after="$(git rev-parse --short HEAD)"
 
@@ -416,6 +510,14 @@ cmd_update() {
     log "already up to date ($after)"
   else
     log "updated $before → $after"
+  fi
+
+  # The menu lives outside the repo at $CLI_PATH, so a pull alone would leave
+  # the old TUI in place forever. Refresh it from the tree just pulled.
+  if [ -f "$REPO_DIR/deploy/sarv.mjs" ]; then
+    install -m 755 "$REPO_DIR/deploy/sarv.mjs" "$CLI_PATH" \
+      && log "sarv menu refreshed → $CLI_PATH" \
+      || warn "could not refresh the sarv menu at $CLI_PATH"
   fi
 
   log "installing dependencies"
@@ -448,6 +550,299 @@ cmd_update() {
                       || die "restarted but the site returned HTTP $code"
 }
 
+# Move to a new domain without reinstalling: setup rewrites the unit's
+# PUBLIC_ORIGIN and the nginx vhost and issues a certificate for the new
+# name, while the database, members and backups stay exactly as they are.
+# Point the new domain's DNS at this server first, or issuance will fail.
+cmd_domain() {
+  local domain="${1:-}"
+  [ -n "$domain" ] || die "usage: sarv domain example.com [--email a@b] [--no-cert]"
+  shift
+  cmd_setup --domain "$domain" "$@"
+}
+
+# One self-contained archive the next install can restore from: a consistent
+# database snapshot, the vault key that decrypts member passwords, and a
+# manifest saying where it came from. Sets BACKUP_ARCHIVE to the file made.
+# The caller stops the service first, so the snapshot is the final state.
+BACKUP_ARCHIVE=""
+make_backup_archive() { # make_backup_archive [destination]
+  local dest="${1:-}"
+  if [ -z "$dest" ]; then
+    dest="$BACKUP_DIR/camp-attendance-backup-$(date +%Y%m%d-%H%M%S).tar.gz"
+  fi
+  case "$dest" in
+    "$REPO_DIR"/*) die "backup destination $dest is inside $REPO_DIR, which is about to be deleted" ;;
+  esac
+
+  log "backing up the database"
+  (cd "$REPO_DIR" && "$NODE_BIN" scripts/backup-db.ts) \
+    || die "backup failed — nothing was removed; the service is stopped, restart it with: systemctl start $UNIT"
+  local snapshot=""
+  snapshot="$(ls -1t "$REPO_DIR"/backups/*.db 2>/dev/null | head -1)"
+  [ -n "$snapshot" ] && [ -f "$snapshot" ] \
+    || die "backup reported success but no snapshot appeared — nothing was removed"
+
+  local staging=""
+  staging="$(mktemp -d)"
+  cp "$snapshot" "$staging/camp-attendance.db"
+  if [ -f "$snapshot.key" ]; then
+    cp "$snapshot.key" "$staging/.password-key"
+  elif [ -f "$REPO_DIR/data/.password-key" ]; then
+    cp "$REPO_DIR/data/.password-key" "$staging/.password-key"
+  else
+    warn "no vault key found — member passwords will not decrypt after a restore"
+  fi
+  {
+    echo "camp-attendance backup"
+    echo "created: $(date -Is)"
+    echo "domain: $(current_domain)"
+    echo "commit: $(git -C "$REPO_DIR" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+  } > "$staging/manifest.txt"
+  chmod 600 "$staging/camp-attendance.db" "$staging/.password-key" 2>/dev/null || true
+
+  mkdir -p "$(dirname "$dest")"
+  tar -czf "$dest" -C "$staging" . \
+    || { rm -rf "$staging"; die "could not write $dest — nothing was removed"; }
+  rm -rf "$staging"
+  chmod 600 "$dest"
+  tar -tzf "$dest" >/dev/null \
+    || die "backup archive $dest does not read back — nothing was removed"
+  BACKUP_ARCHIVE="$dest"
+  log "backup written to $dest"
+}
+
+# Restore a backup archive made by `uninstall --backup` (or a plain .db
+# snapshot from `sarv backup`, with its .db.key alongside). The current
+# database is snapshotted first, so a restore is itself undoable.
+cmd_restore() {
+  local source="" yes=0 no_restart=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --yes) yes=1; shift ;;
+      --no-restart) no_restart=1; shift ;;
+      -*) die "restore: unknown option $1" ;;
+      *) [ -z "$source" ] || die "restore: one backup file at a time"; source="$1"; shift ;;
+    esac
+  done
+  [ -n "$source" ] || die "usage: sarv restore <backup.tar.gz|snapshot.db>"
+  [ -f "$source" ] || die "backup file not found: $source"
+  guard_repo_dir
+  need_root
+
+  if [ "$yes" -eq 0 ]; then
+    confirm "This replaces the current database with $source (the current one is snapshotted first)." "RESTORE"
+  fi
+
+  local staging=""
+  staging="$(mktemp -d)"
+  # EXIT, not RETURN: a RETURN trap fires on every nested function return
+  # and would delete the staging dir mid-restore.
+  # shellcheck disable=SC2064  # expand $staging now, it is a local
+  trap "rm -rf '$staging'" EXIT
+
+  case "$source" in
+    *.tar.gz|*.tgz)
+      # Only the three names make_backup_archive writes; anything else in
+      # the archive (absolute paths, ../, extra files) is refused outright.
+      local entry
+      while IFS= read -r entry; do
+        case "$entry" in
+          ./|./camp-attendance.db|./.password-key|./manifest.txt|\
+          camp-attendance.db|.password-key|manifest.txt) : ;;
+          *) die "unexpected file in backup archive: $entry" ;;
+        esac
+      done <<EOF
+$(tar -tzf "$source")
+EOF
+      tar -xzf "$source" -C "$staging" || die "could not extract $source"
+      ;;
+    *.db)
+      cp "$source" "$staging/camp-attendance.db"
+      [ -f "$source.key" ] && cp "$source.key" "$staging/.password-key" || true
+      ;;
+    *) die "not a backup archive or .db snapshot: $source" ;;
+  esac
+
+  local restored_db="$staging/camp-attendance.db"
+  [ -f "$restored_db" ] || die "no camp-attendance.db inside $source"
+  [ "$(head -c 15 "$restored_db")" = "SQLite format 3" ] \
+    || die "$source does not contain a SQLite database"
+  # Integrity-check before anything is replaced, while the live database is
+  # still untouched. Needs the app's dependencies; without them the header
+  # check above is all we have, so say so rather than pretend.
+  if [ -d "$REPO_DIR/node_modules/better-sqlite3" ]; then
+    local integrity=""
+    integrity="$(cd "$REPO_DIR" && RESTORE_DB="$restored_db" "$NODE_BIN" -e \
+      'const D=require("better-sqlite3");const db=new D(process.env.RESTORE_DB,{readonly:true});console.log(db.pragma("integrity_check")[0].integrity_check);db.close()' \
+      2>/dev/null || echo failed)"
+    [ "$integrity" = "ok" ] || die "backup database failed its integrity check ($integrity) — nothing was replaced"
+    log "backup database integrity ok"
+  else
+    warn "dependencies not installed yet — skipping the integrity check"
+  fi
+  [ -f "$staging/manifest.txt" ] && sed 's/^/  /' "$staging/manifest.txt"
+
+  if command -v systemctl >/dev/null 2>&1 && site_running; then
+    systemctl stop "$UNIT" || die "could not stop $UNIT"
+    log "service stopped"
+  fi
+
+  local target="$REPO_DIR/data/camp-attendance.db"
+  if [ -f "$target" ]; then
+    log "snapshotting the current database first"
+    (cd "$REPO_DIR" && "$NODE_BIN" scripts/backup-db.ts >/dev/null) \
+      || die "could not snapshot the current database — nothing was replaced"
+  fi
+
+  mkdir -p "$REPO_DIR/data"
+  rm -f "$target-wal" "$target-shm"
+  cp "$restored_db" "$target"
+  chmod 600 "$target"
+  if [ -f "$staging/.password-key" ]; then
+    cp "$staging/.password-key" "$REPO_DIR/data/.password-key"
+    chmod 600 "$REPO_DIR/data/.password-key"
+    log "vault key restored"
+  else
+    warn "backup has no vault key — keeping the existing one; member passwords may not decrypt"
+  fi
+  hand_back_data
+
+  log "applying migrations to the restored database"
+  (cd "$REPO_DIR" && "$NODE_BIN" scripts/migrate.ts) \
+    || die "migrations failed on the restored database — see 'sarv logs'"
+  hand_back_data
+
+  if [ "$no_restart" -eq 0 ] && [ -f "$UNIT_FILE" ] \
+     && command -v systemctl >/dev/null 2>&1; then
+    systemctl restart "$UNIT" || warn "could not restart $UNIT — run 'sarv logs'"
+    sleep 3
+    local code=""
+    code="$(http_code "$(health_url)")"
+    [ "$code" = "200" ] && log "restored, site is up (HTTP 200)" \
+                        || warn "restored but the site returned HTTP $code — run 'sarv doctor'"
+  fi
+  log "done — database restored from $source"
+}
+
+cmd_uninstall() {
+  local purge=0 yes=0 dry_run=0 backup=0 backup_to=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --purge) purge=1; shift ;;
+      # Back the data up outside the repo first, then remove everything:
+      # the reinstall can restore from that one archive file.
+      --backup) backup=1; purge=1; shift ;;
+      --backup-to) backup=1; purge=1; backup_to="${2:?--backup-to needs a path}"; shift 2 ;;
+      --yes) yes=1; shift ;;
+      --dry-run) dry_run=1; shift ;;
+      *) die "uninstall: unknown option $1" ;;
+    esac
+  done
+
+  guard_repo_dir
+  local domain=""
+  domain="$(current_domain)"
+
+  # Say exactly what goes and what stays before touching anything; the
+  # difference between the two modes is the whole database.
+  echo "sarv uninstall${domain:+ — $domain}"
+  echo "  removes : systemd service, nginx vhost, sarv CLI, cron entries"
+  if [ "$backup" -eq 1 ]; then
+    echo "  backs up: database + vault key → ${backup_to:-$BACKUP_DIR/camp-attendance-backup-<date>.tar.gz}"
+    echo "  removes : $REPO_DIR (code, database, old backups)"
+    echo "  removes : service user $SERVICE_USER${domain:+, certificate for $domain}"
+    echo "  keeps   : that one backup archive, nginx, certbot and Node"
+  elif [ "$purge" -eq 1 ]; then
+    echo "  removes : $REPO_DIR (code, database, backups, vault key)"
+    echo "  removes : service user $SERVICE_USER${domain:+, certificate for $domain}"
+    echo "  keeps   : nginx, certbot and Node themselves"
+  else
+    echo "  keeps   : $REPO_DIR (code, database, backups) and the certificate"
+    echo "            reinstall later with install.sh, or delete it all with"
+    echo "            'sarv uninstall --purge'"
+  fi
+
+  if [ "$dry_run" -eq 1 ]; then
+    log "dry run — nothing was removed"
+    return 0
+  fi
+
+  need_root
+  if [ "$yes" -eq 0 ]; then
+    if [ "$backup" -eq 1 ]; then
+      confirm "The data is backed up to one archive file, then everything else is deleted." "BACKUP"
+    elif [ "$purge" -eq 1 ]; then
+      confirm "This permanently deletes the database and every backup." "DELETE"
+    else
+      confirm "The site will stop being served. Data in $REPO_DIR is kept." "uninstall"
+    fi
+  fi
+
+  # Service first, so nothing writes to the database while files disappear —
+  # and so the backup snapshot is the final state, not a moment before it.
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl disable --now "$UNIT" >/dev/null 2>&1 || true
+  fi
+
+  # Backup before removing anything: if it fails, make_backup_archive dies
+  # with the install still intact (only stopped) rather than half-deleted.
+  if [ "$backup" -eq 1 ]; then
+    make_backup_archive "$backup_to"
+  fi
+  rm -f "$UNIT_FILE"
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    systemctl reset-failed "$UNIT" >/dev/null 2>&1 || true
+  fi
+  log "service removed"
+
+  rm -f "$NGINX_LINK" "$NGINX_SITE"
+  if command -v nginx >/dev/null 2>&1 && nginx -t >/dev/null 2>&1; then
+    systemctl reload nginx >/dev/null 2>&1 || true
+  fi
+  log "nginx vhost removed"
+
+  remove_cron_lines
+  rm -f "$RENEWAL_HOOK" "$CLI_PATH"
+  log "sarv CLI and cron entries removed"
+
+  if [ "$purge" -eq 0 ]; then
+    log "done — data kept in $REPO_DIR"
+    return 0
+  fi
+
+  if [ -n "$domain" ]; then
+    if command -v certbot >/dev/null 2>&1; then
+      certbot delete --cert-name "$domain" --non-interactive >/dev/null 2>&1 \
+        || warn "could not delete the certificate for $domain via certbot"
+    fi
+    # Whatever certbot left behind (or all of it, without certbot).
+    rm -rf "$CERT_DIR/$domain" \
+           "$(dirname "$CERT_DIR")/archive/$domain" \
+           "$(dirname "$CERT_DIR")/renewal/$domain.conf"
+    log "certificate for $domain removed"
+  fi
+
+  rm -rf "$REPO_DIR"
+  log "removed $REPO_DIR"
+
+  if id -u "$SERVICE_USER" >/dev/null 2>&1; then
+    userdel "$SERVICE_USER" >/dev/null 2>&1 \
+      || warn "could not delete system user $SERVICE_USER"
+  fi
+
+  log "done — camp-attendance is fully removed from this server"
+  if [ "$backup" -eq 1 ]; then
+    echo "  backup  : $BACKUP_ARCHIVE"
+    echo "  reinstall and restore it with:"
+    echo "    curl -fsSL https://raw.githubusercontent.com/mhm-hossein/camp-attendance/main/install.sh | sudo bash -s -- --domain example.com --restore $BACKUP_ARCHIVE"
+    echo "  (or just run the installer — it asks whether you have a backup)"
+  else
+    echo "  fresh install: curl -fsSL https://raw.githubusercontent.com/mhm-hossein/camp-attendance/main/install.sh | sudo bash -s -- --domain example.com"
+  fi
+}
+
 cmd_status() {
   printf 'service   : %s\n' "$(systemctl is-active "$UNIT" 2>/dev/null || echo unknown)"
   printf 'enabled   : %s\n' "$(systemctl is-enabled "$UNIT" 2>/dev/null || echo unknown)"
@@ -455,7 +850,7 @@ cmd_status() {
   printf 'commit    : %s\n' "$(git -C "$REPO_DIR" rev-parse --short HEAD 2>/dev/null || echo '?')"
   printf 'node      : %s\n' "$(node_version)"
 
-  local unit_file="/etc/systemd/system/$UNIT"
+  local unit_file="$UNIT_FILE"
   local origin domain=""
   origin="$(grep -oP '(?<=^Environment=PUBLIC_ORIGIN=).*' "$unit_file" 2>/dev/null || true)"
   domain="$(domain_of "${origin:-}")"
@@ -518,7 +913,7 @@ cmd_doctor() {
     "$(systemctl is-active --quiet nginx && echo 1 || echo 0)" "systemctl start nginx"
   # The vhost may have been written by `sarv setup` or by hand; what matters is
   # that some enabled server block actually answers for this server's origin.
-  local unit_file="/etc/systemd/system/$UNIT" origin domain=""
+  local unit_file="$UNIT_FILE" origin domain=""
   origin="$(grep -oP '(?<=^Environment=PUBLIC_ORIGIN=).*' "$unit_file" 2>/dev/null || true)"
   domain="$(domain_of "${origin:-}")"
   check "nginx serves ${domain:-<origin>}" \
@@ -533,7 +928,7 @@ cmd_doctor() {
     "$([ -n "$(find "$REPO_DIR/backups" -name '*.db' -mtime -14 2>/dev/null | head -1)" ] && echo 1 || echo 0)" \
     "sarv backup"
 
-  local unit_file="/etc/systemd/system/$UNIT" origin domain
+  local unit_file="$UNIT_FILE" origin domain
   origin="$(grep -oP '(?<=^Environment=PUBLIC_ORIGIN=).*' "$unit_file" 2>/dev/null || true)"
   domain="$(domain_of "${origin:-}")"
   if [ -n "$domain" ] && [ -f "$CERT_DIR/$domain/fullchain.pem" ]; then
@@ -560,7 +955,10 @@ cmd="${1:-help}"
 
 case "$cmd" in
   setup)   cmd_setup "$@" ;;
+  domain)  cmd_domain "$@" ;;
   update)  cmd_update "$@" ;;
+  uninstall) cmd_uninstall "$@" ;;
+  restore) cmd_restore "$@" ;;
   status)  cmd_status "$@" ;;
   backup)  cmd_backup "$@" ;;
   cert)    cmd_cert "$@" ;;
