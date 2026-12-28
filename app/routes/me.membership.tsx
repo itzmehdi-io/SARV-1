@@ -20,6 +20,10 @@ import {
   listRegistrationRequests,
 } from "~/.server/services/registrations";
 import { parseReceiptFile } from "~/.server/services/receipts";
+import {
+  compressImageToLimit,
+  isHeicImage,
+} from "~/lib/image-compress";
 import { listTicketsForStudent } from "~/.server/services/support-tickets";
 import { getStudentNotifications } from "~/.server/services/notifications";
 import { clientIp } from "~/.server/session";
@@ -482,8 +486,12 @@ export function MembershipPage({
       setPreview(null);
       return;
     }
-    if (!["image/jpeg", "image/png", "image/webp"].includes(selected.type)) {
-      setClientError("فقط تصویر JPG، PNG یا WebP قابل قبول است.");
+    const heic = isHeicImage(selected);
+    if (
+      !["image/jpeg", "image/png", "image/webp"].includes(selected.type) &&
+      !heic
+    ) {
+      setClientError("فقط تصویر JPG، PNG، WebP یا HEIC قابل قبول است.");
       setCompressing(false);
       setFile(null);
       setPreview(null);
@@ -491,11 +499,21 @@ export function MembershipPage({
     }
     setCompressing(true);
     setCompressionProgress(0);
-    const compressed = await compressImage(selected, setCompressionProgress);
+    const compressed = heic
+      ? await compressImageToLimit(selected, MAX_RECEIPT_BYTES)
+      : await compressImage(selected, setCompressionProgress);
     // A newer selection, clearFile, or successful submit invalidated this job.
     if (job !== fileJob.current) return;
     setCompressionProgress(100);
     setCompressing(false);
+    if (heic && compressed.type !== "image/jpeg") {
+      setClientError(
+        "تبدیل تصویر HEIC ممکن نشد. لطفاً تصویر را به JPG تبدیل کنید یا تصویر دیگری انتخاب کنید.",
+      );
+      setFile(null);
+      setPreview(null);
+      return;
+    }
     if (compressed.size > MAX_RECEIPT_BYTES) {
       setClientError(
         "حجم تصویر بیش از حد مجاز است. تصویر کوچک‌تری انتخاب کنید.",
@@ -671,7 +689,7 @@ export function MembershipPage({
         )
       ) : null}
       <PageHeader
-        title={hasMembershipRecord ? "تمدید عضویت" : "ثبت نام در کمپ"}
+        title="تمدید عضویت"
         titleClassName="max-sm:text-[1.25rem] max-sm:leading-7"
         inlineActions
         actions={
@@ -697,7 +715,7 @@ export function MembershipPage({
         }
       />
 
-      {standalone && (pending || submitted || formVisible) ? (
+      {(pending || submitted || formVisible) ? (
         <Steps
           steps={["انتخاب صندلی و بارگذاری رسید پرداخت", "تایید مدیر"]}
           current={pending || submitted ? 1 : 0}
@@ -713,8 +731,8 @@ export function MembershipPage({
           onDismiss={() => setShowWelcome(false)}
         >
           حساب شما ساخته شد. نام کاربری و رمز عبور پیش‌فرض شما کد ملی‌تان است؛
-          برای امنیت بیشتر از بخش «پروفایل» رمز را عوض کنید. حالا صندلی و رسید
-          پرداخت را ثبت کنید.
+          برای فعال‌سازی عضویت، صندلی خود را انتخاب کرده و رسید پرداخت را
+          بارگذاری کنید. پس از تایید مدیر، همه خدمات پنل فعال می‌شود.
         </Alert>
       ) : null}
 
@@ -967,7 +985,7 @@ export function MembershipPage({
                             ? data.fieldErrors?.receipt
                             : undefined
                       }
-                      hint="JPG، PNG یا WebP — حداکثر ۱ مگابایت (تصویرهای بزرگ در مرورگر فشرده می‌شوند)"
+                      hint="JPG، PNG، WebP یا HEIC — حداکثر ۱ مگابایت (تصویرهای بزرگ در مرورگر فشرده می‌شوند)"
                     >
                       <div
                         onDragOver={(event) => {
@@ -987,7 +1005,7 @@ export function MembershipPage({
                           id="receipt"
                           name="receipt"
                           type="file"
-                          accept="image/jpeg,image/png,image/webp"
+                          accept="image/jpeg,image/png,image/webp,.heic,.heif,image/heic,image/heif"
                           onChange={onFileChange}
                           className="sr-only"
                         />

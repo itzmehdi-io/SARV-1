@@ -85,7 +85,7 @@ export async function action({ request }: Route.ActionArgs) {
   // callers' failures and let the cap be bypassed in a fail/succeed cycle.
   await refundRateLimit(rateKey);
   const session = await createSession("student", result.data.id, request);
-  return redirect("/apply?welcome=1", {
+  return redirect("/me/membership?welcome=1", {
     headers: { "Set-Cookie": session.cookie },
   });
 }

@@ -1,4 +1,4 @@
-import { requireApiStudent, mutationGuard, readJson } from "~/.server/guards";
+import { requireApiActiveStudent, mutationGuard, readJson } from "~/.server/guards";
 import { punchStudent } from "~/.server/services/attendance";
 import { punchSchema } from "~/shared/schemas";
 import { ACTION_LABELS } from "~/shared/attendance";
@@ -22,7 +22,7 @@ export async function action({ request }: { request: Request }) {
   }
   let user;
   try {
-    user = await requireApiStudent(request);
+    user = await requireApiActiveStudent(request);
   } catch (error) {
     if (error instanceof Response) return error;
     throw error;

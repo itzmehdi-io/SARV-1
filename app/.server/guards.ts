@@ -9,6 +9,9 @@ import { getSessionUser } from "./session";
 import { consumeBurstLimit } from "./realtime/rate-limit";
 import { isAllowedOrigin } from "./origin";
 import { releaseExpiredSeats } from "./services/membership-seats";
+import { getSettings } from "./services/settings";
+import { todayLocalDate } from "~/shared/date";
+import { membershipState } from "~/shared/membership";
 
 export type FieldErrors = Record<string, string>;
 
@@ -46,6 +49,54 @@ export async function requireStudent(
   // Product decision: the default password is the member's national ID and
   // members may keep using it with full panel access (they forget custom
   // passwords). Changing it stays available but optional.
+  return user;
+}
+
+async function hasActiveMembership(
+  user: StudentSessionUser,
+): Promise<{ active: boolean; state: "none" | "active" | "expired" }> {
+  const settings = await getSettings();
+  const today = todayLocalDate(settings.timezone);
+  const { state } = membershipState(
+    user.membershipStart,
+    user.membershipEnd,
+    today,
+  );
+  return { active: state === "active", state };
+}
+
+/**
+ * Member panel guard: until an admin confirms the membership, only the
+ * membership/receipt page is reachable. Every other member route redirects
+ * back to the panel home which shows the approval notice.
+ */
+export async function requireActiveStudent(
+  request: Request,
+): Promise<StudentSessionUser> {
+  const user = await requireStudent(request);
+  const { active } = await hasActiveMembership(user);
+  if (!active) throw redirect("/me");
+  return user;
+}
+
+/** JSON-returning variant for member APIs such as attendance punching. */
+export async function requireApiActiveStudent(
+  request: Request,
+): Promise<StudentSessionUser> {
+  const user = await requireApiStudent(request);
+  const { active } = await hasActiveMembership(user);
+  if (!active) {
+    throw new Response(
+      JSON.stringify({
+        ok: false,
+        error: "ابتدا عضویت خود را تایید کنید و سپس از خدمات پنل استفاده کنید.",
+      }),
+      {
+        status: 403,
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+      },
+    );
+  }
   return user;
 }
 

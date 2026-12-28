@@ -1,7 +1,7 @@
 import type { Route } from "./+types/me.history";
 import { useEffect, useState } from "react";
 import { Form, Link, useNavigation, useSearchParams } from "react-router";
-import { requireStudent, getIntParam } from "~/.server/guards";
+import { requireActiveStudent, getIntParam } from "~/.server/guards";
 import { getStudentHistory } from "~/.server/services/attendance";
 import { getSettings } from "~/.server/services/settings";
 import { formatClockFa, formatJalali, todayLocalDate } from "~/shared/date";
@@ -29,7 +29,7 @@ function readDate(params: URLSearchParams, key: string): string | undefined {
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const user = await requireStudent(request);
+  const user = await requireActiveStudent(request);
   const url = new URL(request.url);
   const page = getIntParam(url, "page", 1, 1, 100000);
   let from = readDate(url.searchParams, "from");

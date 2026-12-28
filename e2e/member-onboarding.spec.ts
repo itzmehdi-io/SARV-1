@@ -1,0 +1,76 @@
+import { expect, test } from "@playwright/test";
+import { watchPageErrors } from "./helpers";
+
+const receiptPng = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+/**
+ * A fresh registration must land inside the member panel, but every service
+ * stays locked until a seat + payment receipt are submitted and the admin
+ * approves the membership.
+ */
+test("new registration enters a locked panel and unlocks only via membership approval", async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await page.goto("/register");
+  await page.locator("#firstName").fill("تازه");
+  await page.locator("#lastName").fill("عضو");
+  await page.locator("#nationalId").fill("0099000021");
+  await page.locator("#phone").fill("09120000021");
+  await page.locator("#grade").selectOption({ index: 1 });
+  await page.locator("#school").fill("دبیرستان تست");
+  await page.getByRole("button", { name: "ایجاد حساب و ادامه" }).click();
+  const review = page.getByRole("dialog");
+  await expect(review).toBeVisible();
+  await review.getByRole("button", { name: "ساخت حساب" }).click();
+
+  await expect(page).toHaveURL(/\/me\/membership/);
+  await expect(
+    page.getByText("ابتدا عضویت خود را تایید کنید.", { exact: true }),
+  ).toBeVisible();
+  // Panel sections are visible in the sidebar but locked.
+  await expect(page.getByRole("link", { name: "ثبت حضور" })).toHaveCount(0);
+  await expect(
+    page.locator('[aria-disabled="true"]').filter({ hasText: "ثبت حضور" }).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "تمدید عضویت" }).first(),
+  ).toBeVisible();
+
+  // Direct access to other sections is blocked and returns to the locked home.
+  await page.goto("/me/attendance");
+  await expect(page).toHaveURL(/\/me$/);
+  await expect(
+    page.getByRole("heading", { name: "عضویت شما هنوز تایید نشده است" }),
+  ).toBeVisible();
+  await page
+    .getByRole("link", { name: "رفتن به تمدید عضویت" })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/me\/membership/);
+
+  // Membership API is blocked while unapproved.
+  const punch = await page.request.post("/api/me/punch", {
+    data: { action: "entry1" },
+  });
+  expect(punch.status()).toBe(403);
+  expect(await punch.text()).toContain("ابتدا عضویت خود را تایید کنید");
+
+  // Submit the seat + receipt; the panel stays locked while waiting for admin.
+  await page.locator("#seatNo").fill("149");
+  await page.locator("#receipt").setInputFiles({
+    name: "receipt.png",
+    mimeType: "image/png",
+    buffer: receiptPng,
+  });
+  await page.getByRole("button", { name: "ارسال درخواست برای بررسی" }).click();
+  await expect(page.getByText(/در صف بررسی مدیر/).first()).toBeVisible();
+
+  // The legacy standalone /apply route is disabled and redirects into the panel.
+  await page.goto("/apply");
+  await expect(page).toHaveURL(/\/me\/membership/);
+  expect(errors).toEqual([]);
+});

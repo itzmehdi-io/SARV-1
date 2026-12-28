@@ -85,6 +85,9 @@ export type NavItem = {
   end?: boolean;
   badge?: number;
   badgeTone?: "amber";
+  /** Locked panel sections stay visible but cannot be opened. */
+  disabled?: boolean;
+  hint?: string;
 };
 
 function NavList({
@@ -100,56 +103,86 @@ function NavList({
     <ul className={compact ? "space-y-0.5" : "space-y-1"}>
       {nav.map((item) => (
         <li key={item.to}>
-          <NavLink
-            to={item.to}
-            end={item.end}
-            prefetch="intent"
-            onClick={onNavigate}
-            data-tour-id={`nav${item.to.replaceAll("/", "-")}`}
-            className={({ isActive }) =>
-              cn(
-                "group flex items-center rounded-lg transition-colors lg:h-10",
+          {item.disabled ? (
+            <span
+              aria-disabled="true"
+              title={item.hint ?? "پس از تایید عضویت فعال می‌شود"}
+              data-tour-id={`nav${item.to.replaceAll("/", "-")}`}
+              className={cn(
+                "group flex cursor-not-allowed select-none items-center rounded-lg font-medium text-navy-100/45",
                 compact
                   ? "h-10 gap-2 px-2.5 text-xs"
                   : "h-11 gap-2.5 px-3 text-[0.8125rem]",
-                isActive
-                  ? "sarv-nav-active font-bold"
-                  : "font-medium text-navy-100/80 hover:bg-white/10 hover:text-white",
-              )
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <Icon
-                  name={item.icon}
-                  className={cn(
-                    "shrink-0",
-                    compact ? "h-4 w-4" : "h-[1.125rem] w-[1.125rem]",
-                    isActive
-                      ? "sarv-nav-icon"
-                      : "text-navy-100/70 group-hover:text-white",
-                  )}
-                />
-                <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                {item.badge && item.badge > 0 ? (
-                  <span
+              )}
+            >
+              <Icon
+                name={item.icon}
+                className={cn(
+                  "shrink-0 text-navy-100/40",
+                  compact ? "h-4 w-4" : "h-[1.125rem] w-[1.125rem]",
+                )}
+              />
+              <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              <Icon
+                name="lock"
+                className={cn(
+                  "shrink-0 text-navy-100/45",
+                  compact ? "h-3.5 w-3.5" : "h-4 w-4",
+                )}
+              />
+            </span>
+          ) : (
+            <NavLink
+              to={item.to}
+              end={item.end}
+              prefetch="intent"
+              onClick={onNavigate}
+              data-tour-id={`nav${item.to.replaceAll("/", "-")}`}
+              className={({ isActive }) =>
+                cn(
+                  "group flex items-center rounded-lg transition-colors lg:h-10",
+                  compact
+                    ? "h-10 gap-2 px-2.5 text-xs"
+                    : "h-11 gap-2.5 px-3 text-[0.8125rem]",
+                  isActive
+                    ? "sarv-nav-active font-bold"
+                    : "font-medium text-navy-100/80 hover:bg-white/10 hover:text-white",
+                )
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <Icon
+                    name={item.icon}
                     className={cn(
-                      "min-w-5 rounded-full px-1.5 py-0.5 text-center text-[0.625rem] font-bold leading-4",
-                      item.badgeTone === "amber"
-                        ? isActive
-                          ? "bg-warning-400 text-warning-950"
-                          : "bg-warning-400 text-warning-950 shadow-[0_0_0_1px_rgba(255,255,255,0.2)]"
-                        : isActive
-                          ? "sarv-nav-badge"
-                          : "bg-white/15 text-white",
+                      "shrink-0",
+                      compact ? "h-4 w-4" : "h-[1.125rem] w-[1.125rem]",
+                      isActive
+                        ? "sarv-nav-icon"
+                        : "text-navy-100/70 group-hover:text-white",
                     )}
-                  >
-                    {toPersianDigits(item.badge)}
-                  </span>
-                ) : null}
-              </>
-            )}
-          </NavLink>
+                  />
+                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  {item.badge && item.badge > 0 ? (
+                    <span
+                      className={cn(
+                        "min-w-5 rounded-full px-1.5 py-0.5 text-center text-[0.625rem] font-bold leading-4",
+                        item.badgeTone === "amber"
+                          ? isActive
+                            ? "bg-warning-400 text-warning-950"
+                            : "bg-warning-400 text-warning-950 shadow-[0_0_0_1px_rgba(255,255,255,0.2)]"
+                          : isActive
+                            ? "sarv-nav-badge"
+                            : "bg-white/15 text-white",
+                      )}
+                    >
+                      {toPersianDigits(item.badge)}
+                    </span>
+                  ) : null}
+                </>
+              )}
+            </NavLink>
+          )}
         </li>
       ))}
     </ul>
