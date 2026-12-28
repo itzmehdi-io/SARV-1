@@ -1,6 +1,11 @@
 {
   "extends": "./tsconfig.json",
-  "include": ["vite.config.ts", "vitest.config.ts"],
+  "include": [
+    "vite.config.ts",
+    "vitest.config.ts",
+    "scripts/health-alert.ts",
+    "scripts/health-alert.test.ts"
+  ],
   "compilerOptions": {
     "composite": true,
     "strict": true,
@@ -8,6 +13,7 @@
     "lib": ["ES2022"],
     "target": "ES2022",
     "module": "ES2022",
-    "moduleResolution": "bundler"
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true
   }
 }

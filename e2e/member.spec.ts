@@ -41,7 +41,14 @@ test.describe("member attendance", () => {
     await page.locator('input[type="file"]').setInputFiles({
       name: "photo.heic",
       mimeType: "image/heic",
-      buffer: Buffer.from("fake-heic-image-bytes"),
+      // Real HEIC magic bytes (ftyp box, major brand "heic") so the
+      // server-side attachment allowlist stores it as image/heic.
+      buffer: Buffer.concat([
+        Buffer.from([0x00, 0x00, 0x00, 0x18]),
+        Buffer.from("ftypheic", "ascii"),
+        Buffer.from([0x00, 0x00, 0x00, 0x00]),
+        Buffer.from("mif1heic", "ascii"),
+      ]),
     });
     await expect(page.getByText("photo.heic")).toBeVisible();
     await page.getByRole("button", { name: "ارسال پاسخ" }).click();
