@@ -66,11 +66,12 @@ need_root() { [ "$(id -u)" -eq 0 ] || die "run as root (sudo)"; }
 # only logs unless ALERT_TELEGRAM_* / ALERT_WEBHOOK_URL are configured in
 # /etc/camp-attendance-alert.env (see deploy/alert.env.example).
 ensure_alert_schedule() {
+  command -v crontab >/dev/null 2>&1 || { warn "crontab not installed; health alert not scheduled"; return 0; }
   local line="*/5 * * * * set -a; [ -f $ALERT_ENV_FILE ] && . $ALERT_ENV_FILE; set +a; cd $REPO_DIR && PORT=$PORT $NODE_BIN scripts/health-alert.ts >> $REPO_DIR/backups/alert.log 2>&1"
   if crontab -l 2>/dev/null | grep -q 'scripts/health-alert.ts'; then
     log "health/disk alert check already scheduled"
   else
-    (crontab -l 2>/dev/null; echo "$line") | crontab -
+    (crontab -l 2>/dev/null || true; echo "$line") | crontab -
     log "health/disk alert check scheduled every 5 minutes"
   fi
 }
@@ -78,11 +79,12 @@ ensure_alert_schedule() {
 # A server that only backs up when someone remembers to will lose data on
 # the day it matters. Daily snapshot at 02:17, well clear of certbot's 03:17.
 ensure_backup_schedule() {
+  command -v crontab >/dev/null 2>&1 || { warn "crontab not installed; daily backup not scheduled"; return 0; }
   local line="17 2 * * * cd $REPO_DIR && $NODE_BIN scripts/backup-db.ts >> $REPO_DIR/backups/backup.log 2>&1"
   if crontab -l 2>/dev/null | grep -q 'scripts/backup-db.ts'; then
     log "daily backup already scheduled"
   else
-    (crontab -l 2>/dev/null; echo "$line") | crontab -
+    (crontab -l 2>/dev/null || true; echo "$line") | crontab -
     log "daily backup scheduled at 02:17"
   fi
 }
@@ -270,11 +272,16 @@ cmd_setup() {
   # environment instead, so testing admin_pass here silently skipped account
   # creation on a fresh install that used it.
   if [ -n "$admin_user" ] && [ -n "$secret" ]; then
-    if [ -n "$secret" ] && (cd "$REPO_DIR" && ADMIN_PASSWORD="***" \
-        "$NODE_BIN" scripts/create-admin.ts "$admin_user" >/dev/null 2>&1); then
+    # Surface create-admin's own error (short password, locked database, …)
+    # instead of swallowing it: "could not create" with no reason left the
+    # operator guessing while nobody could sign in.
+    local admin_err=""
+    if admin_err="$(cd "$REPO_DIR" && ADMIN_PASSWORD="$secret" \
+        "$NODE_BIN" scripts/create-admin.ts "$admin_user" 2>&1 >/dev/null)"; then
       log "administrator '$admin_user' ready"
     else
-      warn "could not create the administrator — run: sarv logs"
+      warn "could not create the administrator: ${admin_err:-unknown error}"
+      warn "create one with:  cd $REPO_DIR && ADMIN_PASSWORD='your-password' $NODE_BIN scripts/create-admin.ts $admin_user"
     fi
   elif [ "$restored" -eq 1 ]; then
     log "administrator accounts restored from the backup"
@@ -314,8 +321,10 @@ cmd_setup() {
   # `restart` rather than `enable --now`: on a re-run the unit or the schema
   # may have changed under the running process. On a fresh install this is
   # the first start, now that the database and the admin account exist.
-  systemctl restart "$UNIT" >/dev/null 2>&1 \
-    || warn "could not start $UNIT — run 'sarv logs'"
+  if ! systemctl restart "$UNIT"; then
+    warn "could not start $UNIT — last log lines:"
+    journalctl -u "$UNIT" -n 20 --no-pager >&2 2>/dev/null || true
+  fi
 
   # --- verify ---------------------------------------------------------------
   # The process needs a moment to bind the port, so poll instead of checking
@@ -337,8 +346,8 @@ cmd_setup() {
   if [ "$skip_cert" -eq 0 ] && [ -f "$CERT_DIR/$domain/fullchain.pem" ]; then
     log "certificate installed for $domain"
   fi
-  ensure_backup_schedule
-  ensure_alert_schedule
+  ensure_backup_schedule || warn "could not schedule the daily backup"
+  ensure_alert_schedule || warn "could not schedule the health alert"
 
   log "done — open https://$domain"
 }
@@ -467,7 +476,7 @@ issue_cert() {
     log "certificate already present for $domain"
   fi
 
-  ensure_renewal
+  ensure_renewal || warn "could not schedule certificate renewal"
 }
 
 ensure_renewal() {
@@ -485,8 +494,10 @@ ensure_renewal() {
   printf '#!/bin/sh\nsystemctl reload nginx\n' > "$RENEWAL_HOOK"
   chmod 755 "$RENEWAL_HOOK"
 
-  if ! crontab -l 2>/dev/null | grep -q 'certbot renew'; then
-    (crontab -l 2>/dev/null; echo "17 3 * * * certbot renew --quiet") | crontab -
+  if ! command -v crontab >/dev/null 2>&1; then
+    warn "crontab not installed; certbot renewal relies on its systemd timer"
+  elif ! crontab -l 2>/dev/null | grep -q 'certbot renew'; then
+    (crontab -l 2>/dev/null || true; echo "17 3 * * * certbot renew --quiet") | crontab -
     log "added certbot renewal cron (17 03:00 daily)"
   else
     log "certbot renewal already scheduled"

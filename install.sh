@@ -221,11 +221,17 @@ if [ -z "$RESTORE" ] && [ -z "$ADMIN_USER" ] && [ -z "$ADMIN_PASS" ] && has_tty;
   printf 'First administrator username [admin]: ' > /dev/tty
   read -r ADMIN_USER < /dev/tty || ADMIN_USER=""
   ADMIN_USER="${ADMIN_USER:-admin}"
-  printf 'Password (leave empty to set it later): ' > /dev/tty
-  stty -echo < /dev/tty 2>/dev/null || true
-  read -r ADMIN_PASS < /dev/tty || ADMIN_PASS=""
-  stty echo < /dev/tty 2>/dev/null || true
-  printf '\n' > /dev/tty
+  # create-admin rejects passwords under 8 characters; catching that here
+  # beats a silent "could not create the administrator" at the end.
+  while :; do
+    printf 'Password, at least 8 characters (leave empty to set it later): ' > /dev/tty
+    stty -echo < /dev/tty 2>/dev/null || true
+    read -r ADMIN_PASS < /dev/tty || ADMIN_PASS=""
+    stty echo < /dev/tty 2>/dev/null || true
+    printf '\n' > /dev/tty
+    [ -z "$ADMIN_PASS" ] || [ "${#ADMIN_PASS}" -ge 8 ] && break
+    printf 'Too short — at least 8 characters.\n' > /dev/tty
+  done
 fi
 
 # ---------------------------------------------------------------------- main
