@@ -336,6 +336,35 @@ test.describe("web card scanner", () => {
     ).toEqual([]);
   });
 
+  test("scanning a pending self-punch offers approve-and-register", async ({
+    page,
+  }) => {
+    const errors = watchPageErrors(page);
+    await openScanner(page);
+
+    // Member D self-punched entry today; it is pending approval. The scanner
+    // is definitive, so it must offer to approve that same punch instead of
+    // dead-ending on "در انتظار تأیید مدیر".
+    await page.locator("#scan-manual-token").fill(seed.members.d.token);
+    await page.getByRole("button", { name: "بررسی کارت" }).click();
+    await expect(
+      page.getByRole("heading", {
+        name: `${seed.members.d.firstName} ${seed.members.d.lastName}`,
+      }),
+    ).toBeVisible();
+    const approveButton = page.getByRole("button", {
+      name: "تأیید و ثبت ورود",
+    });
+    await expect(approveButton).toBeVisible();
+    await approveButton.click();
+    await expect(page.getByText(/ثبت و تایید شد/).first()).toBeVisible();
+    // Entry is approved now; the next step offered is the exit.
+    await expect(
+      page.getByRole("button", { name: "ثبت خروج" }).first(),
+    ).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
   test("camera permission denial falls back to manual entry", async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, "mediaDevices", {

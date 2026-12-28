@@ -152,8 +152,9 @@ confirm() { # confirm <question> <word-to-type>
   [ "$answer" = "$word" ] || die "cancelled"
 }
 
-# Drop only the cron lines setup added: the daily backup for this repo and
-# the exact certbot renewal line. Everything else in the crontab stays.
+# Drop only the cron lines setup added: the daily backup and the health
+# alert for this repo, and the exact certbot renewal line. Everything else
+# in the crontab stays.
 remove_cron_lines() {
   command -v crontab >/dev/null 2>&1 || return 0
   local current="" filtered=""
@@ -161,6 +162,7 @@ remove_cron_lines() {
   [ -n "$current" ] || return 0
   filtered="$(printf '%s\n' "$current" | awk -v repo="$REPO_DIR" '
     index($0, "cd " repo " && ") && index($0, "scripts/backup-db.ts") { next }
+    index($0, "cd " repo " && ") && index($0, "scripts/health-alert.ts") { next }
     $0 == "17 3 * * * certbot renew --quiet" { next }
     { print }' || true)"
   if [ "$filtered" != "$current" ]; then
@@ -840,6 +842,10 @@ cmd_uninstall() {
            "$(dirname "$CERT_DIR")/renewal/$domain.conf"
     log "certificate for $domain removed"
   fi
+
+  # The alert env file holds Telegram/webhook secrets; a full removal
+  # (purge or backup-then-remove) must not leave it behind.
+  rm -f "$ALERT_ENV_FILE"
 
   rm -rf "$REPO_DIR"
   log "removed $REPO_DIR"

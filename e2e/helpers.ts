@@ -36,6 +36,15 @@ export type SeedData = {
       token: string | null;
       id: string;
     };
+    d: {
+      username: string;
+      password: string;
+      firstName: string;
+      lastName: string;
+      seatNo: number;
+      token: string;
+      id: string;
+    };
   };
   requestId: string;
   today: string;

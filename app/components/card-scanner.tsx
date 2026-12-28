@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
 import { ACTION_LABELS, nextActionLabel } from "~/shared/attendance";
 import { formatJalali } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
@@ -166,7 +165,10 @@ function ScanResultInfo({
   showStatus?: boolean;
 }) {
   const state = view.state;
-  const nextAction = state.nextAction;
+  // The scanner is definitive: a pending self-punch is approved by scanning,
+  // so the pending action is the action on offer (the API returns it as the
+  // top-level nextAction; state.nextAction stays null while pending).
+  const nextAction = state.nextAction ?? state.pendingAction;
   return (
     <>
       {view.justPunched ? (
@@ -215,16 +217,10 @@ function ScanResultInfo({
         <TodayTimeline state={state} timeZone={view.timeZone || timeZone} />
       </div>
 
-      {state.pendingAction ? (
+      {state.pendingAction && !view.justPunched ? (
         <Alert tone="warning">
           ثبت {ACTION_LABELS[state.pendingAction]} این عضو در انتظار تأیید مدیر
-          است؛{" "}
-          <Link
-            to="/admin/attendance"
-            className="font-bold underline underline-offset-2"
-          >
-            بررسی در بخش حضور
-          </Link>
+          است؛ با دکمهٔ زیر همان ثبت با ساعت خودش تأیید می‌شود.
         </Alert>
       ) : null}
 
@@ -256,7 +252,8 @@ function ScanResultActions({
   onNext: () => void;
   className?: string;
 }) {
-  const nextAction = view.state.nextAction;
+  const pendingAction = view.state.pendingAction;
+  const nextAction = view.state.nextAction ?? pendingAction;
   return (
     <div className={cn("flex flex-col gap-2 sm:flex-row", className)}>
       {nextAction ? (
@@ -270,7 +267,9 @@ function ScanResultActions({
           disabled={busy}
           onClick={() => void onPunch(nextAction)}
         >
-          ثبت {ACTION_LABELS[nextAction]}
+          {pendingAction
+            ? `تأیید و ثبت ${ACTION_LABELS[nextAction]}`
+            : `ثبت ${ACTION_LABELS[nextAction]}`}
         </Button>
       ) : null}
       <Button

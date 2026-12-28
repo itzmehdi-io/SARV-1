@@ -423,15 +423,11 @@ export async function runAlertCheck(): Promise<Finding[]> {
       continue;
     }
     const escalated = previous.level !== finding.level;
-    const due =
-      previous.level === "warning" &&
-      finding.level === "warning" &&
-      now - Date.parse(previous.lastSentAt) >= reminderMs;
-    const becameWarning =
-      previous.level === "critical" &&
-      finding.level === "warning" &&
-      now - Date.parse(previous.lastSentAt) >= reminderMs;
-    if (escalated || due || becameWarning) {
+    // Reminders repeat for every level, critical included: a critical
+    // problem that stays broken must keep nagging every reminder interval,
+    // not go silent after the first message.
+    const due = now - Date.parse(previous.lastSentAt) >= reminderMs;
+    if (escalated || due) {
       const title = escalated
         ? finding.level === "critical"
           ? "🔴 وضعیت هشدار بحرانی شد"

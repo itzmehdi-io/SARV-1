@@ -71,6 +71,15 @@ const MEMBER_C = {
   token: null as string | null,
 };
 
+const MEMBER_D = {
+  username: "0010000004",
+  password: "0010000004",
+  firstName: "رضا",
+  lastName: "در انتظار",
+  seatNo: 14,
+  token: "900000000000000004",
+};
+
 const adminId = "e2e-admin-1";
 const requestId = "e2e-request-1";
 
@@ -164,6 +173,7 @@ async function seedMember(
 const studentA = await seedMember(MEMBER_A, "0010000001", 11, MEMBER_A.token);
 const studentB = await seedMember(MEMBER_B, "0010000002", 12, MEMBER_B.token);
 const studentC = await seedMember(MEMBER_C, "0010000003", 0, null);
+const studentD = await seedMember(MEMBER_D, "0010000004", 14, MEMBER_D.token);
 
 // Pending seat request with a tiny valid PNG receipt for the approval flow.
 await db
@@ -248,6 +258,18 @@ await seedSession(
   `${day(-1)}T09:00:00.000Z`,
   `${day(-1)}T12:00:00.000Z`,
 );
+// Member D self-punched entry today and it is still pending approval; the
+// web scanner test approves it by scanning the card.
+await db
+  .prepare(
+    `INSERT INTO attendance_sessions
+       (id, student_id, local_date, slot, entry_at, exit_at, entry_source,
+        exit_source, entry_status, exit_status, created_at, updated_at)
+     VALUES ('e2e-att-pending', ?, ?, 1, ?, NULL, 'self', NULL, 'pending', NULL, ?, ?)`,
+  )
+  .bind(studentD, today, `${today}T08:00:00.000Z`, iso(now), iso(now))
+  .run();
+
 await seedSession(
   "e2e-att-4",
   studentB,
@@ -262,6 +284,7 @@ const seed = {
     a: { ...MEMBER_A, id: studentA },
     b: { ...MEMBER_B, id: studentB },
     c: { ...MEMBER_C, id: studentC },
+    d: { ...MEMBER_D, id: studentD },
   },
   requestId,
   today,
