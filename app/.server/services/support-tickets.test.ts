@@ -505,7 +505,7 @@ describe("support tickets", () => {
     ).toBe(false);
   });
 
-  it("deletes a closed ticket and every stored row, attachment and audit entry", async () => {
+  it("deletes a closed ticket and its content rows, preserving audit history", async () => {
     const studentId = await makeStudent();
     const ticketId = await createTicket({
       student: student(studentId),
@@ -530,6 +530,18 @@ describe("support tickets", () => {
     expect(openResult.ok).toBe(false);
 
     await setTicketStatus({ ticketId, status: "done", admin });
+    const regularAdmin = {
+      ...admin,
+      adminId: "admin-2",
+      adminRole: "admin",
+      isPrimary: false,
+    };
+    expect((await deleteTicket({ ticketId, admin: regularAdmin })).ok).toBe(
+      false,
+    );
+    expect((await listTicketsForAdmin()).some((t) => t.id === ticketId)).toBe(
+      true,
+    );
     expect(await deleteTicket({ ticketId, admin, ip: "127.0.0.1" })).toEqual({
       ok: true,
     });
@@ -559,6 +571,6 @@ describe("support tickets", () => {
     )
       .bind(ticketId)
       .first<{ count: number }>();
-    expect(Number(oldAudits?.count ?? 0)).toBe(0);
+    expect(Number(oldAudits?.count ?? 0)).toBeGreaterThan(0);
   });
 });

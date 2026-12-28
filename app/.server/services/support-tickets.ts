@@ -496,16 +496,20 @@ export async function replyToTicket(input: {
 }
 
 /**
- * Permanently removes a closed ticket and every row it owns: messages,
- * attachments (including their inline base64 file data), status events and
- * earlier audit entries that mention the ticket. Only then is the ticket row
- * itself deleted, so no orphaned content can survive anywhere.
+ * Permanently removes a closed ticket and every content row it owns:
+ * messages, attachments (including inline base64 data) and status events.
+ * Audit history is preserved. Primary admin only. Every delete is guarded
+ * by the ticket still being closed, inside one batch, so a ticket reopened
+ * concurrently is never deleted.
  */
 export async function deleteTicket(input: {
   ticketId: string;
   admin: AdminSessionUser;
   ip?: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!input.admin.isPrimary) {
+    return { ok: false, error: "فقط مدیر اصلی می‌تواند تیکت حذف کند." };
+  }
   const ticket = await env.DB.prepare(
     "SELECT id, code, status FROM support_tickets WHERE id = ?",
   )
@@ -513,26 +517,26 @@ export async function deleteTicket(input: {
     .first<{ id: string; code: string; status: string }>();
   if (!ticket) return { ok: false, error: "تیکت پیدا نشد." };
   if (ticket.status !== "done") {
-    return {
-      ok: false,
-      error: "ابتدا تیکت را ببندید، سپس آن را حذف کنید.",
-    };
+    return { ok: false, error: "ابتدا تیکت را ببندید، سپس آن را حذف کنید." };
   }
-  await env.DB.batch([
+  const closed = "EXISTS (SELECT 1 FROM support_tickets WHERE id = ? AND status = 'done')";
+  const results = await env.DB.batch([
     env.DB.prepare(
-      "DELETE FROM support_ticket_attachments WHERE ticket_id = ?",
-    ).bind(ticket.id),
+      `DELETE FROM support_ticket_attachments WHERE ticket_id = ? AND ${closed}`,
+    ).bind(ticket.id, ticket.id),
     env.DB.prepare(
-      "DELETE FROM support_ticket_status_events WHERE ticket_id = ?",
-    ).bind(ticket.id),
-    env.DB.prepare("DELETE FROM support_ticket_messages WHERE ticket_id = ?").bind(
-      ticket.id,
-    ),
+      `DELETE FROM support_ticket_status_events WHERE ticket_id = ? AND ${closed}`,
+    ).bind(ticket.id, ticket.id),
     env.DB.prepare(
-      "DELETE FROM audit_logs WHERE target_type = 'support_ticket' AND target_id = ?",
+      `DELETE FROM support_ticket_messages WHERE ticket_id = ? AND ${closed}`,
+    ).bind(ticket.id, ticket.id),
+    env.DB.prepare(
+      "DELETE FROM support_tickets WHERE id = ? AND status = 'done'",
     ).bind(ticket.id),
-    env.DB.prepare("DELETE FROM support_tickets WHERE id = ?").bind(ticket.id),
   ]);
+  if ((results[results.length - 1]?.meta?.changes ?? 0) === 0) {
+    return { ok: false, error: "ابتدا تیکت را ببندید، سپس آن را حذف کنید." };
+  }
   await logAudit({
     actor: input.admin,
     action: "support_ticket.delete",

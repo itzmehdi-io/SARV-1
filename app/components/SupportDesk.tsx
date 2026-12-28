@@ -109,6 +109,7 @@ export function SupportDesk({
   onCategoryChange,
   openTotal,
   unreadTotal,
+  canDeleteTicket = false,
 }: {
   tickets: SupportTicket[];
   role: "student" | "admin";
@@ -120,6 +121,8 @@ export function SupportDesk({
   /** Global counters for the admin header (not affected by the active filter). */
   openTotal?: number;
   unreadTotal?: number;
+  /** Ticket deletion is primary-admin only; server enforces it too. */
+  canDeleteTicket?: boolean;
 }) {
   const fetcher = useFetcher<ActionResult>();
   const readFetcher = useFetcher<ActionResult>();
@@ -503,7 +506,7 @@ export function SupportDesk({
               <Icon name="check-circle" className="h-4 w-4" />
               بستن تیکت
             </DangerHoverButton>
-          ) : (
+          ) : canDeleteTicket ? (
             <Button
               type="button"
               variant="danger"
@@ -515,7 +518,7 @@ export function SupportDesk({
             >
               حذف تیکت
             </Button>
-          )
+          ) : null
         ) : null}
       </>
     );

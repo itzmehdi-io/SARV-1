@@ -20,7 +20,7 @@ import { PageHeader } from "~/components/ui";
 import { SupportDesk } from "~/components/SupportDesk";
 
 export async function loader({ request }: Route.LoaderArgs) {
-  await requireAdmin(request);
+  const admin = await requireAdmin(request);
   const { listTicketsForAdmin, getAdminTicketCounts } = await import(
     "~/.server/services/support-tickets"
   );
@@ -43,7 +43,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     listStudentOptions(true),
     getAdminTicketCounts(),
   ]);
-  return { tickets, category, studentOptions, counts };
+  return { tickets, category, studentOptions, counts, canDeleteTicket: admin.isPrimary };
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -163,7 +163,8 @@ export function meta() {
 }
 
 export default function AdminSupport({ loaderData }: Route.ComponentProps) {
-  const { tickets, category, studentOptions, counts } = loaderData;
+  const { tickets, category, studentOptions, counts, canDeleteTicket } =
+    loaderData;
   const navigate = useNavigate();
   return (
     <div>
@@ -174,6 +175,7 @@ export default function AdminSupport({ loaderData }: Route.ComponentProps) {
       <SupportDesk
         tickets={tickets}
         role="admin"
+        canDeleteTicket={canDeleteTicket}
         studentOptions={studentOptions}
         category={category}
         onCategoryChange={(next) =>
