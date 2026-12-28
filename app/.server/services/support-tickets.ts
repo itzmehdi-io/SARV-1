@@ -1,6 +1,10 @@
 import { env } from "~/.server/env";
-import { DEFAULT_SUPPORT_TICKET_CATEGORY, MAX_MEMBER_ATTACHMENT_BYTES } from "~/shared/constants";
+import {
+  DEFAULT_SUPPORT_TICKET_CATEGORY,
+  MAX_MEMBER_ATTACHMENT_BYTES,
+} from "~/shared/constants";
 import { logAudit } from "./audit";
+import { searchLikePattern } from "~/shared/persian";
 import { prepareSupportAttachments } from "./support-attachments";
 import type {
   AdminSessionUser,
@@ -150,22 +154,139 @@ async function withMessages(rows: TicketRow[]): Promise<SupportTicket[]> {
   }));
 }
 
-export async function listTicketsForStudent(
-  studentId: string,
-): Promise<SupportTicket[]> {
-  const result = await env.DB.prepare(
-    `${TICKET_SELECT} WHERE t.student_id = ? ORDER BY t.updated_at DESC LIMIT 50`,
+export type SupportTicketPage = {
+  tickets: SupportTicket[];
+  total: number;
+  page: number;
+  pageSize: number;
+  pages: number;
+};
+
+export type TicketListOptions = {
+  page?: number;
+  pageSize?: number;
+  /** Free-text search over subject, category, ticket code and member name. */
+  q?: string;
+};
+
+/**
+ * One page of tickets plus the full filtered total. The count is its own
+ * query, separate from the page rows, so an old unread ticket beyond the
+ * first page still shows in the totals instead of being silently truncated
+ * away (the old fixed LIMIT 100/50 did exactly that).
+ */
+async function queryTicketPage(input: {
+  clauses: string[];
+  params: Array<string | number>;
+  page?: number;
+  pageSize?: number;
+  defaultPageSize: number;
+  maxPageSize: number;
+}): Promise<SupportTicketPage> {
+  const pageSize = Math.min(
+    input.maxPageSize,
+    Math.max(1, Math.floor(input.pageSize ?? input.defaultPageSize) || 1),
+  );
+  const requestedPage = Math.max(1, Math.floor(input.page ?? 1) || 1);
+  const where = input.clauses.length
+    ? `WHERE ${input.clauses.join(" AND ")}`
+    : "";
+  const count = await env.DB.prepare(
+    `SELECT COUNT(*) AS total FROM support_tickets t
+     JOIN students s ON s.id = t.student_id ${where}`,
   )
-    .bind(studentId)
+    .bind(...input.params)
+    .first<{ total: number }>();
+  const total = count?.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(requestedPage, pages);
+  const result = await env.DB.prepare(
+    `${TICKET_SELECT}
+     ${where}
+     ORDER BY t.updated_at DESC, t.created_at DESC
+     LIMIT ? OFFSET ?`,
+  )
+    .bind(...input.params, pageSize, (page - 1) * pageSize)
     .all<TicketRow>();
-  return withMessages(result.results);
+  return {
+    tickets: await withMessages(result.results),
+    total,
+    page,
+    pageSize,
+    pages,
+  };
 }
 
-export async function listTicketsForAdmin(
-  filters: { category?: string; unread?: boolean } = {},
+/** Search clause matching subject/category/code/member, Persian-folded. */
+function ticketSearchClause(q: string): { clause: string; params: string[] } {
+  const raw = `%${q.trim().replace(/[\\%_]/g, "\\$&")}%`;
+  const normalized = searchLikePattern(q);
+  return {
+    clause: `(
+      t.subject LIKE ? ESCAPE '\\' OR t.subject LIKE ? ESCAPE '\\'
+      OR t.category LIKE ? ESCAPE '\\' OR t.category LIKE ? ESCAPE '\\'
+      OR s.name_norm LIKE ? ESCAPE '\\'
+      OR t.code LIKE ? ESCAPE '\\'
+      OR LOWER('TK-' || t.code) LIKE ? ESCAPE '\\'
+    )`,
+    params: [
+      raw,
+      normalized,
+      raw,
+      normalized,
+      normalized,
+      normalized,
+      normalized,
+    ],
+  };
+}
+
+export async function listTicketsPageForStudent(
+  studentId: string,
+  options: TicketListOptions & { unreadReply?: boolean } = {},
+): Promise<SupportTicketPage> {
+  const clauses = ["t.student_id = ?"];
+  const params: Array<string | number> = [studentId];
+  if (options.unreadReply) {
+    // Tickets the member has not caught up with, newest first — used for
+    // notifications so an old unread reply is not pushed out by newer
+    // already-read tickets.
+    clauses.push(
+      "(t.student_read_at IS NULL OR t.student_read_at < t.updated_at)",
+    );
+  }
+  if (options.q?.trim()) {
+    const search = ticketSearchClause(options.q);
+    clauses.push(search.clause);
+    params.push(...search.params);
+  }
+  return queryTicketPage({
+    clauses,
+    params,
+    page: options.page,
+    pageSize: options.pageSize,
+    defaultPageSize: 50,
+    maxPageSize: 50,
+  });
+}
+
+export async function listTicketsForStudent(
+  studentId: string,
+  options: TicketListOptions & { unreadReply?: boolean } = {},
 ): Promise<SupportTicket[]> {
+  return (await listTicketsPageForStudent(studentId, options)).tickets;
+}
+
+export type AdminTicketFilters = TicketListOptions & {
+  category?: string;
+  unread?: boolean;
+};
+
+export async function listTicketsPageForAdmin(
+  filters: AdminTicketFilters = {},
+): Promise<SupportTicketPage> {
   const clauses: string[] = [];
-  const params: string[] = [];
+  const params: Array<string | number> = [];
   if (filters.category) {
     clauses.push("t.category = ?");
     params.push(filters.category);
@@ -175,17 +296,57 @@ export async function listTicketsForAdmin(
       "t.status = 'open' AND (t.admin_read_at IS NULL OR t.admin_read_at < t.updated_at)",
     );
   }
-  const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
-  const stmt = env.DB.prepare(
-    `${TICKET_SELECT}
-     ${where}
-     ORDER BY t.updated_at DESC, t.created_at DESC
-     LIMIT 100`,
-  );
-  const result = await (
-    params.length ? stmt.bind(...params) : stmt
-  ).all<TicketRow>();
-  return withMessages(result.results);
+  if (filters.q?.trim()) {
+    const search = ticketSearchClause(filters.q);
+    clauses.push(search.clause);
+    params.push(...search.params);
+  }
+  return queryTicketPage({
+    clauses,
+    params,
+    page: filters.page,
+    pageSize: filters.pageSize,
+    defaultPageSize: 100,
+    maxPageSize: 100,
+  });
+}
+
+export async function listTicketsForAdmin(
+  filters: AdminTicketFilters = {},
+): Promise<SupportTicket[]> {
+  return (await listTicketsPageForAdmin(filters)).tickets;
+}
+
+/**
+ * A single ticket by id, for notification deep links (`?ticket=<id>`): with
+ * pagination the linked ticket may not be on the page being shown. Members
+ * only ever get their own.
+ */
+export async function getSupportTicketById(
+  ticketId: string,
+  studentId?: string,
+): Promise<SupportTicket | null> {
+  const row = await env.DB.prepare(
+    `${TICKET_SELECT} WHERE t.id = ? ${studentId ? "AND t.student_id = ?" : ""}`,
+  )
+    .bind(...(studentId ? [ticketId, studentId] : [ticketId]))
+    .first<TicketRow>();
+  if (!row) return null;
+  const [ticket] = await withMessages([row]);
+  return ticket ?? null;
+}
+
+/** Open (not closed) tickets of one member, independent of list paging. */
+export async function countOpenTicketsForStudent(
+  studentId: string,
+): Promise<number> {
+  const row = await env.DB.prepare(
+    `SELECT COUNT(*) AS count FROM support_tickets
+     WHERE student_id = ? AND status <> 'done'`,
+  )
+    .bind(studentId)
+    .first<{ count: number }>();
+  return Number(row?.count ?? 0);
 }
 
 /**
@@ -519,7 +680,8 @@ export async function deleteTicket(input: {
   if (ticket.status !== "done") {
     return { ok: false, error: "ابتدا تیکت را ببندید، سپس آن را حذف کنید." };
   }
-  const closed = "EXISTS (SELECT 1 FROM support_tickets WHERE id = ? AND status = 'done')";
+  const closed =
+    "EXISTS (SELECT 1 FROM support_tickets WHERE id = ? AND status = 'done')";
   const results = await env.DB.batch([
     env.DB.prepare(
       `DELETE FROM support_ticket_attachments WHERE ticket_id = ? AND ${closed}`,

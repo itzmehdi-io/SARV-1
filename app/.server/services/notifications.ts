@@ -17,7 +17,9 @@ export async function getStudentNotifications(
 ): Promise<AppNotification[]> {
   const [messages, tickets, request] = await Promise.all([
     listActiveMessages({ surface: "member", studentId }),
-    listTicketsForStudent(studentId),
+    // Unread-reply tickets only: an old unread reply must not be pushed out
+    // of the notification window by newer tickets the member already read.
+    listTicketsForStudent(studentId, { unreadReply: true }),
     env.DB.prepare(
       `SELECT status, updated_at, created_at FROM registration_requests
        WHERE student_id = ? ORDER BY created_at DESC LIMIT 1`,
@@ -102,7 +104,9 @@ export async function getAdminNotifications(): Promise<AppNotification[]> {
       pending_punches: number;
       punch_at: string | null;
     }>(),
-    listTicketsForAdmin(),
+    // Unread open tickets only, so old unread ones are not buried under
+    // newer read/closed tickets in the notification window.
+    listTicketsForAdmin({ unread: true }),
   ]);
 
   const items: AppNotification[] = [];

@@ -14,7 +14,7 @@ function bytesToBase64(bytes: Uint8Array): string {
 }
 
 /** Detect an image type from its magic bytes instead of trusting the client. */
-function sniffImageType(bytes: Uint8Array): string | null {
+export function sniffImageType(bytes: Uint8Array): string | null {
   if (
     bytes.length >= 3 &&
     bytes[0] === 0xff &&

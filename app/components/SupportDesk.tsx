@@ -110,6 +110,12 @@ export function SupportDesk({
   openTotal,
   unreadTotal,
   canDeleteTicket = false,
+  page = 1,
+  pages = 1,
+  total,
+  onPageChange,
+  searchQuery = "",
+  onSearchChange,
 }: {
   tickets: SupportTicket[];
   role: "student" | "admin";
@@ -123,6 +129,14 @@ export function SupportDesk({
   unreadTotal?: number;
   /** Ticket deletion is primary-admin only; server enforces it too. */
   canDeleteTicket?: boolean;
+  /** Server-side pagination of the ticket list (one page is loaded). */
+  page?: number;
+  pages?: number;
+  total?: number;
+  onPageChange?: (next: number) => void;
+  /** Server-side search term; typing debounces into `onSearchChange`. */
+  searchQuery?: string;
+  onSearchChange?: (next: string) => void;
 }) {
   const fetcher = useFetcher<ActionResult>();
   const readFetcher = useFetcher<ActionResult>();
@@ -137,7 +151,7 @@ export function SupportDesk({
     clear: clearAttachments,
     buildPayloads,
   } = useSupportAttachments();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(searchQuery);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
@@ -266,6 +280,15 @@ export function SupportDesk({
     handledRead.current = data;
     if (data.ok) void revalidator.revalidate();
   }, [readFetcher.data, revalidator]);
+
+  // Search runs on the server (the loaded page is only one slice of the
+  // list), debounced so typing does not fire a loader per keystroke. The
+  // local filter below still gives instant feedback within the page.
+  useEffect(() => {
+    if (!onSearchChange || query === searchQuery) return;
+    const timer = setTimeout(() => onSearchChange(query.trim()), 450);
+    return () => clearTimeout(timer);
+  }, [query, searchQuery, onSearchChange]);
 
   function openTicket(ticketId: string) {
     if (activeId === ticketId) return;
@@ -407,9 +430,7 @@ export function SupportDesk({
             },
             {
               title: "پاسخ پشتیبان",
-              description: active.messages.some(
-                (m) => m.senderRole === "admin",
-              )
+              description: active.messages.some((m) => m.senderRole === "admin")
                 ? "ارسال شد"
                 : "در انتظار بررسی",
               reached: stageIndex >= 1,
@@ -684,7 +705,10 @@ export function SupportDesk({
                         <TabsTrigger value="all" className={filterTabClass}>
                           همه
                         </TabsTrigger>
-                        <TabsTrigger value="unread" className={filterTabClass}>
+                          <TabsTrigger
+                            value="unread"
+                            className={filterTabClass}
+                          >
                           <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                             خوانده نشده
                             <Badge
@@ -838,6 +862,39 @@ export function SupportDesk({
                 })}
               </ul>
             )}
+              {onPageChange && pages > 1 ? (
+                <nav
+                  aria-label="صفحه‌بندی تیکت‌ها"
+                  className="flex shrink-0 items-center justify-between gap-2 border-t border-ink-100 px-3 py-2 text-[0.6875rem]"
+                >
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    icon="chevron-right"
+                    disabled={page <= 1}
+                    onClick={() => onPageChange(page - 1)}
+                  >
+                    قبلی
+                  </Button>
+                  <span className="text-center text-ink-500">
+                    صفحه {toPersianDigits(page)} از {toPersianDigits(pages)}
+                    {total !== undefined
+                      ? ` · ${toPersianDigits(total)} تیکت`
+                      : ""}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={page >= pages}
+                    onClick={() => onPageChange(page + 1)}
+                  >
+                    بعدی
+                    <Icon name="chevron-left" className="h-3.5 w-3.5" />
+                  </Button>
+                </nav>
+              ) : null}
           </aside>
 
           {/* Conversation */}
@@ -858,7 +915,10 @@ export function SupportDesk({
                           title="بازگشت به فهرست تیکت‌ها"
                           className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-ink-200 bg-card text-ink-500 shadow-card transition-colors hover:bg-ink-50 hover:text-ink-900 lg:hidden"
                         >
-                          <Icon name="chevron-right" className="h-3.5 w-3.5" />
+                            <Icon
+                              name="chevron-right"
+                              className="h-3.5 w-3.5"
+                            />
                         </button>
                         <h3 className="min-w-0 truncate text-sm font-extrabold text-ink-900 lg:whitespace-normal">
                           {active.subject}
@@ -1181,9 +1241,7 @@ export function SupportDesk({
         }}
         title="حذف کامل تیکت"
         description={
-          active
-            ? `تیکت «${active.subject}» برای همیشه حذف می‌شود.`
-            : undefined
+          active ? `تیکت «${active.subject}» برای همیشه حذف می‌شود.` : undefined
         }
         tone="danger"
         confirmLabel="حذف تیکت"

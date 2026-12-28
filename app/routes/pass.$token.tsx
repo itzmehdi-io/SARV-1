@@ -173,6 +173,8 @@ type PunchResponse = {
   date?: string;
   timeZone?: string;
   already?: boolean;
+  pendingApproval?: boolean;
+  approvedPending?: boolean;
 };
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -237,7 +239,10 @@ export async function action({ request, params }: Route.ActionArgs) {
     student.id,
     parsed.data.action,
     parsed.data.time || undefined,
-    { byAdmin: access === "admin" },
+    {
+      byAdmin: access === "admin",
+      admin: viewer?.role === "admin" ? viewer : undefined,
+    },
   );
   if (!result.ok) {
     return {
@@ -255,7 +260,11 @@ export async function action({ request, params }: Route.ActionArgs) {
     date: result.data.date,
     timeZone: result.data.timeZone,
     already: result.data.already,
-    message: result.data.already
+    pendingApproval: Boolean(result.data.pendingApproval),
+    approvedPending: Boolean(result.data.approvedPending),
+    message: result.data.pendingApproval
+      ? "در انتظار تأیید مدیر"
+      : result.data.already
       ? "این عمل قبلاً ثبت شده است."
       : result.data.state.pendingAction
         ? `${label} ثبت شد و در انتظار تایید مدیر است.`
@@ -421,7 +430,7 @@ function PassPanel({
   const showError = (text: string) =>
     setError({ id: ++errorSeq.current, text });
   const [message, setMessage] = useState<{
-    tone: "success" | "error";
+    tone: "success" | "error" | "warning";
     text: string;
   } | null>(null);
   const sending = fetcher.state !== "idle";
@@ -440,7 +449,11 @@ function PassPanel({
     if (!payload) return;
     if (payload.state) setState(payload.state);
     if (payload.ok) {
-      setMessage({ tone: "success", text: payload.message ?? "ثبت شد." });
+      setMessage({
+        // Pending approval is not a success: amber, «در انتظار تأیید مدیر».
+        tone: payload.pendingApproval ? "warning" : "success",
+        text: payload.message ?? "ثبت شد.",
+      });
       setModalAction(null);
       setError(null);
       setManual(false);
@@ -455,13 +468,17 @@ function PassPanel({
     setState(today.state);
   }, [today.state]);
 
+  // An admin scanning a pending self-punch approves it at its original
+  // time, so the pending action itself is offered to admins.
+  const offeredAction =
+    state.nextAction ?? (byAdmin ? state.pendingAction : null);
   const entryAction: PunchAction | null =
-    state.nextAction === "entry1" || state.nextAction === "entry2"
-      ? state.nextAction
+    offeredAction === "entry1" || offeredAction === "entry2"
+      ? offeredAction
       : null;
   const exitAction: PunchAction | null =
-    state.nextAction === "exit1" || state.nextAction === "exit2"
-      ? state.nextAction
+    offeredAction === "exit1" || offeredAction === "exit2"
+      ? offeredAction
       : null;
 
   function openPunch(action: PunchAction) {
@@ -781,7 +798,7 @@ function PassPanel({
             {message ? (
               <Toast
                 key={message.text}
-                tone={message.tone === "success" ? "success" : "error"}
+                tone={message.tone}
                 position="bottom-left"
                 autoHideMs={message.tone === "success" ? 4500 : 7000}
               >

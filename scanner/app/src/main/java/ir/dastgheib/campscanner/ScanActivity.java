@@ -295,7 +295,12 @@ public class ScanActivity extends AppCompatActivity {
         action = body.isNull("nextAction") ? null : body.optString("nextAction");
         actionLabel = body.isNull("nextLabel")
                 ? getString(R.string.completed) : body.optString("nextLabel");
-        boolean pending = !body.isNull("pendingAction");
+        // Pending approval: the member already recorded this action. The
+        // sheet says «در انتظار تأیید مدیر» and offers the action; scanning
+        // it approves the punch at the member's original time.
+        boolean pending = body.optBoolean("pendingApproval", false)
+                || !body.isNull("pendingAction")
+                || !state.isNull("pendingAction");
 
         errorBlock.setVisibility(View.GONE);
         successBlock.setVisibility(View.GONE);
@@ -305,7 +310,7 @@ public class ScanActivity extends AppCompatActivity {
         if (action == null || action.isEmpty()) {
             action = null;
             punchButton.setEnabled(false);
-            punchButton.setText(R.string.completed);
+            punchButton.setText(pending ? R.string.pending : R.string.completed);
             statusView.setText(pending ? R.string.pending : R.string.completed);
         } else {
             punchButton.setEnabled(true);
@@ -376,6 +381,9 @@ public class ScanActivity extends AppCompatActivity {
                 return;
             }
 
+            // The scanner is definitive: a scan registers/approves the punch
+            // (including a member's pending self-punch, at its original
+            // time), so the result is always shown as recorded.
             setSheetTone(R.color.success, R.drawable.chip_success, R.color.success);
             statusView.setText(R.string.completed);
             successBlock.setVisibility(View.VISIBLE);

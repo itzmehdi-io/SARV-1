@@ -1,4 +1,12 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 /**
  * Working-hours enforcement in punchStudent (PR #5): manual self punches
@@ -8,6 +16,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 let env: typeof import("../env").env;
 let punchStudent: typeof import("./attendance").punchStudent;
+let listPendingPunches: typeof import("./attendance").listPendingPunches;
+let getPendingPunchCount: typeof import("./attendance").getPendingPunchCount;
+let approvePunch: typeof import("./attendance").approvePunch;
 let invalidateSettingsCache: typeof import("./settings").invalidateSettingsCache;
 
 let seq = 0;
@@ -51,7 +62,8 @@ beforeAll(async () => {
   ({ env } = await import("../env"));
   const { migrate } = await import("../db/migrate");
   await migrate(env.DB);
-  ({ punchStudent } = await import("./attendance"));
+  ({ punchStudent, listPendingPunches, getPendingPunchCount, approvePunch } =
+    await import("./attendance"));
   ({ invalidateSettingsCache } = await import("./settings"));
   await env.DB.prepare(
     `INSERT INTO settings (key, value, updated_at) VALUES ('timezone', 'UTC', ?)
@@ -156,5 +168,152 @@ describe("punchStudent working hours", () => {
     expect(
       (await punchStudent(id, "entry1", "24:00", { byAdmin: true })).ok,
     ).toBe(false);
+  });
+});
+
+describe("pending punches and admin scan", () => {
+  async function setApproval(required: boolean) {
+    await env.DB.prepare(
+      `INSERT INTO settings (key, value, updated_at)
+       VALUES ('require_attendance_approval', ?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    )
+      .bind(String(required), new Date().toISOString())
+      .run();
+    invalidateSettingsCache();
+  }
+
+  beforeEach(async () => {
+    await setApproval(true);
+  });
+
+  afterEach(async () => {
+    await setApproval(false);
+  });
+
+  it("keeps yesterday's pending punch visible and approvable today", async () => {
+    const id = await makeStudent();
+    const punched = await punchStudent(id, "entry1", "09:00");
+    expect(punched.ok).toBe(true);
+
+    // Next morning: the unreviewed punch must not vanish.
+    vi.setSystemTime(new Date("2026-12-19T08:00:00.000Z"));
+    const pending = (await listPendingPunches("2026-12-19")).filter(
+      (item) => item.studentId === id,
+    );
+    expect(pending).toHaveLength(1);
+    expect(pending[0].localDate).toBe("2026-12-18");
+    expect(await getPendingPunchCount("2026-12-19")).toBeGreaterThanOrEqual(1);
+
+    const approved = await approvePunch(pending[0].id, pending[0].action, {
+      role: "admin",
+      sessionId: "admin-session",
+      adminId: "admin-1",
+      username: "admin",
+      displayName: "مدیر تست",
+      adminRole: "owner",
+      isPrimary: true,
+    });
+    expect(approved.ok).toBe(true);
+    const row = await env.DB.prepare(
+      "SELECT entry_status FROM attendance_sessions WHERE student_id = ?",
+    )
+      .bind(id)
+      .first<{ entry_status: string }>();
+    expect(row?.entry_status).toBe("approved");
+  });
+
+  it("admin scan approves a pending self-punch at its original time", async () => {
+    const id = await makeStudent();
+    // Member self-punches entry at 09:00; it sits pending.
+    expect((await punchStudent(id, "entry1", "09:00")).ok).toBe(true);
+    const before = await env.DB.prepare(
+      "SELECT entry_at, entry_status FROM attendance_sessions WHERE student_id = ?",
+    )
+      .bind(id)
+      .first<{ entry_at: string; entry_status: string }>();
+    expect(before?.entry_status).toBe("pending");
+
+    // Scanner hits it later (11:30): approved, entry time stays 09:00.
+    vi.setSystemTime(new Date("2026-12-18T11:30:00.000Z"));
+    const scanned = await punchStudent(id, "entry1", "", { byAdmin: true });
+    expect(scanned.ok).toBe(true);
+    if (scanned.ok) {
+      expect(scanned.data.approvedPending).toBe(true);
+      expect(scanned.data.already).toBe(false);
+      expect(scanned.data.state.pendingAction).toBeNull();
+      expect(scanned.data.state.entry1).toBe(before?.entry_at);
+    }
+    const after = await env.DB.prepare(
+      "SELECT entry_at, entry_status FROM attendance_sessions WHERE student_id = ?",
+    )
+      .bind(id)
+      .first<{ entry_at: string; entry_status: string }>();
+    expect(after?.entry_status).toBe("approved");
+    expect(after?.entry_at).toBe(before?.entry_at);
+  });
+
+  it("admin scan approves a pending exit at its original time", async () => {
+    const id = await makeStudent();
+    expect((await punchStudent(id, "entry1", "09:00")).ok).toBe(true);
+    expect(
+      (await punchStudent(id, "entry1", "", { byAdmin: true })).ok,
+    ).toBe(true);
+    vi.setSystemTime(new Date("2026-12-18T12:30:00.000Z"));
+    expect((await punchStudent(id, "exit1", "12:00")).ok).toBe(true);
+    const before = await env.DB.prepare(
+      "SELECT exit_at, exit_status FROM attendance_sessions WHERE student_id = ?",
+    )
+      .bind(id)
+      .first<{ exit_at: string; exit_status: string }>();
+    expect(before?.exit_status).toBe("pending");
+
+    vi.setSystemTime(new Date("2026-12-18T13:00:00.000Z"));
+    const scanned = await punchStudent(id, "exit1", "", { byAdmin: true });
+    expect(scanned.ok).toBe(true);
+    if (scanned.ok) expect(scanned.data.approvedPending).toBe(true);
+    const after = await env.DB.prepare(
+      "SELECT exit_at, exit_status FROM attendance_sessions WHERE student_id = ?",
+    )
+      .bind(id)
+      .first<{ exit_at: string; exit_status: string }>();
+    expect(after?.exit_status).toBe("approved");
+    expect(after?.exit_at).toBe(before?.exit_at);
+  });
+
+  it("scan with no prior punch registers entry and exit approved at once", async () => {
+    // Approval is required (set in beforeEach), yet a scan never queues.
+    const id = await makeStudent();
+    const entry = await punchStudent(id, "entry1", "", { byAdmin: true });
+    expect(entry.ok).toBe(true);
+    if (entry.ok) {
+      expect(entry.data.already).toBe(false);
+      expect(entry.data.state.pendingAction).toBeNull();
+      expect(entry.data.state.entry1Status).toBe("approved");
+    }
+    vi.setSystemTime(new Date("2026-12-18T12:00:00.000Z"));
+    const exit = await punchStudent(id, "exit1", "", { byAdmin: true });
+    expect(exit.ok).toBe(true);
+    if (exit.ok) {
+      expect(exit.data.state.pendingAction).toBeNull();
+      expect(exit.data.state.exit1Status).toBe("approved");
+    }
+    const row = await env.DB.prepare(
+      `SELECT entry_status, exit_status, entry_source, exit_source
+       FROM attendance_sessions WHERE student_id = ?`,
+    )
+      .bind(id)
+      .first<{
+        entry_status: string;
+        exit_status: string;
+        entry_source: string;
+        exit_source: string;
+      }>();
+    expect(row).toMatchObject({
+      entry_status: "approved",
+      exit_status: "approved",
+      entry_source: "admin",
+      exit_source: "admin",
+    });
   });
 });

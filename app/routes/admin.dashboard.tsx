@@ -328,7 +328,11 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
                           </p>
                           <p className="mt-0.5 text-[0.625rem] text-ink-500">
                             {PUNCH_STEP_LABELS[item.action]} • صندلی{" "}
-                            {toPersianDigits(item.seatNo)} • ساعت{" "}
+                            {toPersianDigits(item.seatNo)} •{" "}
+                            {item.localDate !== date
+                              ? `${formatJalali(item.localDate, "monthDay")} • `
+                              : ""}
+                            ساعت{" "}
                             {toPersianDigits(localTimeString(item.at, timeZone))}
                           </p>
                         </div>

@@ -42,7 +42,7 @@
     <string name="label_membership_head">اعتبار عضویت تا:</string>
     <string name="entry">ثبت ورود</string>
     <string name="completed">تکمیل شده</string>
-    <string name="pending">در انتظار تایید</string>
+    <string name="pending">در انتظار تأیید مدیر</string>
     <string name="working">در حال ثبت…</string>
     <string name="auto_close_caption">بازگشت خودکار به اسکنر…</string>
     <string name="err_invalid_card_heading">کارت معتبر نیست</string>

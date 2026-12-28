@@ -40,7 +40,10 @@ export async function action({ request }: { request: Request }) {
   );
   if (!limit.allowed) {
     return json(
-      { ok: false, error: "تعداد درخواست‌ها زیاد است. کمی بعد دوباره تلاش کنید." },
+      {
+        ok: false,
+        error: "تعداد درخواست‌ها زیاد است. کمی بعد دوباره تلاش کنید.",
+      },
       429,
     );
   }
@@ -58,7 +61,12 @@ export async function action({ request }: { request: Request }) {
   );
   if (!result.ok) {
     return json(
-      { ok: false, error: result.error, state: result.state, date: result.date },
+      {
+        ok: false,
+        error: result.error,
+        state: result.state,
+        date: result.date,
+      },
       409,
     );
   }
@@ -69,7 +77,10 @@ export async function action({ request }: { request: Request }) {
     date: result.data.date,
     timeZone: result.data.timeZone,
     already: result.data.already,
-    message: result.data.already
+    pendingApproval: Boolean(result.data.pendingApproval),
+    message: result.data.pendingApproval
+      ? "در انتظار تأیید مدیر"
+      : result.data.already
       ? "این عمل قبلاً ثبت شده است."
       : result.data.state.pendingAction
         ? `${ACTION_LABELS[parsed.data.action as PunchAction]} ثبت شد و در انتظار تایید مدیر است.`

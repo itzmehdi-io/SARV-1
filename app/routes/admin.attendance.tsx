@@ -96,7 +96,10 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   const [rows, pending, students] = await Promise.all([
     getAdminAttendance(date, q),
-    listPendingPunches(date),
+    // Pending approvals are bounded by today, not by the browsed day:
+    // unreviewed punches from earlier days stay visible (and approvable)
+    // whichever date the records table below is showing.
+    listPendingPunches(today),
     listStudentOptions(),
   ]);
 
@@ -425,7 +428,7 @@ export default function AdminAttendance({
         <Card className="mb-4 overflow-hidden border-warning-200">
           <CardHeader
             title="در انتظار تایید"
-            description={`${toPersianDigits(pending.length)} ثبت خودکار برای ${formatJalali(date, "weekday")}`}
+            description={`${toPersianDigits(pending.length)} ثبت خودکار تا امروز؛ ثبت‌های روزهای قبل هم همین‌جا بررسی می‌شوند`}
             icon="warning"
             className="max-sm:[&_h2+p]:hidden"
           />
@@ -435,7 +438,7 @@ export default function AdminAttendance({
                 key={`${item.id}:${item.action}`}
                 item={item}
                 timeZone={timeZone}
-                date={date}
+                date={item.localDate}
               />
             ))}
           </ul>

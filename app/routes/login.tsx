@@ -65,7 +65,11 @@ export async function loader({ request }: Route.LoaderArgs) {
     );
   }
 
-  return { next, intent };
+  // Admin announcements belong on the login page too, like home/register:
+  // this is the first screen most members see.
+  const { listActiveMessages } = await import("~/.server/services/messages");
+  const messages = await listActiveMessages({ surface: "home" });
+  return { next, intent, messages };
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -225,7 +229,7 @@ export function meta() {
 }
 
 export default function LoginPage({ loaderData }: Route.ComponentProps) {
-  const { intent, next } = loaderData;
+  const { intent, next, messages } = loaderData;
   const { fetcher, submit } = useJsonFetcher<ActionResult>();
   const [showPassword, setShowPassword] = useState(false);
   const busy = fetcher.state !== "idle";
@@ -243,7 +247,7 @@ export default function LoginPage({ loaderData }: Route.ComponentProps) {
   }
 
   return (
-    <AuthLayout>
+    <AuthLayout messages={messages}>
       <div className="mb-3 flex justify-start">
         <Link
           to="/"
