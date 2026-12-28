@@ -2,7 +2,7 @@ import type { Route } from "./+types/me.attendance";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher, useSearchParams } from "react-router";
 import {
-  requireStudent,
+  requireActiveStudent,
   mutationGuard,
   fail,
   readJson,
@@ -43,13 +43,13 @@ import { Icon } from "~/components/icons";
 import { DangerHoverButton, RippleButton } from "~/components/animations";
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const user = await requireStudent(request);
+  const user = await requireActiveStudent(request);
   const today = await getTodayForStudent(user.studentId);
   return { user, today };
 }
 
 export async function action({ request }: Route.ActionArgs) {
-  const user = await requireStudent(request);
+  const user = await requireActiveStudent(request);
   const guard = mutationGuard(request);
   if (guard) return guard;
 

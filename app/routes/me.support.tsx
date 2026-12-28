@@ -4,7 +4,7 @@ import {
   mutationGuard,
   ok,
   readJson,
-  requireStudent,
+  requireActiveStudent,
   zodFieldErrors,
 } from "~/.server/guards";
 import { clientIp } from "~/.server/session";
@@ -17,7 +17,7 @@ import { PageHeader } from "~/components/ui";
 import { SupportDesk } from "~/components/SupportDesk";
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const user = await requireStudent(request);
+  const user = await requireActiveStudent(request);
   const { listTicketsForStudent } = await import(
     "~/.server/services/support-tickets"
   );
@@ -28,7 +28,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export async function action({ request }: Route.ActionArgs) {
-  const user = await requireStudent(request);
+  const user = await requireActiveStudent(request);
   const guard = mutationGuard(request);
   if (guard) return guard;
 

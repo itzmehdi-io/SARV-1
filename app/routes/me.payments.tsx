@@ -1,6 +1,6 @@
 import type { Route } from "./+types/me.payments";
 import { Link } from "react-router";
-import { requireStudent } from "~/.server/guards";
+import { requireActiveStudent } from "~/.server/guards";
 import { getStudentPayments } from "~/.server/services/payments";
 import { getSettings } from "~/.server/services/settings";
 import { formatJalali, todayLocalDate } from "~/shared/date";
@@ -11,7 +11,7 @@ import { FillButton } from "~/components/animations";
 import { Icon } from "~/components/icons";
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const user = await requireStudent(request);
+  const user = await requireActiveStudent(request);
   const [payments, settings] = await Promise.all([
     getStudentPayments(user.studentId),
     getSettings(),

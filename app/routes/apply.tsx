@@ -27,7 +27,16 @@ type MembershipActionArgs = Parameters<typeof membershipAction>[0];
 // The seat/receipt step shares its data and mutation logic with the renewal
 // screen; only the surrounding layout and status banner differ. The same route
 // also accepts the floating support widget's JSON ticket requests.
+/**
+ * The legacy standalone onboarding route is kept intact for future changes but
+ * disabled: new members land inside the panel at /me/membership instead.
+ */
+const APPLY_FLOW_ENABLED = false;
+
 export async function action(args: Route.ActionArgs) {
+  if (!APPLY_FLOW_ENABLED) {
+    throw redirect("/me/membership");
+  }
   const contentType = args.request.headers.get("content-type") ?? "";
   if (contentType.includes("application/json")) {
     return handleSupportAction(args.request);
@@ -116,6 +125,9 @@ async function handleSupportAction(request: Request) {
 type MembershipLoaderArgs = Parameters<typeof membershipLoader>[0];
 
 export async function loader(args: Route.LoaderArgs) {
+  if (!APPLY_FLOW_ENABLED) {
+    throw redirect("/me/membership");
+  }
   const data = await membershipLoader(args as unknown as MembershipLoaderArgs);
   // Active members belong in the panel — including one with a pending renewal,
   // who follows the request on the renewal page instead of /apply. When the

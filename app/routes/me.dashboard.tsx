@@ -8,7 +8,7 @@ import { getStudentPayments } from "~/.server/services/payments";
 import { getStudent } from "~/.server/services/students";
 import { ensureCardToken } from "~/.server/services/registrations";
 import { getSettings } from "~/.server/services/settings";
-import { formatJalali, formatDurationFa } from "~/shared/date";
+import { formatJalali, formatDurationFa, todayLocalDate } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
 import {
   membershipEndText,
@@ -24,18 +24,27 @@ import { nextActionLabel } from "~/shared/attendance";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireStudent(request);
-  const [today, history, payments, student, cardToken, settings] =
-    await Promise.all([
-      getTodayForStudent(user.studentId),
-      getStudentHistory(user.studentId, { pageSize: 5 }),
-      getStudentPayments(user.studentId),
-      getStudent(user.studentId),
-      user.seatNo > 0 ? ensureCardToken(user.studentId) : Promise.resolve(null),
-      getSettings(),
-    ]);
+  const settings = await getSettings();
+  const localToday = todayLocalDate(settings.timezone);
+  // Unapproved members still get the panel shell, but none of the dashboard
+  // data is loaded until an admin confirms their membership.
+  if (
+    membershipState(user.membershipStart, user.membershipEnd, localToday)
+      .state !== "active"
+  ) {
+    return { locked: true as const, user };
+  }
+  const [today, history, payments, student, cardToken] = await Promise.all([
+    getTodayForStudent(user.studentId),
+    getStudentHistory(user.studentId, { pageSize: 5 }),
+    getStudentPayments(user.studentId),
+    getStudent(user.studentId),
+    user.seatNo > 0 ? ensureCardToken(user.studentId) : Promise.resolve(null),
+  ]);
   const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0);
   const origin = publicOrigin(request);
   return {
+    locked: false as const,
     user,
     today,
     recent: history.rows,
@@ -54,7 +63,36 @@ export function meta() {
   return [{ title: "داشبورد من | سرو" }];
 }
 
+function LockedMemberDashboard({ firstName }: { firstName: string }) {
+  return (
+    <div>
+      <PageHeader title={`سلام ${firstName} جان`} />
+      <Card className="mx-auto max-w-xl p-6 text-center">
+        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-warning-100 text-warning-700">
+          <Icon name="lock" className="h-6 w-6" />
+        </span>
+        <h2 className="mt-3 text-base font-extrabold text-ink-900">
+          عضویت شما هنوز تایید نشده است
+        </h2>
+        <p className="mx-auto mt-2 max-w-md text-xs leading-6 text-ink-500">
+          برای دسترسی به بخش‌های پنل، از قسمت «تمدید عضویت» صندلی خود را انتخاب
+          کرده و رسید پرداخت را بارگذاری کنید. پس از تایید اعتبار عضویت توسط
+          مدیر، همه خدمات پنل برای شما فعال می‌شود.
+        </p>
+        <div className="mt-5 flex justify-center">
+          <LinkButton to="/me/membership" icon="ticket" size="lg">
+            رفتن به تمدید عضویت
+          </LinkButton>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
 export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
+  if (loaderData.locked) {
+    return <LockedMemberDashboard firstName={loaderData.user.firstName} />;
+  }
   const {
     user,
     today,
