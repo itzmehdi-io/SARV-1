@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { watchPageErrors } from "./helpers";
+import { loginMember, seed, watchPageErrors } from "./helpers";
 
 const receiptPng = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
@@ -62,6 +62,19 @@ test("new registration enters a locked panel and unlocks only via membership app
     .filter({ hasText: "ابتدا عضویت خود را فعال کنید" })
     .first();
   await expect(homeNotice).toBeVisible();
+  const backdrop = page.getByTestId("locked-dashboard-backdrop");
+  await expect(backdrop).toHaveAttribute("aria-hidden", "true");
+  const backdropStyle = await backdrop.evaluate((element) => {
+    const style = window.getComputedStyle(element);
+    return {
+      filter: style.filter,
+      pointerEvents: style.pointerEvents,
+      inert: (element as HTMLElement).inert,
+    };
+  });
+  expect(backdropStyle.filter).toContain("blur");
+  expect(backdropStyle.pointerEvents).toBe("none");
+  expect(backdropStyle.inert).toBe(true);
   const homeHeadingBox = await homeHeading.boundingBox();
   const homeNoticeBox = await homeNotice.boundingBox();
   expect(homeHeadingBox!.y).toBeLessThan(homeNoticeBox!.y);
@@ -111,5 +124,44 @@ test("new registration enters a locked panel and unlocks only via membership app
   // The legacy standalone /apply route is disabled and redirects into the panel.
   await page.goto("/apply");
   await expect(page).toHaveURL(/\/me\/membership/);
+  expect(errors).toEqual([]);
+});
+
+test("expired membership shows the expired locked dashboard with a blurred shell", async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await loginMember(page, seed.members.e);
+  await page.goto("/me");
+
+  await expect(
+    page.getByRole("heading", {
+      name: "اعتبار عضویت شما به پایان رسیده است",
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "عضویت شما هنوز تایید نشده است" }),
+  ).toHaveCount(0);
+  const card = page.getByTestId("locked-membership-card");
+  await expect(card).toContainText(
+    "پس از تایید، پنل شما مجدداً فعال می‌شود.",
+  );
+  await expect(
+    page.getByText("عضویت شما هنوز تایید نشده است", { exact: true }),
+  ).toHaveCount(0);
+
+  const backdrop = page.getByTestId("locked-dashboard-backdrop");
+  await expect(backdrop).toHaveAttribute("aria-hidden", "true");
+  const backdropStyle = await backdrop.evaluate((element) => {
+    const style = window.getComputedStyle(element);
+    return {
+      filter: style.filter,
+      pointerEvents: style.pointerEvents,
+      inert: (element as HTMLElement).inert,
+    };
+  });
+  expect(backdropStyle.filter).toContain("blur");
+  expect(backdropStyle.pointerEvents).toBe("none");
+  expect(backdropStyle.inert).toBe(true);
   expect(errors).toEqual([]);
 });

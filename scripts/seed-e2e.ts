@@ -81,6 +81,14 @@ const MEMBER_D = {
   seatNo: 14,
   token: "900000000000000004",
 };
+const MEMBER_E = {
+  username: "0010000005",
+  password: "0010000005",
+  firstName: "عضو",
+  lastName: "منقضی",
+  seatNo: 15,
+  token: "900000000000000005",
+};
 
 const adminId = "e2e-admin-1";
 const developerId = "e2e-developer-1";
@@ -225,6 +233,14 @@ const studentA = await seedMember(MEMBER_A, "0010000001", 11, MEMBER_A.token);
 const studentB = await seedMember(MEMBER_B, "0010000002", 12, MEMBER_B.token);
 const studentC = await seedMember(MEMBER_C, "0010000003", 0, null);
 const studentD = await seedMember(MEMBER_D, "0010000004", 14, MEMBER_D.token);
+const studentE = await seedMember(MEMBER_E, "0010000005", 15, MEMBER_E.token);
+// Expired membership: used to verify the expired locked-dashboard wording.
+await db
+  .prepare(
+    "UPDATE students SET membership_start = ?, membership_end = ? WHERE id = ?",
+  )
+  .bind(day(-60), day(-1), studentE)
+  .run();
 
 // Pending seat request with a tiny valid PNG receipt for the approval flow.
 await db
@@ -382,6 +398,7 @@ const seed = {
     b: { ...MEMBER_B, id: studentB },
     c: { ...MEMBER_C, id: studentC },
     d: { ...MEMBER_D, id: studentD },
+    e: { ...MEMBER_E, id: studentE },
   },
   requestId,
   today,
