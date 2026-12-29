@@ -457,7 +457,23 @@ export async function deleteAdmin(
     return { ok: false, error: "حساب خودتان را نمی‌توانید حذف کنید." };
   }
   if (target.roles.includes(ADMIN_ROLE_OWNER)) {
-    return { ok: false, error: "حساب مدیر اصلی قابل حذف نیست." };
+    // A redundant primary admin may be deleted by another primary admin;
+    // the last remaining one is protected so the system is never left
+    // without an owner.
+    if (!actor.isPrimary) {
+      return { ok: false, error: "حساب مدیر اصلی قابل حذف نیست." };
+    }
+    const owners = await env.DB.prepare(
+      `SELECT COUNT(DISTINCT admin_id) AS count FROM admin_roles WHERE role = ?`,
+    )
+      .bind(ADMIN_ROLE_OWNER)
+      .first<{ count: number }>();
+    if (Number(owners?.count ?? 0) <= 1) {
+      return {
+        ok: false,
+        error: "حداقل یک مدیر اصلی باید در سامانه باقی بماند.",
+      };
+    }
   }
   if (!actor.isPrimary && target.roles.some(isPrivilegedAdminRole)) {
     return {
