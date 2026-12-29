@@ -258,6 +258,9 @@ export default function AdminAdmins({
   const [deleting, setDeleting] = useState<AdminListItem | null>(null);
   const [notice, setNotice] = useState<{ id: number; text: string } | null>(null);
   const noticeSeq = useRef(0);
+  const ownerCount = admins.filter((row) =>
+    row.roles.includes("owner"),
+  ).length;
 
   const fieldErrors =
     actionData && !actionData.ok ? actionData.fieldErrors : undefined;
@@ -452,7 +455,9 @@ export default function AdminAdmins({
                   !isSelf &&
                   (isPrimary || !hasPrivilegedRole);
                 const canDeleteRow =
-                  canEditRow && !row.roles.includes("owner");
+                  canEditRow &&
+                  (!row.roles.includes("owner") ||
+                    (isPrimary && ownerCount > 1));
                 return (
                   <tr
                     key={row.id}
@@ -528,7 +533,9 @@ export default function AdminAdmins({
             const hasPrivilegedRole = row.roles.some(isPrivilegedAdminRole);
             const canEditRow =
               canManage && !isSelf && (isPrimary || !hasPrivilegedRole);
-            const canDeleteRow = canEditRow && !row.roles.includes("owner");
+            const canDeleteRow =
+              canEditRow &&
+              (!row.roles.includes("owner") || (isPrimary && ownerCount > 1));
             return (
               <li key={row.id} className="px-4 py-3.5">
                 <div className="flex items-start justify-between gap-2">
