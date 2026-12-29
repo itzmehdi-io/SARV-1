@@ -236,7 +236,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               <>
                 <Link
                   to="/login"
-                  aria-label="ورود به حساب"
+                  aria-label="ورود به حساب کاربری"
                   className={buttonClass({
                     size: "sm",
                     className:
@@ -244,11 +244,11 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                   })}
                 >
                   <Icon name="login" className="h-4 w-4" />
-                  <span className="hidden sm:inline">ورود به حساب</span>
+                  <span className="hidden sm:inline">ورود به حساب کاربری</span>
                 </Link>
                 <Link
                   to="/register"
-                  aria-label="ثبت نام عضو جدید"
+                  aria-label="ثبت نام"
                   className={buttonClass({
                     size: "sm",
                     className:
@@ -256,7 +256,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                   })}
                 >
                   <Icon name="user-plus" className="h-4 w-4" />
-                  <span className="hidden sm:inline">ثبت نام عضو جدید</span>
+                  <span className="hidden sm:inline">ثبت نام</span>
                 </Link>
               </>
             )}

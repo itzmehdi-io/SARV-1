@@ -4,7 +4,7 @@ import { Icon } from "./icons";
 
 /**
  * The default header actions for a visitor who has not signed in yet: the
- * «ورود به حساب» and «ثبت نام عضو جدید» buttons. Every signed-in header uses
+ * «ورود به حساب کاربری» and «ثبت نام» buttons. Every signed-in header uses
  * the account dropdown (`UserMenu`) instead of loose buttons.
  */
 export function GuestAuthButtons({
@@ -21,7 +21,7 @@ export function GuestAuthButtons({
       {hideLogin ? null : (
         <Link
           to="/login"
-          aria-label="ورود به حساب"
+          aria-label="ورود به حساب کاربری"
           className={buttonClass({
             size: "sm",
             className:
@@ -29,13 +29,13 @@ export function GuestAuthButtons({
           })}
         >
           <Icon name="login" className="h-4 w-4" />
-          <span className="hidden sm:inline">ورود به حساب</span>
+          <span className="hidden sm:inline">ورود به حساب کاربری</span>
         </Link>
       )}
       {hideRegister ? null : (
         <Link
           to="/register"
-          aria-label="ثبت نام عضو جدید"
+          aria-label="ثبت نام"
           className={buttonClass({
             variant: "outline",
             size: "sm",
@@ -44,7 +44,7 @@ export function GuestAuthButtons({
           })}
         >
           <Icon name="user-plus" className="h-4 w-4" />
-          <span className="hidden sm:inline">ثبت نام عضو جدید</span>
+          <span className="hidden sm:inline">ثبت نام</span>
         </Link>
       )}
     </div>
