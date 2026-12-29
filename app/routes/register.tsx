@@ -368,7 +368,7 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
 
         <div className="flex flex-col gap-2 border-t border-ink-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
           <Button type="submit" size="lg" loading={busy} icon="check">
-            ایجاد حساب و ادامه
+            ساخت حساب و ادامه
           </Button>
           <div className="flex items-center justify-center gap-2 text-[0.6875rem]">
             <span className="font-medium text-ink-500">

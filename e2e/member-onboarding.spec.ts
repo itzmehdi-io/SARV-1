@@ -22,7 +22,7 @@ test("new registration enters a locked panel and unlocks only via membership app
   await page.locator("#phone").fill("09120000021");
   await page.locator("#grade").selectOption({ index: 1 });
   await page.locator("#school").fill("دبیرستان تست");
-  await page.getByRole("button", { name: "ایجاد حساب و ادامه" }).click();
+  await page.getByRole("button", { name: "ساخت حساب و ادامه" }).click();
   const review = page.getByRole("dialog");
   await expect(review).toBeVisible();
   await review.getByRole("button", { name: "ساخت حساب" }).click();
