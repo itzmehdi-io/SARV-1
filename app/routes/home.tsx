@@ -208,13 +208,13 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           aria-hidden="true"
           className="sarv-stars pointer-events-none absolute inset-0 opacity-[0.05]"
         />
-        <div className="relative mx-auto flex min-w-0 flex-nowrap items-center gap-2 px-3 py-2.5 sm:max-w-[96rem] sm:gap-3 sm:px-5">
+        <div className="relative mx-auto flex min-w-0 flex-nowrap items-center gap-2 px-[clamp(0.5rem,2.6vw,0.75rem)] py-2.5 sm:max-w-[96rem] sm:gap-3 sm:px-5">
           <BrandLogo
             compact
             smallText
             light
             className="sm:hidden"
-            imgClassName="h-11"
+            imgClassName="h-[clamp(2.25rem,10vw,2.75rem)]"
           />
           <BrandLogo
             light
@@ -245,10 +245,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                   className={buttonClass({
                     size: "sm",
                     className:
-                      "h-11 w-11 justify-center gap-1.5 bg-white! px-0 text-[#0b2d5b]! hover:bg-navy-50! active:bg-navy-100! sm:h-9 sm:w-auto sm:px-3.5",
+                      "mobile-control h-11 w-11 justify-center gap-1.5 bg-white! px-0 text-[#0b2d5b]! hover:bg-navy-50! active:bg-navy-100! sm:h-9 sm:w-auto sm:px-3.5",
                   })}
                 >
-                  <Icon name="login" className="h-4 w-4" />
+                  <Icon name="login" className="mobile-control-icon h-4 w-4" />
                   <span className="hidden sm:inline">ورود به حساب کاربری</span>
                 </Link>
                 <Link
@@ -257,10 +257,13 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                   className={buttonClass({
                     size: "sm",
                     className:
-                      "h-11 w-11 justify-center gap-1.5 border border-white/25 bg-transparent! px-0 text-white! hover:bg-white/10! sm:h-9 sm:w-auto sm:px-3.5",
+                      "mobile-control h-11 w-11 justify-center gap-1.5 border border-white/25 bg-transparent! px-0 text-white! hover:bg-white/10! sm:h-9 sm:w-auto sm:px-3.5",
                   })}
                 >
-                  <Icon name="user-plus" className="h-4 w-4" />
+                  <Icon
+                    name="user-plus"
+                    className="mobile-control-icon h-4 w-4"
+                  />
                   <span className="hidden sm:inline">ثبت نام</span>
                 </Link>
               </>
@@ -282,7 +285,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
           {/* Mobile hero: the same sequence in a shorter, lighter run with no
               pointer spotlight. */}
-          <div className="lg:hidden">
+          <div className="relative z-10 lg:hidden">
             <HeroIntro
               compact
               spotlight={false}
@@ -380,7 +383,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           </div>
 
           {/* Desktop hero: assembles in sequence without a pointer spotlight. */}
-          <div className="hidden lg:block">
+          <div className="relative z-10 hidden lg:block">
             <HeroIntro
               spotlight={false}
               className="px-10! py-12!"

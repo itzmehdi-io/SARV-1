@@ -111,7 +111,7 @@ function NavList({
               className={cn(
                 "group flex cursor-not-allowed select-none items-center rounded-lg font-medium text-navy-100/45",
                 compact
-                  ? "min-h-12 gap-3 px-3 py-2 text-base"
+                  ? "min-h-[3em] gap-[0.65em] px-[0.75em] py-[0.4em] text-[1em]"
                   : "h-11 gap-2.5 px-3 text-[0.8125rem]",
               )}
             >
@@ -119,7 +119,9 @@ function NavList({
                 name={item.icon}
                 className={cn(
                   "shrink-0 text-navy-100/40",
-                  compact ? "h-5 w-5" : "h-[1.125rem] w-[1.125rem]",
+                  compact
+                    ? "h-[1.15em] w-[1.15em]"
+                    : "h-[1.125rem] w-[1.125rem]",
                 )}
               />
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
@@ -127,7 +129,7 @@ function NavList({
                 name="lock"
                 className={cn(
                   "shrink-0 text-navy-100/45",
-                  compact ? "h-4 w-4" : "h-4 w-4",
+                  compact ? "h-[0.95em] w-[0.95em]" : "h-4 w-4",
                 )}
               />
             </span>
@@ -142,7 +144,7 @@ function NavList({
                 cn(
                   "group flex items-center rounded-lg transition-colors lg:h-10",
                   compact
-                    ? "min-h-12 gap-3 px-3 py-2 text-base"
+                    ? "min-h-[3em] gap-[0.65em] px-[0.75em] py-[0.4em] text-[1em]"
                     : "h-11 gap-2.5 px-3 text-[0.8125rem]",
                   isActive
                     ? "sarv-nav-active font-bold"
@@ -156,7 +158,9 @@ function NavList({
                     name={item.icon}
                     className={cn(
                       "shrink-0",
-                      compact ? "h-5 w-5" : "h-[1.125rem] w-[1.125rem]",
+                      compact
+                        ? "h-[1.15em] w-[1.15em]"
+                        : "h-[1.125rem] w-[1.125rem]",
                       isActive
                         ? "sarv-nav-icon"
                         : "text-navy-100/70 group-hover:text-white",
@@ -166,8 +170,10 @@ function NavList({
                   {item.badge && item.badge > 0 ? (
                     <span
                       className={cn(
-                        "min-w-5 rounded-full px-1.5 py-0.5 text-center font-bold leading-4",
-                        compact ? "text-[0.6875rem]" : "text-[0.625rem]",
+                        "rounded-full text-center font-bold leading-[1.2]",
+                        compact
+                          ? "min-w-[1.5em] px-[0.35em] py-[0.1em] text-[0.72em]"
+                          : "min-w-5 px-1.5 py-0.5 text-[0.625rem]",
                         item.badgeTone === "amber"
                           ? isActive
                             ? "bg-warning-400 text-warning-950"
@@ -268,38 +274,38 @@ function DrawerNav({
           aria-label="منوی اصلی"
           tabIndex={-1}
           onKeyDown={trapFocus}
-          className="drawer-in fixed inset-y-0 start-0 z-modal flex w-[min(19rem,86vw)] flex-col overflow-hidden bg-navy pt-[env(safe-area-inset-top)] text-white shadow-modal outline-none"
+          className="drawer-in fixed inset-y-0 start-0 z-modal flex w-[min(15rem,64vw)] flex-col overflow-hidden bg-navy pt-[env(safe-area-inset-top)] text-white shadow-modal outline-none"
         >
           {/* Faded star lattice along the bottom half of the menu. */}
           <div
             aria-hidden="true"
             className="sarv-stars-fade pointer-events-none absolute inset-x-0 bottom-0 h-1/2"
           />
-          <div className="relative z-10 flex h-16 items-center justify-between gap-2 border-b border-white/10 px-3.5">
+          <div className="relative z-10 flex h-[clamp(3.25rem,13vw,3.75rem)] items-center justify-between gap-2 border-b border-white/10 px-[clamp(0.55rem,2.6vw,0.875rem)]">
             <Link
               to="/"
               onClick={onClose}
               aria-label="صفحه اصلی"
               title="صفحه اصلی"
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/15 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+              className="mobile-control inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/15 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
             >
-              <Icon name="home" className="h-5 w-5" />
+              <Icon name="home" className="mobile-control-icon h-5 w-5" />
             </Link>
             <button
               ref={closeRef}
               type="button"
               onClick={onClose}
               aria-label="بستن منو"
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/15 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+              className="mobile-control inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/15 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
             >
-              <Icon name="x" className="h-5 w-5" />
+              <Icon name="x" className="mobile-control-icon h-5 w-5" />
             </button>
           </div>
 
           <nav
             aria-label="منوی اصلی"
             className={cn(
-              "relative z-10 mt-3 flex-1 overflow-y-auto px-3",
+              "relative z-10 mt-3 flex-1 overflow-y-auto px-[clamp(0.5rem,2.6vw,0.75rem)] text-[clamp(0.8125rem,3.6vw,0.9375rem)]",
               onSearch
                 ? "pb-3"
                 : "pb-[max(0.75rem,env(safe-area-inset-bottom))]",
@@ -309,7 +315,7 @@ function DrawerNav({
           </nav>
 
           {onSearch ? (
-            <div className="relative z-10 shrink-0 border-t border-white/10 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <div className="relative z-10 shrink-0 border-t border-white/10 px-[clamp(0.5rem,2.6vw,0.75rem)] pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               <button
                 type="button"
                 onClick={() => {
@@ -318,9 +324,9 @@ function DrawerNav({
                 }}
                 aria-label="جستجوی سریع"
                 title="جستجوی سریع"
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/15 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+                className="mobile-control inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/15 text-white/80 transition-colors hover:bg-white/10 hover:text-white"
               >
-                <Icon name="search" className="h-5 w-5" />
+                <Icon name="search" className="mobile-control-icon h-5 w-5" />
               </button>
             </div>
           ) : null}
@@ -412,16 +418,16 @@ export function PortalShell({
           className="no-print sticky top-0 z-sticky border-b border-ink-200 bg-card pt-[env(safe-area-inset-top)]"
           data-tour-id="header-bar"
         >
-          <div className="flex h-16 items-center gap-2 px-3 sm:gap-3 sm:px-6">
+          <div className="flex h-[clamp(3.25rem,13vw,4rem)] items-center gap-2 px-[clamp(0.5rem,2.6vw,0.75rem)] sm:h-16 sm:gap-3 sm:px-6">
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="باز کردن منو"
               aria-expanded={drawerOpen}
               aria-controls="mobile-nav"
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-ink-200 bg-card text-ink-700 transition-colors hover:bg-ink-50 lg:hidden"
+              className="mobile-control inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-ink-200 bg-card text-ink-700 transition-colors hover:bg-ink-50 lg:hidden"
             >
-              <Icon name="menu" className="h-5 w-5" />
+              <Icon name="menu" className="mobile-control-icon h-5 w-5" />
             </button>
 
             {/* The mobile header keeps the date and account controls; the

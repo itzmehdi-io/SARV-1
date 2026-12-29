@@ -87,10 +87,23 @@ export function Combobox({
   const [synced, setSynced] = React.useState({ value, display });
   const [open, setOpen] = React.useState(false);
   const [index, setIndex] = React.useState(0);
+  const [inline, setInline] = React.useState(false);
   const listId = React.useId();
   const inputRef = React.useRef<HTMLInputElement>(null);
   const rootRef = React.useRef<HTMLDivElement>(null);
   const panelRef = React.useRef<HTMLDivElement>(null);
+
+  // On phones the list opens in flow right under the input instead of in a
+  // fixed portal: the on-screen keyboard resizes the visual viewport after the
+  // first tap, which left a fixed panel floating at its pre-keyboard position
+  // until the next interaction.
+  React.useEffect(() => {
+    const query = window.matchMedia("(max-width: 639px)");
+    const sync = () => setInline(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
 
   // The parent changed the value (reset, opened modal, swapped member): show it.
   if (value !== synced.value || display !== synced.display) {
@@ -163,7 +176,7 @@ export function Combobox({
     floatingRef: panelRef,
   });
   const position = useFloatingPosition({
-    open,
+    open: open && !inline,
     triggerRef: rootRef,
     floatingRef: panelRef,
     align: "start",
@@ -256,74 +269,90 @@ export function Combobox({
         </button>
       </div>
       {name ? <input type="hidden" name={name} value={value} /> : null}
-      {open ? (
-        <Portal>
-          <div
-            ref={panelRef}
-            style={position ?? { position: "fixed", top: -9999, left: -9999 }}
-            className="z-tooltip"
-          >
-            <ul
-              id={listId}
-              role="listbox"
-              aria-label={aria["aria-label"] ?? "پیشنهادها"}
-              className="max-h-56 w-full overflow-auto overscroll-contain rounded-xl border border-ink-200 bg-popover p-1 text-xs leading-6 text-popover-foreground shadow-pop"
-            >
-              {filtered.length === 0 ? (
-                <li className="px-2.5 py-2 text-ink-500">{emptyText}</li>
-              ) : (
-                filtered.map((option, optionIndex) => {
-                  const active = optionIndex === index;
-                  const selectedOption = option.value === value;
-                  const optionFolded = fold(option.label);
-                  const prefixMatch =
-                    Boolean(foldedQuery) &&
-                    q !== display &&
-                    optionFolded.startsWith(foldedQuery);
-                  const prefixLength = prefixMatch
-                    ? foldedPrefixLength(option.label, foldedQuery)
-                    : 0;
-                  return (
-                    <li
-                      key={option.value}
-                      id={`${listId}-option-${optionIndex}`}
-                      role="option"
-                      data-index={optionIndex}
-                      aria-selected={selectedOption}
-                      onMouseDown={(event) => {
-                        event.preventDefault();
-                        pick(option);
-                      }}
-                      onMouseEnter={() => setIndex(optionIndex)}
-                      className={cn(
-                        "flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 transition-colors",
-                        active && "bg-ink-100",
-                        selectedOption && "font-semibold text-brand-800",
-                      )}
-                    >
-                      <span className="min-w-0 break-words">
-                        {prefixMatch ? (
-                          <>
-                            <span className="font-semibold">
-                              {option.label.slice(0, prefixLength)}
-                            </span>
-                            {option.label.slice(prefixLength)}
-                          </>
-                        ) : (
-                          option.label
+      {open
+        ? (() => {
+            const list = (
+              <ul
+                id={listId}
+                role="listbox"
+                aria-label={aria["aria-label"] ?? "پیشنهادها"}
+                className="max-h-56 w-full overflow-auto overscroll-contain rounded-xl border border-ink-200 bg-popover p-1 text-xs leading-6 text-popover-foreground shadow-pop"
+              >
+                {filtered.length === 0 ? (
+                  <li className="px-2.5 py-2 text-ink-500">{emptyText}</li>
+                ) : (
+                  filtered.map((option, optionIndex) => {
+                    const active = optionIndex === index;
+                    const selectedOption = option.value === value;
+                    const optionFolded = fold(option.label);
+                    const prefixMatch =
+                      Boolean(foldedQuery) &&
+                      q !== display &&
+                      optionFolded.startsWith(foldedQuery);
+                    const prefixLength = prefixMatch
+                      ? foldedPrefixLength(option.label, foldedQuery)
+                      : 0;
+                    return (
+                      <li
+                        key={option.value}
+                        id={`${listId}-option-${optionIndex}`}
+                        role="option"
+                        data-index={optionIndex}
+                        aria-selected={selectedOption}
+                        onMouseDown={(event) => {
+                          event.preventDefault();
+                          pick(option);
+                        }}
+                        onMouseEnter={() => setIndex(optionIndex)}
+                        className={cn(
+                          "flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 transition-colors",
+                          active && "bg-ink-100",
+                          selectedOption && "font-semibold text-brand-800",
                         )}
-                      </span>
-                      {selectedOption ? (
-                        <Icon name="check" className="h-3.5 w-3.5 shrink-0" />
-                      ) : null}
-                    </li>
-                  );
-                })
-              )}
-            </ul>
-          </div>
-        </Portal>
-      ) : null}
+                      >
+                        <span className="min-w-0 break-words">
+                          {prefixMatch ? (
+                            <>
+                              <span className="font-semibold">
+                                {option.label.slice(0, prefixLength)}
+                              </span>
+                              {option.label.slice(prefixLength)}
+                            </>
+                          ) : (
+                            option.label
+                          )}
+                        </span>
+                        {selectedOption ? (
+                          <Icon name="check" className="h-3.5 w-3.5 shrink-0" />
+                        ) : null}
+                      </li>
+                    );
+                  })
+                )}
+              </ul>
+            );
+            if (inline) {
+              return (
+                <div ref={panelRef} className="relative z-20 mt-1">
+                  {list}
+                </div>
+              );
+            }
+            return (
+              <Portal>
+                <div
+                  ref={panelRef}
+                  style={
+                    position ?? { position: "fixed", top: -9999, left: -9999 }
+                  }
+                  className="z-tooltip"
+                >
+                  {list}
+                </div>
+              </Portal>
+            );
+          })()
+        : null}
     </div>
   );
 }

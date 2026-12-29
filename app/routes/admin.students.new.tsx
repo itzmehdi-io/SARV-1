@@ -86,8 +86,7 @@ export default function NewStudent({ loaderData, actionData }: Route.ComponentPr
     <div>
       <PageHeader
         title="افزودن عضو جدید"
-        inlineActions
-        actions={
+        leading={
           <BackButton
             fallback="/admin/students"
             label="بازگشت به لیست اعضا"

@@ -145,8 +145,8 @@ const paths: Record<IconName, React.ReactNode> = {
   ),
   edit: (
     <>
-      <path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z" />
-      <path d="M13.5 7l3 3" />
+      <path d="M16.5 3.5a2.83 2.83 0 1 1 4 4L8.2 19.8 3.2 21l1.2-5L16.5 3.5z" />
+      <path d="M14.9 5.5l3.8 3.8" />
     </>
   ),
   trash: (
@@ -178,8 +178,8 @@ const paths: Record<IconName, React.ReactNode> = {
   "arrow-right": <path d="M4 12h16M14.5 6.5 20 12l-5.5 5.5" />,
   refresh: (
     <>
-      <path d="M20 11a8 8 0 1 0-2.3 6.4" />
-      <path d="M20 5v6h-6" />
+      <path d="M20 12a8 8 0 1 1-8-8c2.2 0 4.3.9 5.9 2.4L20 8.5" />
+      <path d="M20 4v4.5h-4.5" />
     </>
   ),
   x: <path d="M6 6l12 12M18 6L6 18" />,
@@ -238,8 +238,8 @@ const paths: Record<IconName, React.ReactNode> = {
   ),
   spark: (
     <>
-      <path d="M12 3v4M12 17v4M3 12h4M17 12h4" />
-      <path d="M6.5 6.5l2.5 2.5M15 15l2.5 2.5M17.5 6.5 15 9M9 15l-2.5 2.5" />
+      <path d="M11 3c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7z" />
+      <path d="M19 14.5c.3 1.9 1.1 2.7 3 3-1.9.3-2.7 1.1-3 3-.3-1.9-1.1-2.7-3-3 1.9-.3 2.7-1.1 3-3z" />
     </>
   ),
   printer: (
@@ -261,7 +261,11 @@ const paths: Record<IconName, React.ReactNode> = {
   ),
   barcode: (
     <>
-      <path d="M4 5v14M7.5 5v14M11 5v9M14.5 5v14M18 5v9M20.5 5v14" />
+      <rect x="2.9" y="5" width="1.8" height="14" rx=".9" fill="currentColor" stroke="none" />
+      <rect x="6.7" y="5" width="2.6" height="14" rx=".9" fill="currentColor" stroke="none" />
+      <rect x="11.3" y="5" width="1.4" height="14" rx=".7" fill="currentColor" stroke="none" />
+      <rect x="14.7" y="5" width="2.6" height="14" rx=".9" fill="currentColor" stroke="none" />
+      <rect x="19.3" y="5" width="1.8" height="14" rx=".9" fill="currentColor" stroke="none" />
     </>
   ),
   qr: (
@@ -269,7 +273,13 @@ const paths: Record<IconName, React.ReactNode> = {
       <rect x="4" y="4" width="6" height="6" rx="1.2" />
       <rect x="14" y="4" width="6" height="6" rx="1.2" />
       <rect x="4" y="14" width="6" height="6" rx="1.2" />
-      <path d="M14 14h3v3h-3zM18.5 14H20v2M14 18.5V20h2M18.5 18.5H20V20" />
+      <rect x="5.8" y="5.8" width="2.4" height="2.4" rx=".6" fill="currentColor" stroke="none" />
+      <rect x="15.8" y="5.8" width="2.4" height="2.4" rx=".6" fill="currentColor" stroke="none" />
+      <rect x="5.8" y="15.8" width="2.4" height="2.4" rx=".6" fill="currentColor" stroke="none" />
+      <rect x="14" y="14" width="3" height="3" rx=".6" fill="currentColor" stroke="none" />
+      <rect x="18.5" y="14" width="2.2" height="2.2" rx=".5" fill="currentColor" stroke="none" />
+      <rect x="14" y="18.5" width="2.2" height="2.2" rx=".5" fill="currentColor" stroke="none" />
+      <rect x="18.5" y="18.5" width="2.2" height="2.2" rx=".5" fill="currentColor" stroke="none" />
     </>
   ),
   log: (

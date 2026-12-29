@@ -869,13 +869,15 @@ export function CardScanner({ timeZone }: { timeZone: string }) {
               )}
             </div>
             {cameraState === "live" ? (
-              <div className="mt-3 flex items-center justify-between gap-2">
-                <p className="flex items-center gap-1.5 text-[0.6875rem] font-semibold text-success-700">
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-3 sm:gap-y-2">
+                <p className="flex min-w-0 items-center gap-1.5 text-[0.6875rem] font-semibold leading-5 text-success-700">
                   <span
                     aria-hidden="true"
-                    className="h-2 w-2 rounded-full bg-success-600"
+                    className="h-2 w-2 shrink-0 rounded-full bg-success-600"
                   />
-                  دوربین فعال است — در حال جستجوی بارکد
+                  <span className="min-w-0">
+                    دوربین فعال است — در حال جستجوی بارکد
+                  </span>
                 </p>
                 <Button
                   type="button"
@@ -883,6 +885,7 @@ export function CardScanner({ timeZone }: { timeZone: string }) {
                   variant="ghost"
                   icon="x"
                   onClick={stopCamera}
+                  className="w-full shrink-0 whitespace-nowrap sm:w-auto"
                 >
                   خاموش کردن دوربین
                 </Button>

@@ -196,6 +196,7 @@ export function Stat({
   icon,
   valueTitle,
   inline = false,
+  className,
 }: {
   label: string;
   value: ReactNode;
@@ -205,11 +206,17 @@ export function Stat({
   valueTitle?: string;
   /** Place the value beside its label on the same row instead of below it. */
   inline?: boolean;
+  className?: string;
 }) {
   const palette = STAT_TONES[tone];
   if (inline) {
     return (
-      <div className="relative overflow-hidden rounded-2xl border border-ink-200 bg-card p-3.5 ps-4 shadow-card sm:p-3 sm:ps-4">
+      <div
+        className={cn(
+          "relative overflow-hidden rounded-2xl border border-ink-200 bg-card p-3.5 ps-4 shadow-card sm:p-3 sm:ps-4",
+          className,
+        )}
+      >
         <span
           aria-hidden="true"
           className={cn("absolute inset-y-4 start-0 w-1 rounded-e-full", palette.bar)}
@@ -244,7 +251,12 @@ export function Stat({
     );
   }
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-ink-200 bg-card p-3.5 ps-4 shadow-card sm:p-3 sm:ps-4">
+    <div
+      className={cn(
+        "relative overflow-hidden rounded-2xl border border-ink-200 bg-card p-3.5 ps-4 shadow-card sm:p-3 sm:ps-4",
+        className,
+      )}
+    >
       <span
         aria-hidden="true"
         className={cn("absolute inset-y-4 start-0 w-1 rounded-e-full", palette.bar)}

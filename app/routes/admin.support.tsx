@@ -239,7 +239,7 @@ export default function AdminSupport({ loaderData }: Route.ComponentProps) {
             <LinkButton
               to="/admin/technical-reports"
               variant="outline"
-              icon="alert"
+              icon="warning"
             >
               گزارش‌های فنی
               {technicalUnread > 0
