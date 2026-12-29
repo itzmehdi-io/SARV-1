@@ -883,7 +883,6 @@ export function MembershipPage({
           >
             <CardHeader
               title="انتخاب صندلی و بارگذاری رسید پرداخت"
-              description="صندلی مورد نظر را انتخاب کنید، شماره صندلی و توضیحات را وارد کرده و تصویر رسید پرداخت را بارگذاری نمایید."
               descriptionClassName="max-sm:hidden"
               icon="seat"
               action={<Badge tone="brand">مرحله ۱ از ۲</Badge>}

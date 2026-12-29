@@ -322,3 +322,19 @@ export function resolveReportRange(
   }
   return { from, to };
 }
+
+/** Weekly grid pages get one extra guard so a huge range cannot build a
+ * multi-thousand-column table in the browser. */
+export const MAX_WEEKLY_REPORT_DAYS = 62;
+
+export function resolveWeeklyReportRange(
+  params: URLSearchParams,
+  today: string,
+): { from: string; to: string } {
+  const { from, to } = resolveReportRange(params, today);
+  if (inclusiveDays(from, to) <= MAX_WEEKLY_REPORT_DAYS) return { from, to };
+  return {
+    from: addDaysToDateString(to, -(MAX_WEEKLY_REPORT_DAYS - 1)),
+    to,
+  };
+}

@@ -1,5 +1,6 @@
 import { env } from "~/.server/env";
 import { SESSION_COOKIE } from "~/shared/constants";
+import { parseAdminRolesColumn } from "~/shared/admin-roles";
 import type { SessionUser } from "~/shared/types";
 import { getSettings } from "./services/settings";
 import { randomToken, sha256Hex } from "./password";
@@ -138,7 +139,10 @@ export async function getSessionUser(
             a.username AS student_username, a.is_default_password,
             ad.id AS admin_id, ad.username AS admin_username,
             ad.display_name AS admin_display_name, ad.role AS admin_role,
-            ad.is_active AS admin_active
+            ad.is_active AS admin_active,
+            (SELECT GROUP_CONCAT(ar.role, ',')
+               FROM admin_roles ar
+              WHERE ar.admin_id = ad.id) AS admin_roles
      FROM sessions se
      LEFT JOIN students s
        ON se.role = 'student' AND s.id = se.subject_id
@@ -168,6 +172,7 @@ export async function getSessionUser(
       admin_display_name: string | null;
       admin_role: string | null;
       admin_active: number | null;
+      admin_roles: string | null;
     }>();
   if (!row) return null;
 
@@ -200,6 +205,7 @@ export async function getSessionUser(
   if (row.role === "admin") {
     if (!row.admin_id || !row.admin_active) return null;
     await touchSession(sessionId, nowIso);
+    const adminRoles = parseAdminRolesColumn(row.admin_roles, row.admin_role);
     return {
       role: "admin",
       sessionId,
@@ -207,7 +213,9 @@ export async function getSessionUser(
       username: row.admin_username ?? "",
       displayName: row.admin_display_name ?? "",
       adminRole: row.admin_role ?? "admin",
-      isPrimary: row.admin_role === "owner",
+      adminRoles,
+      isPrimary: adminRoles.includes("owner"),
+      isDeveloper: adminRoles.includes("developer"),
     };
   }
 

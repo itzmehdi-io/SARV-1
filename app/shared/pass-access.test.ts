@@ -24,7 +24,9 @@ const admin: AdminSessionUser = {
   username: "admin1",
   displayName: "مدیر کمپ",
   adminRole: "owner",
+  adminRoles: ["owner"],
   isPrimary: true,
+  isDeveloper: false,
 };
 
 describe("resolvePassAccess", () => {

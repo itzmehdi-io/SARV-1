@@ -170,10 +170,12 @@ test.describe("accessibility audit", () => {
 
     // Primary navigation links are keyboard-focusable and have visible labels.
     const nav = page.getByRole("navigation").first();
-    await expect(nav.getByRole("link", { name: "گزارش‌ها" })).toBeVisible();
-    await nav.getByRole("link", { name: "گزارش‌ها" }).focus();
     await expect(
-      nav.getByRole("link", { name: "گزارش‌ها" }),
+      nav.getByRole("link", { name: "گزارش‌ها", exact: true }),
+    ).toBeVisible();
+    await nav.getByRole("link", { name: "گزارش‌ها", exact: true }).focus();
+    await expect(
+      nav.getByRole("link", { name: "گزارش‌ها", exact: true }),
     ).toBeFocused();
   });
 

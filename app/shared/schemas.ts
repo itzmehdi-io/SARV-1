@@ -431,12 +431,18 @@ const adminPasswordField = z
   .min(8, "رمز عبور باید حداقل ۸ کاراکتر باشد")
   .max(128, "رمز عبور بیش از حد طولانی است");
 
+const adminRolesField = z
+  .array(z.string().trim().min(1).max(40, "نام نقش بیش از حد طولانی است"))
+  .max(12, "حداکثر ۱۲ نقش برای هر مدیر مجاز است")
+  .optional();
+
 export const adminCreateSchema = z
   .object({
     username: adminUsernameField,
     displayName: adminDisplayNameField,
     password: adminPasswordField,
     confirmPassword: z.string().min(1, "تکرار رمز عبور الزامی است"),
+    roles: adminRolesField,
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "رمز عبور و تکرار آن یکسان نیستند",
@@ -453,6 +459,7 @@ export const adminUpdateSchema = z
       .string()
       .max(128, "رمز عبور بیش از حد طولانی است")
       .optional(),
+    roles: adminRolesField,
   })
   .superRefine((data, ctx) => {
     if (!data.password) return;
@@ -471,6 +478,43 @@ export const adminUpdateSchema = z
       });
     }
   });
+
+export const adminRoleCreateSchema = z.object({
+  name: z
+    .string({ required_error: "نام نقش الزامی است" })
+    .trim()
+    .min(2, "نام نقش باید حداقل ۲ حرف باشد")
+    .max(30, "نام نقش بیش از حد طولانی است")
+    .refine((value) => !/[,،]/.test(value), "نام نقش نباید شامل ویرگول باشد"),
+});
+
+/** Developer-only issue report filed from the account menu. */
+export const technicalReportCreateSchema = z.object({
+  subject: z
+    .string()
+    .trim()
+    .min(3, "موضوع گزارش حداقل ۳ کاراکتر باشد")
+    .max(120, "موضوع گزارش بیش از حد طولانی است"),
+  body: z
+    .string()
+    .trim()
+    .min(5, "شرح مشکل حداقل ۵ کاراکتر باشد")
+    .max(2000, "شرح مشکل بیش از حد طولانی است"),
+});
+
+export const technicalReportReplySchema = z.object({
+  reportId: z.string().min(1, "گزارش مشخص نشده است."),
+  body: z
+    .string()
+    .trim()
+    .min(1, "متن پاسخ الزامی است.")
+    .max(2000, "متن پاسخ بیش از حد طولانی است"),
+});
+
+export const technicalReportStatusSchema = z.object({
+  reportId: z.string().min(1, "گزارش مشخص نشده است."),
+  status: z.enum(["open", "waiting", "done"]),
+});
 
 export const supportTicketCreateSchema = z.object({
   category: z

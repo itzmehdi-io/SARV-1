@@ -3,10 +3,17 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { requireStudent } from "~/.server/guards";
 import { publicOrigin } from "~/.server/origin";
-import { getTodayForStudent, getStudentHistory } from "~/.server/services/attendance";
+import {
+  getStudentAverageAttendanceMinutes,
+  getStudentHistory,
+  getTodayForStudent,
+} from "~/.server/services/attendance";
 import { getStudentPayments } from "~/.server/services/payments";
 import { getStudent } from "~/.server/services/students";
-import { ensureCardToken } from "~/.server/services/registrations";
+import {
+  ensureCardToken,
+  hasPendingRegistration,
+} from "~/.server/services/registrations";
 import { getSettings } from "~/.server/services/settings";
 import { formatJalali, formatDurationFa, todayLocalDate } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
@@ -16,7 +23,7 @@ import {
   membershipStatusText,
 } from "~/shared/membership";
 import { TodayTimeline } from "~/components/attendance";
-import { LinkButton, Card, CardHeader, MobileStatTable, PageHeader, Stat, Badge, EmptyState, Toast, cn } from "~/components/ui";
+import { Alert, LinkButton, Card, CardHeader, MobileStatTable, PageHeader, Stat, Badge, EmptyState, Toast, cn } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { MembershipCard } from "~/components/membership-card";
 import { formatToman } from "~/lib/format";
@@ -32,15 +39,18 @@ export async function loader({ request }: Route.LoaderArgs) {
     membershipState(user.membershipStart, user.membershipEnd, localToday)
       .state !== "active"
   ) {
-    return { locked: true as const, user };
+    const pendingApproval = await hasPendingRegistration(user.studentId);
+    return { locked: true as const, user, pendingApproval };
   }
-  const [today, history, payments, student, cardToken] = await Promise.all([
-    getTodayForStudent(user.studentId),
-    getStudentHistory(user.studentId, { pageSize: 5 }),
-    getStudentPayments(user.studentId),
-    getStudent(user.studentId),
-    user.seatNo > 0 ? ensureCardToken(user.studentId) : Promise.resolve(null),
-  ]);
+  const [today, history, averageAttendanceMinutes, payments, student, cardToken] =
+    await Promise.all([
+      getTodayForStudent(user.studentId),
+      getStudentHistory(user.studentId, { pageSize: 5 }),
+      getStudentAverageAttendanceMinutes(user.studentId),
+      getStudentPayments(user.studentId),
+      getStudent(user.studentId),
+      user.seatNo > 0 ? ensureCardToken(user.studentId) : Promise.resolve(null),
+    ]);
   const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0);
   const origin = publicOrigin(request);
   return {
@@ -50,6 +60,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     recent: history.rows,
     paymentCount: payments.length,
     totalPaid,
+    averageAttendanceMinutes,
     lastPayment: payments[0] ?? null,
     student: student ? { ...student, passwordPlain: null } : student,
     cardToken,
@@ -63,10 +74,37 @@ export function meta() {
   return [{ title: "داشبورد من | سرو" }];
 }
 
-function LockedMemberDashboard({ firstName }: { firstName: string }) {
+function LockedMemberDashboard({
+  firstName,
+  pendingApproval,
+}: {
+  firstName: string;
+  pendingApproval: boolean;
+}) {
   return (
     <div>
       <PageHeader title={`سلام ${firstName} جان`} />
+      <Alert
+        tone="warning"
+        title="ابتدا عضویت خود را فعال کنید"
+        className="no-print mb-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="min-w-0 flex-1 text-xs leading-6">
+            {pendingApproval
+              ? "درخواست عضویت شما در صف بررسی است. پس از تایید، پنل شما فعال می‌شود."
+              : "برای استفاده از پنل کاربری خود، از بخش «تمدید عضویت» صندلی مورد نظر خود را انتخاب و رسید پرداخت خود را بارگذاری کنید. پس از تایید، پنل شما فعال می‌شود."}
+          </p>
+          <LinkButton
+            to="/me/membership"
+            icon="ticket"
+            size="sm"
+            className="shrink-0"
+          >
+            رفتن به تمدید عضویت
+          </LinkButton>
+        </div>
+      </Alert>
       <Card className="mx-auto max-w-xl p-6 text-center">
         <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-warning-100 text-warning-700">
           <Icon name="lock" className="h-6 w-6" />
@@ -74,10 +112,7 @@ function LockedMemberDashboard({ firstName }: { firstName: string }) {
         <h2 className="mt-3 text-base font-extrabold text-ink-900">
           عضویت شما هنوز تایید نشده است
         </h2>
-        <p className="mx-auto mt-2 max-w-md text-xs leading-6 text-ink-500">
-          برای دسترسی به بخش‌های پنل، از قسمت «تمدید عضویت» صندلی خود را انتخاب
-          کرده و رسید پرداخت را بارگذاری کنید. پس از تایید اعتبار عضویت توسط
-          مدیر، همه خدمات پنل برای شما فعال می‌شود.
+        <p className="mx-auto mt-2 max-w-md text-xs leading-6 text-ink-500">برای استفاده از پنل کاربری خود، از بخش «تمدید عضویت» صندلی مورد نظر خود را انتخاب و رسید پرداخت خود را بارگذاری کنید. پس از تایید، پنل شما فعال می‌شود.
         </p>
         <div className="mt-5 flex justify-center">
           <LinkButton to="/me/membership" icon="ticket" size="lg">
@@ -91,7 +126,12 @@ function LockedMemberDashboard({ firstName }: { firstName: string }) {
 
 export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
   if (loaderData.locked) {
-    return <LockedMemberDashboard firstName={loaderData.user.firstName} />;
+    return (
+      <LockedMemberDashboard
+        firstName={loaderData.user.firstName}
+        pendingApproval={loaderData.pendingApproval}
+      />
+    );
   }
   const {
     user,
@@ -99,6 +139,7 @@ export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
     recent,
     paymentCount,
     totalPaid,
+    averageAttendanceMinutes,
     lastPayment,
     student,
     cardToken,
@@ -194,12 +235,13 @@ export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
                 user.seatNo > 0 ? toPersianDigits(user.seatNo) : "—",
             },
             {
-              label: "تعداد پرداخت",
-              value: toPersianDigits(paymentCount),
+              label: "میانگین مدت حضور",
+              value: formatDurationFa(averageAttendanceMinutes),
             },
             {
               label: "مجموع پرداخت‌ها",
               value: formatToman(totalPaid),
+              hint: `از مجموع ${toPersianDigits(paymentCount)} پرداخت`,
             },
             {
               label: "آخرین پرداخت",
@@ -218,15 +260,16 @@ export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
         <div className="hidden grid-cols-2 gap-3 sm:grid md:grid-cols-3 xl:grid-cols-5">
           <Stat label="صندلی" value={user.seatNo > 0 ? toPersianDigits(user.seatNo) : "—"} icon="seat" tone="brand" />
           <Stat
-            label="تعداد پرداخت"
-            value={toPersianDigits(paymentCount)}
-            icon="card"
+            label="میانگین مدت حضور"
+            value={formatDurationFa(averageAttendanceMinutes)}
+            icon="clock"
             tone="sky"
           />
           <Stat
             label="مجموع پرداخت‌ها"
             value={formatToman(totalPaid)}
             valueTitle={formatToman(totalPaid)}
+            hint={`از مجموع ${toPersianDigits(paymentCount)} پرداخت`}
             icon="check-circle"
             tone="green"
           />

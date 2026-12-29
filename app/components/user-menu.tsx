@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
+import { Alert, Button, Field, Input, Modal, Textarea } from "./ui";
 import { cn } from "./ui/cn";
 import { Icon } from "./icons";
 import { LogoutButton } from "./logout-button";
@@ -29,6 +30,12 @@ export function UserMenu({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportSubject, setReportSubject] = useState("");
+  const [reportBody, setReportBody] = useState("");
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [reportSent, setReportSent] = useState(false);
+  const [reportBusy, setReportBusy] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -49,6 +56,52 @@ export function UserMenu({
   const dashboardLabel = isAdmin ? "داشبورد مدیریت" : "داشبورد";
 
   const close = useCallback(() => setOpen(false), []);
+
+  const openReportModal = useCallback(() => {
+    setReportError(null);
+    setReportSent(false);
+    setReportSubject("");
+    setReportBody("");
+    setReportOpen(true);
+  }, []);
+
+  const closeReportModal = useCallback(() => {
+    if (reportBusy) return;
+    setReportOpen(false);
+    setReportError(null);
+  }, [reportBusy]);
+
+  async function submitReport() {
+    const subject = reportSubject.trim();
+    const body = reportBody.trim();
+    if (subject.length < 3 || body.length < 5 || reportBusy) return;
+    setReportBusy(true);
+    setReportError(null);
+    try {
+      const response = await fetch("/api/issue-report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subject, body }),
+      });
+      const data = (await response.json().catch(() => null)) as
+        | { ok?: boolean; error?: string }
+        | null;
+      if (!response.ok || !data?.ok) {
+        setReportError(
+          data?.error ?? "ارسال گزارش با خطا مواجه شد؛ دوباره تلاش کنید.",
+        );
+        return;
+      }
+      setReportSent(true);
+      setReportSubject("");
+      setReportBody("");
+    } catch {
+      setReportError("ارتباط با سرور برقرار نشد؛ دوباره تلاش کنید.");
+    } finally {
+      setReportBusy(false);
+    }
+  }
+
   useDismissable({
     open,
     onClose: close,
@@ -219,6 +272,19 @@ export function UserMenu({
               </button>
             ) : null}
             <div aria-hidden="true" className="my-1.5 h-px bg-ink-200" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                openReportModal();
+              }}
+              className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-danger-700 outline-none transition-colors hover:bg-danger-50 focus-visible:bg-danger-50 sm:min-h-0 sm:px-2.5"
+            >
+              <Icon name="danger" className="h-5 w-5 text-danger-600" />
+              گزارش مشکل
+            </button>
+            <div aria-hidden="true" className="my-1.5 h-px bg-ink-200" />
             <LogoutButton
               buttonClassName="flex min-h-11 w-full items-center gap-2.5 whitespace-nowrap rounded-lg border-0 bg-transparent px-3 py-2 text-xs font-semibold text-ink-700 outline-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cypress-600 sm:min-h-0 sm:px-2.5"
               label="خروج از حساب کاربری"
@@ -226,6 +292,86 @@ export function UserMenu({
           </div>
         </Portal>
       ) : null}
+
+      <Modal
+        open={reportOpen}
+        onClose={closeReportModal}
+        busy={reportBusy}
+        title="گزارش مشکل"
+        description="ارسال مستقیم به بخش فنی و توسعه‌دهنده"
+        footer={
+          reportSent ? (
+            <Button type="button" icon="check" onClick={closeReportModal}>
+              بستن
+            </Button>
+          ) : (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={closeReportModal}
+                disabled={reportBusy}
+              >
+                انصراف
+              </Button>
+              <Button
+                type="button"
+                icon="send"
+                loading={reportBusy}
+                disabled={
+                  reportBusy ||
+                  reportSubject.trim().length < 3 ||
+                  reportBody.trim().length < 5
+                }
+                onClick={() => void submitReport()}
+              >
+                ارسال گزارش
+              </Button>
+            </>
+          )
+        }
+      >
+        {reportSent ? (
+          <Alert tone="success" title="گزارش شما ثبت شد">
+            پیام شما برای بخش فنی و توسعه‌دهنده ارسال شد. سپاس از کمک شما به
+            بهتر شدن سامانه.
+          </Alert>
+        ) : (
+          <div className="space-y-3.5">
+            <Alert tone="info">
+              اگر با مشکل فنی روبه‌رو شده‌اید یا ایده‌ای برای بهتر شدن سامانه
+              دارید، آن را اینجا بنویسید؛ پیام شما مستقیماً برای بخش فنی
+              (توسعه‌دهنده) ارسال می‌شود.
+            </Alert>
+            {reportError ? <Alert tone="error">{reportError}</Alert> : null}
+            <Field label="موضوع" htmlFor="issue-report-subject" required>
+              <Input
+                id="issue-report-subject"
+                value={reportSubject}
+                onChange={(event) => setReportSubject(event.target.value)}
+                placeholder="مثلاً خطا در ثبت خروج"
+                maxLength={120}
+                autoComplete="off"
+              />
+            </Field>
+            <Field
+              label="توضیحات"
+              htmlFor="issue-report-body"
+              required
+              hint="هرچه دقیق‌تر توضیح دهید، بررسی سریع‌تر انجام می‌شود."
+            >
+              <Textarea
+                id="issue-report-body"
+                value={reportBody}
+                onChange={(event) => setReportBody(event.target.value)}
+                placeholder="مشکل یا ایده خود را با جزئیات بنویسید…"
+                rows={5}
+                maxLength={2000}
+              />
+            </Field>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

@@ -8,11 +8,9 @@ import { countStudentAttendance } from "~/.server/services/attendance";
 import { countWaitingTicketsForStudent } from "~/.server/services/support-tickets";
 import { getStudentNotifications } from "~/.server/services/notifications";
 import { getStudent } from "~/.server/services/students";
-import { hasPendingRegistration } from "~/.server/services/registrations";
 import { todayLocalDate } from "~/shared/date";
 import { membershipState } from "~/shared/membership";
 import { PortalShell, type NavItem } from "~/components/shell";
-import { Alert, LinkButton } from "~/components/ui";
 import { MessageBanners } from "~/components/message-banners";
 import { OnboardingProvider } from "~/components/onboarding";
 import {
@@ -39,8 +37,6 @@ export async function loader({ request }: Route.LoaderArgs) {
   // Unapproved members get the panel shell and a locked dashboard/membership
   // screen; individual section loaders enforce their own active-membership
   // guard so single-fetch parent requests (`/me.data`) never redirect-loop.
-  const pendingApproval =
-    !membershipActive ? await hasPendingRegistration(user.studentId) : false;
   const attendanceCount = membershipActive
     ? await countStudentAttendance(user.studentId)
     : 0;
@@ -113,7 +109,6 @@ export default function MeLayout({ loaderData }: Route.ComponentProps) {
     waitingTickets,
     notifications,
     membershipActive,
-    pendingApproval,
     firstPunchEnabled,
     card,
   } = loaderData;
@@ -129,7 +124,7 @@ export default function MeLayout({ loaderData }: Route.ComponentProps) {
             ...item,
             disabled: true,
             badge: undefined,
-            hint: "پس از تایید عضویت فعال می‌شود",
+            hint: "پس از تایید درخواست، پنل کاربری شما فعال می‌شود",
           };
         }
         return item.to === "/me/support"
@@ -170,26 +165,6 @@ export default function MeLayout({ loaderData }: Route.ComponentProps) {
         date={date}
         notifications={notifications}
       >
-        {locked ? (
-          <Alert
-            tone="warning"
-            title="ابتدا عضویت خود را تایید کنید."
-            className="no-print mb-4"
-          >
-            <div className="space-y-2">
-              <p>
-                {pendingApproval
-                  ? "درخواست عضویت شما در صف بررسی مدیر است. پس از تایید اعتبار عضویت، همه بخش‌های پنل فعال می‌شود."
-                  : "برای استفاده از خدمات پنل، از بخش «تمدید عضویت» صندلی خود را انتخاب و رسید پرداخت را بارگذاری کنید. پس از تایید مدیر، دسترسی کامل فعال می‌شود."}
-              </p>
-              {pathname !== "/me/membership" ? (
-                <LinkButton to="/me/membership" icon="ticket" size="sm">
-                  رفتن به تمدید عضویت
-                </LinkButton>
-              ) : null}
-            </div>
-          </Alert>
-        ) : null}
         <MessageBanners messages={showBanners ? messages : []} />
         <Outlet />
       </PortalShell>

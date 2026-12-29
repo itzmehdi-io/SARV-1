@@ -377,3 +377,76 @@ describe("getWeeklyTrend", () => {
     expect(defaultTrend[7]!.weekStart).toBe("2027-06-12");
   });
 });
+
+describe("getWeeklyAttendanceGrid", () => {
+  it("builds a member × day matrix with four slots and keeps empties null", async () => {
+    const first = await makeStudent({ firstName: "آرش" });
+    const second = await makeStudent({ firstName: "بهار" });
+    const inactive = await makeStudent({ active: false });
+
+    await insertSession({
+      studentId: first,
+      date: "2027-06-12",
+      slot: 1,
+      entryAt: "2027-06-12T08:00:00.000Z",
+      exitAt: "2027-06-12T09:00:00.000Z",
+    });
+    await insertSession({
+      studentId: first,
+      date: "2027-06-12",
+      slot: 2,
+      entryAt: "2027-06-12T10:00:00.000Z",
+      exitAt: "2027-06-12T11:00:00.000Z",
+      exitStatus: "pending",
+    });
+    // Pending entries are not part of the register yet.
+    await insertSession({
+      studentId: second,
+      date: "2027-06-12",
+      slot: 1,
+      entryAt: "2027-06-12T08:15:00.000Z",
+      entryStatus: "pending",
+    });
+    // An inactive member with a historical session in range still appears.
+    await insertSession({
+      studentId: inactive,
+      date: "2027-06-14",
+      entryAt: "2027-06-14T08:00:00.000Z",
+    });
+
+    const grid = await reports.getWeeklyAttendanceGrid(
+      "2027-06-12",
+      "2027-06-15",
+    );
+    expect(grid.dates).toEqual([
+      "2027-06-12",
+      "2027-06-13",
+      "2027-06-14",
+      "2027-06-15",
+    ]);
+    const rowIds = grid.rows.map((row) => row.studentId);
+    expect(rowIds).toContain(first);
+    expect(rowIds).toContain(second);
+    expect(rowIds).toContain(inactive);
+
+    const firstRow = grid.rows.find((row) => row.studentId === first)!;
+    expect(firstRow.days["2027-06-12"]).toEqual({
+      entry1: "2027-06-12T08:00:00.000Z",
+      exit1: "2027-06-12T09:00:00.000Z",
+      entry2: "2027-06-12T10:00:00.000Z",
+      exit2: null,
+    });
+    expect(firstRow.days["2027-06-13"]).toBeUndefined();
+
+    const secondRow = grid.rows.find((row) => row.studentId === second)!;
+    expect(secondRow.days).toEqual({});
+
+    const inactiveRow = grid.rows.find((row) => row.studentId === inactive)!;
+    expect(inactiveRow.days["2027-06-14"]).toEqual({
+      entry1: "2027-06-14T08:00:00.000Z",
+      exit1: null,
+      entry2: null,
+      exit2: null,
+    });
+  });
+});

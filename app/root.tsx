@@ -11,6 +11,7 @@ import {
 
 import type { Route } from "./+types/root";
 import { SITE_NAME } from "./shared/constants";
+import { toPersianDigits } from "./shared/persian";
 import { NotFoundPage } from "./components/not-found-page";
 import { LinkButton } from "./components/ui";
 import "./app.css";
@@ -126,7 +127,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-ink-100 px-4">
       <div className="w-full max-w-md rounded-2xl border border-ink-200 bg-card p-8 text-center shadow-card">
-        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-xl bg-warning-50 text-warning-700 ring-1 ring-inset ring-warning-200">
+        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-warning-100 text-warning-700">
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -141,8 +142,10 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
             <path d="M12 10v4.5M12 17.2v.1" />
           </svg>
         </div>
-        <p className="mb-1 text-xs font-bold text-cypress-700">خطا {status}</p>
-        <h1 className="text-xl font-extrabold tracking-tight text-ink-900">
+        <p className="mt-3 text-5xl font-black leading-none tracking-tight text-ink-900">
+          {toPersianDigits(String(status))}
+        </p>
+        <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-ink-900">
           {title}
         </h1>
         <p className="mt-3 text-sm leading-7 text-ink-500">{message}</p>

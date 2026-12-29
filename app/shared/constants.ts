@@ -89,9 +89,14 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   "admin.update": "ویرایش مدیر",
   "admin.password": "تغییر رمز مدیر",
   "admin.delete": "حذف مدیر",
+  "admin.role_create": "افزودن نقش مدیر",
   "support_ticket.create": "ثبت تیکت پشتیبانی",
   "support_ticket.reply": "پاسخ به تیکت پشتیبانی",
   "support_ticket.status": "تغییر وضعیت تیکت پشتیبانی",
+  "technical_report.create": "ثبت گزارش مشکل فنی",
+  "technical_report.reply": "پاسخ به گزارش فنی",
+  "technical_report.status": "تغییر وضعیت گزارش فنی",
+  "technical_report.delete": "حذف گزارش فنی",
 };
 
 /** Quick membership ranges offered in the admin approval calendar. */
@@ -121,8 +126,13 @@ export const MAX_MEMBER_ATTACHMENT_BYTES = 50 * 1024 * 1024;
 export const SUPPORT_TICKET_CATEGORIES = [
   "حسابداری",
   "ثبت نام",
-  "پشتیبانی فنی",
   "عمومی",
 ] as const;
 export type SupportTicketCategory = (typeof SUPPORT_TICKET_CATEGORIES)[number];
 export const DEFAULT_SUPPORT_TICKET_CATEGORY: SupportTicketCategory = "عمومی";
+
+/** Developer-only issue reports filed from the account menu. */
+export const TECHNICAL_REPORT_FILTER = "technical";
+export const TECHNICAL_REPORT_CATEGORY = "گزارش فنی";
+/** Prefix used for technical report ids in the developer support desk UI. */
+export const TECHNICAL_TICKET_PREFIX = "technical:";

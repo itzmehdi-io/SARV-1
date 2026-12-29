@@ -6,8 +6,13 @@ import { expect, type Page } from "@playwright/test";
  * Credentials and IDs come from `scripts/seed-e2e.ts`, which writes them next
  * to the throwaway e2e database before the server starts.
  */
+export type AdminSeed = { id: string; username: string; password: string };
+
 export type SeedData = {
-  admin: { id: string; username: string; password: string };
+  admin: AdminSeed;
+  developer: AdminSeed;
+  manager: AdminSeed;
+  technicalReport: { id: string; subject: string; body: string };
   members: {
     a: {
       username: string;
@@ -109,12 +114,19 @@ export async function login(
   await expect(page).not.toHaveURL(/\/login/);
 }
 
-export async function loginAdmin(page: Page): Promise<void> {
-  await login(page, seed.admin.username, seed.admin.password, {
+export async function loginAdminAs(
+  page: Page,
+  account: AdminSeed,
+): Promise<void> {
+  await login(page, account.username, account.password, {
     role: "admin",
-    userId: seed.admin.id,
+    userId: account.id,
   });
   await expect(page).toHaveURL(/\/admin/);
+}
+
+export async function loginAdmin(page: Page): Promise<void> {
+  await loginAdminAs(page, seed.admin);
 }
 
 export async function loginMember(

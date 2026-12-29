@@ -46,6 +46,8 @@ const membershipStart = day(-30);
 const membershipEnd = day(60);
 
 const ADMIN = { username: "e2e-admin", password: "E2eAdmin#2026" };
+const DEVELOPER_ADMIN = { username: "e2e-dev", password: "E2eDev#2026" };
+const MANAGER_ADMIN = { username: "e2e-manager", password: "E2eManager#2026" };
 const MEMBER_A = {
   username: "0010000001",
   password: "0010000001",
@@ -81,6 +83,8 @@ const MEMBER_D = {
 };
 
 const adminId = "e2e-admin-1";
+const developerId = "e2e-developer-1";
+const managerId = "e2e-manager-1";
 const requestId = "e2e-request-1";
 
 const settings: Array<[string, string]> = [
@@ -111,14 +115,61 @@ for (const [key, value] of settings) {
     .run();
 }
 
-await db
-  .prepare(
-    `INSERT INTO admins
-       (id, username, display_name, password_hash, role, is_active, created_at)
-     VALUES (?, ?, ?, ?, 'owner', 1, ?)`,
-  )
-  .bind(adminId, ADMIN.username, "مدیر آزمون", await hashPassword(ADMIN.password), iso(now))
-  .run();
+async function seedAdmin(input: {
+  id: string;
+  username: string;
+  password: string;
+  displayName: string;
+  legacyRole: string;
+  roles: string[];
+}) {
+  await db
+    .prepare(
+      `INSERT INTO admins
+         (id, username, display_name, password_hash, role, is_active, created_at)
+       VALUES (?, ?, ?, ?, ?, 1, ?)`,
+    )
+    .bind(
+      input.id,
+      input.username,
+      input.displayName,
+      await hashPassword(input.password),
+      input.legacyRole,
+      iso(now),
+    )
+    .run();
+  for (const role of input.roles) {
+    await db
+      .prepare(
+        `INSERT INTO admin_roles (admin_id, role, assigned_at)
+         VALUES (?, ?, ?)`,
+      )
+      .bind(input.id, role, iso(now))
+      .run();
+  }
+}
+
+await seedAdmin({
+  id: adminId,
+  ...ADMIN,
+  displayName: "مدیر آزمون",
+  legacyRole: "owner",
+  roles: ["owner"],
+});
+await seedAdmin({
+  id: developerId,
+  ...DEVELOPER_ADMIN,
+  displayName: "توسعه‌دهنده آزمون",
+  legacyRole: "developer",
+  roles: ["developer"],
+});
+await seedAdmin({
+  id: managerId,
+  ...MANAGER_ADMIN,
+  displayName: "مدیر چندنقشه",
+  legacyRole: "admin",
+  roles: ["مدیر", "مراقب"],
+});
 
 async function seedMember(
   input: typeof MEMBER_A | typeof MEMBER_C,
@@ -270,16 +321,62 @@ await db
   .bind(studentD, today, `${today}T08:00:00.000Z`, iso(now), iso(now))
   .run();
 
+// Start today's open session at UTC midnight: the scanner spec records its
+// exit at the current clock, and any fixed later hour (e.g. 08:00Z) would be
+// in the future during the first hours of the UTC day.
 await seedSession(
   "e2e-att-4",
   studentB,
   today,
-  `${today}T08:00:00.000Z`,
+  `${today}T00:00:00.000Z`,
   null,
 );
 
+// A technical issue report filed from the member account menu. It stays
+// invisible in the support ticket queues and is only reachable by developers.
+const technicalReportId = "e2e-technical-1";
+const technicalReportSubject = "گزارش فنی آزمون";
+const technicalReportBody = "توضیح گزارش فنی آزمایشی";
+await db
+  .prepare(
+    `INSERT INTO technical_reports
+       (id, code, reporter_role, reporter_id, reporter_name, subject, status,
+        created_at, updated_at, closed_at, reporter_read_at, developer_read_at)
+     VALUES (?, '1001', 'student', ?, ?, ?, 'open', ?, ?, NULL, ?, NULL)`,
+  )
+  .bind(
+    technicalReportId,
+    studentA,
+    `${MEMBER_A.firstName} ${MEMBER_A.lastName}`,
+    technicalReportSubject,
+    iso(now),
+    iso(now),
+    iso(now),
+  )
+  .run();
+await db
+  .prepare(
+    `INSERT INTO technical_report_messages
+       (id, report_id, sender_role, sender_name, body, created_at)
+     VALUES ('e2e-technical-message-1', ?, 'reporter', ?, ?, ?)`,
+  )
+  .bind(
+    technicalReportId,
+    `${MEMBER_A.firstName} ${MEMBER_A.lastName}`,
+    technicalReportBody,
+    iso(now),
+  )
+  .run();
+
 const seed = {
   admin: { ...ADMIN, id: adminId },
+  developer: { ...DEVELOPER_ADMIN, id: developerId },
+  manager: { ...MANAGER_ADMIN, id: managerId },
+  technicalReport: {
+    id: technicalReportId,
+    subject: technicalReportSubject,
+    body: technicalReportBody,
+  },
   members: {
     a: { ...MEMBER_A, id: studentA },
     b: { ...MEMBER_B, id: studentB },

@@ -7,14 +7,19 @@ import {
   getHourlyDensity,
   getPaymentsRange,
   getStudentSummaries,
+  getWeeklyAttendanceGrid,
   getWeeklyTrend,
+  type WeeklyAttendanceGrid,
 } from "~/.server/services/reports";
 import { getSettings } from "~/.server/services/settings";
 import {
   formatJalali,
   isDateString,
   localTimeString,
+  PERSIAN_WEEKDAYS,
+  persianWeekdayIndex,
   resolveReportRange,
+  resolveWeeklyReportRange,
   todayLocalDate,
 } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
@@ -34,6 +39,7 @@ import {
 
 type Tab =
   | "daily"
+  | "weekly"
   | "charts"
   | "absentees"
   | "summary"
@@ -42,6 +48,7 @@ type Tab =
 
 const TABS: Tab[] = [
   "daily",
+  "weekly",
   "charts",
   "absentees",
   "summary",
@@ -51,6 +58,7 @@ const TABS: Tab[] = [
 
 const TAB_TITLES: Record<Tab, string> = {
   daily: "گزارش روزانه حضور",
+  weekly: "ثبت حضور و غیاب هفتگی",
   charts: "نمودارهای حضور",
   absentees: "گزارش غایبان",
   summary: "خلاصه حضور اعضا",
@@ -69,7 +77,10 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   const dateRaw = getParam(url, "date", today);
   const date = isDateString(dateRaw) ? dateRaw : today;
-  const { from, to } = resolveReportRange(url.searchParams, today);
+  const { from, to } =
+    tab === "weekly"
+      ? resolveWeeklyReportRange(url.searchParams, today)
+      : resolveReportRange(url.searchParams, today);
   const studentId = getParam(url, "studentId");
 
   const [
@@ -80,6 +91,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     payments,
     hourly,
     weekly,
+    weeklyGrid,
   ] = await Promise.all([
     tab === "daily" ? getDailyReport(date) : Promise.resolve([]),
     tab === "absentees" ? getAbsentees(date) : Promise.resolve([]),
@@ -94,6 +106,14 @@ export async function loader({ request }: Route.LoaderArgs) {
     tab === "charts"
       ? getWeeklyTrend(date, 8)
       : Promise.resolve([]),
+    tab === "weekly"
+      ? getWeeklyAttendanceGrid(from, to)
+      : Promise.resolve<WeeklyAttendanceGrid>({
+          from,
+          to,
+          dates: [],
+          rows: [],
+        }),
   ]);
 
   return {
@@ -111,6 +131,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     payments,
     hourly,
     weekly,
+    weeklyGrid,
   };
 }
 
@@ -137,6 +158,7 @@ export default function AdminReportsPrint({
     payments,
     hourly,
     weekly,
+    weeklyGrid,
   } = loaderData;
 
   const time = (iso: string | null | undefined) =>
@@ -156,7 +178,11 @@ export default function AdminReportsPrint({
   };
   const paymentTotal = payments.reduce((sum, row) => sum + row.amount, 0);
 
-  const usesRange = tab === "summary" || tab === "detail" || tab === "payments";
+  const usesRange =
+    tab === "weekly" ||
+    tab === "summary" ||
+    tab === "detail" ||
+    tab === "payments";
   const periodLabel = usesRange
     ? `بازه گزارش: ${formatJalali(from, "numeric")} تا ${formatJalali(to, "numeric")}`
     : `تاریخ گزارش: ${formatJalali(date, "weekday")}`;
@@ -274,6 +300,80 @@ export default function AdminReportsPrint({
               )}
             </section>
           </>
+        ) : null}
+
+        {tab === "weekly" ? (
+          <section className="report-print-section">
+            <h3>ثبت حضور و غیاب هفتگی</h3>
+            {weeklyGrid.rows.length === 0 ? (
+              <p className="report-print-empty">
+                عضوی برای نمایش در این بازه پیدا نشد.
+              </p>
+            ) : (
+              <table className="report-print-table report-print-weekly">
+                <thead>
+                  <tr>
+                    <th rowSpan={2} className="center">
+                      ردیف
+                    </th>
+                    <th rowSpan={2}>عضو</th>
+                    <th rowSpan={2} className="center">
+                      صندلی
+                    </th>
+                    {weeklyGrid.dates.map((date) => (
+                      <th
+                        key={date}
+                        colSpan={4}
+                        className="center"
+                        style={{ whiteSpace: "nowrap" }}
+                      >
+                        {`${PERSIAN_WEEKDAYS[persianWeekdayIndex(date)]} | ${formatJalali(date, "numeric")}`}
+                      </th>
+                    ))}
+                  </tr>
+                  <tr>
+                    {weeklyGrid.dates.flatMap((date) =>
+                      ["ورود ۱", "خروج ۱", "ورود ۲", "خروج ۲"].map(
+                        (label) => (
+                          <th key={`${date}-${label}`} className="center">
+                            {label}
+                          </th>
+                        ),
+                      ),
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {weeklyGrid.rows.map((row, index) => (
+                    <tr key={row.studentId}>
+                      <td className="center">
+                        {toPersianDigits(index + 1)}
+                      </td>
+                      <td>
+                        {row.firstName} {row.lastName}
+                      </td>
+                      <td className="center">
+                        {toPersianDigits(row.seatNo)}
+                      </td>
+                      {weeklyGrid.dates.flatMap((date) => {
+                        const day = row.days[date];
+                        return (
+                          ["entry1", "exit1", "entry2", "exit2"] as const
+                        ).map((key) => (
+                          <td
+                            key={`${row.studentId}-${date}-${key}`}
+                            className="center"
+                          >
+                            {day?.[key] ? time(day[key]) : ""}
+                          </td>
+                        ));
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
         ) : null}
 
         {tab === "charts" ? (
