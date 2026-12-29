@@ -91,7 +91,7 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export function meta() {
-  return [{ title: `ثبت نام عضو جدید | سرو` }];
+  return [{ title: `ساخت حساب کاربری | سرو` }];
 }
 
 export default function RegisterPage({ loaderData }: Route.ComponentProps) {
@@ -205,13 +205,13 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
         </Link>
       </div>
 
-      <div className="mb-5 flex items-start gap-3">
+      <div className="mb-5 flex items-center gap-3">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-700 text-white">
           <Icon name="user" className="h-5 w-5" />
         </span>
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-ink-900">
-            ثبت نام عضو جدید
+        <div className="min-w-0">
+          <h1 className="text-2xl font-extrabold leading-8 tracking-tight text-ink-900">
+            ساخت حساب کاربری
           </h1>
         </div>
       </div>

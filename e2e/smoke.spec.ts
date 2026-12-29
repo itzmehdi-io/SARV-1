@@ -45,6 +45,18 @@ test.describe("smoke", () => {
     ).toHaveCount(0);
   });
 
+  test("register page shows the account creation heading and labeled back link", async ({
+    page,
+  }) => {
+    await page.goto("/register");
+    await expect(
+      page.getByRole("heading", { name: "ساخت حساب کاربری" }),
+    ).toBeVisible();
+    const back = page.getByRole("link", { name: "بازگشت به صفحه اصلی" });
+    await expect(back).toBeVisible();
+    await expect(back).toContainText("بازگشت به صفحه اصلی");
+  });
+
   test("404 page glitch animation starts immediately on load", async ({
     page,
   }) => {
