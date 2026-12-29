@@ -1782,6 +1782,12 @@
   margin-inline: auto;
 }
 
+/* The weekly register is a wide day-by-day grid, so it prints on a landscape
+   A4 sheet and uses the full width in the on-screen preview too. */
+.report-print-root[data-tab="weekly"] {
+  max-width: 297mm;
+}
+
 .report-print-sheet {
   /* The sheet is always white paper, even in dark mode: pin the light design
      tokens locally so charts and tables inside stay readable and printable. */
@@ -1896,15 +1902,15 @@
 }
 
 /* The weekly register has many narrow day/slot columns; tighten only that
-   table so a full week still fits on one A4 sheet in portrait. */
+   table so a full week still fits on one landscape A4 sheet. */
 .report-print-weekly {
-  font-size: 6pt;
+  font-size: 7pt;
   table-layout: fixed;
 }
 
 .report-print-weekly th,
 .report-print-weekly td {
-  padding: 0.7mm 0.4mm;
+  padding: 0.9mm 0.5mm;
   white-space: nowrap;
 }
 

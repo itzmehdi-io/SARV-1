@@ -187,9 +187,11 @@ export default function AdminReportsPrint({
     ? `بازه گزارش: ${formatJalali(from, "numeric")} تا ${formatJalali(to, "numeric")}`
     : `تاریخ گزارش: ${formatJalali(date, "weekday")}`;
 
+  const landscape = tab === "weekly";
+
   return (
-    <div className="report-print-root">
-      <style>{`@media print { @page { size: A4 portrait; margin: 12mm; } }`}</style>
+    <div className="report-print-root" data-tab={tab}>
+      <style>{`@media print { @page { size: A4 ${landscape ? "landscape" : "portrait"}; margin: 12mm; } }`}</style>
       <AutoPrint />
 
       <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -207,7 +209,11 @@ export default function AdminReportsPrint({
       <div className="no-print">
         <PageHeader
           title={`چاپ ${TAB_TITLES[tab]}`}
-          description="این صفحه برای چاپ روی کاغذ A4 و ذخیره به عنوان PDF آماده شده است. در پنجره چاپ مرورگر گزینه «ذخیره به عنوان PDF» را انتخاب کنید."
+          description={
+            landscape
+              ? "این صفحه برای چاپ افقی روی کاغذ A4 و ذخیره به عنوان PDF آماده شده است. در پنجره چاپ مرورگر گزینه «ذخیره به عنوان PDF» را انتخاب کنید."
+              : "این صفحه برای چاپ روی کاغذ A4 و ذخیره به عنوان PDF آماده شده است. در پنجره چاپ مرورگر گزینه «ذخیره به عنوان PDF» را انتخاب کنید."
+          }
         />
       </div>
 
