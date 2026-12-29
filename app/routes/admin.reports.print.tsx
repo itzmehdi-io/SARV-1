@@ -334,7 +334,7 @@ export default function AdminReportsPrint({
               <table className="report-print-table report-print-weekly">
                 <colgroup>
                   <col style={{ width: "9mm" }} />
-                  <col style={{ width: "44mm" }} />
+                  <col style={{ width: "32mm" }} />
                   <col style={{ width: "14mm" }} />
                   {weeklyGrid.dates.flatMap((date) =>
                     weeklyCellKeys.map((key) => (
@@ -347,7 +347,9 @@ export default function AdminReportsPrint({
                     <th rowSpan={2} className="center">
                       ردیف
                     </th>
-                    <th rowSpan={2}>عضو</th>
+                    <th rowSpan={2} className="report-print-weekly-member-head">
+                      نام و نام خانوادگی
+                    </th>
                     <th rowSpan={2} className="center">
                       صندلی
                     </th>
@@ -378,7 +380,10 @@ export default function AdminReportsPrint({
                       <td className="center">
                         {toPersianDigits(index + 1)}
                       </td>
-                      <td className="report-print-weekly-member">
+                      <td
+                        className="report-print-weekly-member"
+                        title={`${row.firstName} ${row.lastName}`}
+                      >
                         {row.firstName} {row.lastName}
                       </td>
                       <td className="center">

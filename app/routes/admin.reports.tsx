@@ -1487,7 +1487,7 @@ function WeeklyAttendanceRegister({
               scope="col"
               className="sticky start-0 z-20 border-b border-e border-ink-200 bg-ink-50 px-3 py-2 text-right align-bottom font-semibold"
             >
-              عضو
+              نام و نام خانوادگی
             </th>
             {grid.dates.map((date) => (
               <th

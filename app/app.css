@@ -1914,10 +1914,15 @@
   white-space: nowrap;
 }
 
-.report-print-weekly td.report-print-weekly-member {
+.report-print-weekly th.report-print-weekly-member-head {
   white-space: normal;
-  overflow-wrap: anywhere;
-  line-height: 1.45;
+  line-height: 1.35;
+}
+
+.report-print-weekly td.report-print-weekly-member {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   text-align: right;
 }
 
