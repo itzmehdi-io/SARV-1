@@ -84,13 +84,57 @@ try {
 
   // A password reset must kill existing sessions for that admin.
   const existing = await db
-    .prepare("SELECT id FROM admins WHERE lower(username) = ?")
+    .prepare("SELECT id, role FROM admins WHERE lower(username) = ?")
     .bind(normalized)
-    .first<{ id: string }>();
+    .first<{ id: string; role: string }>();
   if (existing) {
     await db
       .prepare("DELETE FROM sessions WHERE role = 'admin' AND subject_id = ?")
       .bind(existing.id)
+      .run();
+  }
+
+  // Keep the multi-role table (0017) in sync: this script used to write only
+  // the legacy admins.role column, so the install-created primary admin had
+  // no owner row in admin_roles. The table may not exist yet when the script
+  // runs against a pre-0017 database; migration 0018 repairs that on update.
+  const rolesTable = await db
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'admin_roles'",
+    )
+    .first<{ name: string }>();
+  if (existing && rolesTable) {
+    // Recovery path: if no primary admin exists anywhere, the account the
+    // operator is (re)creating from the server is the install admin and
+    // becomes the owner, instead of leaving the site with nobody able to
+    // manage administrators.
+    const owner = await db
+      .prepare(
+        `SELECT id FROM admins WHERE role = 'owner'
+         UNION SELECT admin_id FROM admin_roles WHERE role = 'owner'
+         LIMIT 1`,
+      )
+      .first<{ id: string }>();
+    if (!owner) {
+      await db
+        .prepare("UPDATE admins SET role = 'owner' WHERE id = ?")
+        .bind(existing.id)
+        .run();
+      existing.role = "owner";
+    }
+    // Seed the roles-table row only for accounts that have none, so resetting
+    // a password never clobbers roles assigned in the panel.
+    const roleLabel =
+      existing.role === "owner" || existing.role === "developer"
+        ? existing.role
+        : "مدیر";
+    await db
+      .prepare(
+        `INSERT OR IGNORE INTO admin_roles (admin_id, role, assigned_at)
+         SELECT ?, ?, ?
+         WHERE NOT EXISTS (SELECT 1 FROM admin_roles WHERE admin_id = ?)`,
+      )
+      .bind(existing.id, roleLabel, now, existing.id)
       .run();
   }
 

@@ -25,6 +25,7 @@ const MIGRATION_NAMES = [
   "0015_support_ticket_attachments.sql",
   "0016_support_ticket_status_events.sql",
   "0017_admin_roles_and_technical_reports.sql",
+  "0018_primary_admin_role.sql",
 ];
 
 const TABLES = [
@@ -182,6 +183,106 @@ describe("migrate", () => {
 
     const { decryptSecret } = await import("../password-vault");
     expect(decryptSecret(row?.password_secret)).toBe("secret-pass");
+  });
+});
+
+describe("0018 primary admin role repair", () => {
+  let db: SqliteDb;
+
+  beforeEach(async () => {
+    db = openSqlite();
+    await migrate(db);
+  });
+
+  afterEach(() => db.raw.close());
+
+  async function seedAdmin(
+    id: string,
+    role: string,
+    createdAt: string,
+    roleRows: string[] = [],
+  ): Promise<void> {
+    await db
+      .prepare(
+        `INSERT INTO admins
+           (id, username, display_name, password_hash, role, is_active, created_at)
+         VALUES (?, ?, ?, 'hash', ?, 1, ?)`,
+      )
+      .bind(id, id, id, role, createdAt)
+      .run();
+    for (const row of roleRows) {
+      await db
+        .prepare(
+          "INSERT INTO admin_roles (admin_id, role, assigned_at) VALUES (?, ?, ?)",
+        )
+        .bind(id, row, createdAt)
+        .run();
+    }
+  }
+
+  async function runRepair(): Promise<void> {
+    const migration = listMigrations().find(
+      (m) => m.name === "0018_primary_admin_role.sql",
+    );
+    expect(migration).toBeDefined();
+    await db.exec(migration!.sql);
+  }
+
+  async function rolesOf(id: string): Promise<string[]> {
+    const rows = await db
+      .prepare(
+        "SELECT role FROM admin_roles WHERE admin_id = ? ORDER BY rowid ASC",
+      )
+      .bind(id)
+      .all<{ role: string }>();
+    return rows.results.map((row) => row.role);
+  }
+
+  it("promotes the install-created sole admin left with only the base role", async () => {
+    // The reported live state: sole admin from install time, legacy column
+    // 'admin', 0017 backfill gave only «مدیر» — nobody could manage admins.
+    await seedAdmin("install-admin", "admin", "2026-12-28T00:00:00.000Z", [
+      "مدیر",
+    ]);
+
+    await runRepair();
+
+    const row = await db
+      .prepare("SELECT role FROM admins WHERE id = 'install-admin'")
+      .first<{ role: string }>();
+    expect(row?.role).toBe("owner");
+    expect(await rolesOf("install-admin")).toContain("owner");
+
+    // Idempotent: running it again changes nothing.
+    await runRepair();
+    expect(
+      (await rolesOf("install-admin")).filter((role) => role === "owner"),
+    ).toHaveLength(1);
+  });
+
+  it("backfills the owner row for a fresh create-admin owner", async () => {
+    await seedAdmin("install-admin", "owner", "2026-12-28T00:00:00.000Z");
+
+    await runRepair();
+
+    expect(await rolesOf("install-admin")).toEqual(["owner"]);
+  });
+
+  it("leaves a site that already has an owner untouched", async () => {
+    await seedAdmin("owner-admin", "owner", "2026-12-28T00:00:00.000Z", [
+      "owner",
+    ]);
+    await seedAdmin("second-admin", "admin", "2026-12-29T00:00:00.000Z", [
+      "مراقب",
+    ]);
+
+    await runRepair();
+
+    const row = await db
+      .prepare("SELECT role FROM admins WHERE id = 'second-admin'")
+      .first<{ role: string }>();
+    expect(row?.role).toBe("admin");
+    expect(await rolesOf("second-admin")).toEqual(["مراقب"]);
   });
 });
 
