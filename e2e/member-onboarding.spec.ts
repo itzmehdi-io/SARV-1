@@ -28,9 +28,18 @@ test("new registration enters a locked panel and unlocks only via membership app
   await review.getByRole("button", { name: "ساخت حساب" }).click();
 
   await expect(page).toHaveURL(/\/me\/membership/);
-  await expect(
-    page.getByText("ابتدا عضویت خود را تایید کنید.", { exact: true }),
-  ).toBeVisible();
+  const membershipHeading = page.getByRole("heading", {
+    name: "تمدید عضویت",
+  });
+  await expect(membershipHeading).toBeVisible();
+  const lockedAlert = page
+    .getByText("ابتدا عضویت خود را فعال کنید", { exact: true })
+    .first();
+  await expect(lockedAlert).toBeVisible();
+  // The page title sits above the locked-membership notice.
+  const headingBox = await membershipHeading.boundingBox();
+  const alertBox = await lockedAlert.boundingBox();
+  expect(headingBox!.y).toBeLessThan(alertBox!.y);
   // Panel sections are visible in the sidebar but locked.
   await expect(page.getByRole("link", { name: "ثبت حضور" })).toHaveCount(0);
   await expect(

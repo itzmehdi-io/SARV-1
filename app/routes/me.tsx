@@ -78,7 +78,6 @@ export async function loader({ request }: Route.LoaderArgs) {
     waitingTickets,
     notifications,
     membershipActive,
-    pendingApproval,
     firstPunchEnabled: membershipActive && attendanceCount === 0,
     card,
   };

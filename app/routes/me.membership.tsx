@@ -715,6 +715,18 @@ export function MembershipPage({
         }
       />
 
+      {!standalone && membershipInfo?.state !== "active" ? (
+        <Alert
+          tone="warning"
+          title="ابتدا عضویت خود را فعال کنید"
+          className="no-print mb-4"
+        >
+          {pending
+            ? "درخواست عضویت شما در صف بررسی است. پس از تایید، پنل شما فعال می‌شود."
+            : "برای استفاده از پنل کاربری خود، از بخش «تمدید عضویت» صندلی مورد نظر خود را انتخاب و رسید پرداخت خود را بارگذاری کنید. پس از تایید، پنل شما فعال می‌شود."}
+        </Alert>
+      ) : null}
+
       {(pending || submitted || formVisible) ? (
         <Steps
           steps={["انتخاب صندلی و بارگذاری رسید پرداخت", "تایید مدیر"]}
