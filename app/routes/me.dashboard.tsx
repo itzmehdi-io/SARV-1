@@ -88,22 +88,17 @@ function LockedMemberDashboard({
         tone="warning"
         title="ابتدا عضویت خود را فعال کنید"
         className="no-print mb-4"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="min-w-0 flex-1 text-xs leading-6">
-            {pendingApproval
-              ? "درخواست عضویت شما در صف بررسی است. پس از تایید، پنل شما فعال می‌شود."
-              : "برای استفاده از پنل کاربری خود، از بخش «تمدید عضویت» صندلی مورد نظر خود را انتخاب و رسید پرداخت خود را بارگذاری کنید. پس از تایید، پنل شما فعال می‌شود."}
-          </p>
-          <LinkButton
-            to="/me/membership"
-            icon="ticket"
-            size="sm"
-            className="shrink-0"
-          >
+        action={
+          <LinkButton to="/me/membership" icon="ticket" size="sm">
             رفتن به تمدید عضویت
           </LinkButton>
-        </div>
+        }
+      >
+        <p className="min-w-0 text-xs leading-6">
+          {pendingApproval
+            ? "درخواست عضویت شما در صف بررسی است. پس از تایید، پنل شما فعال می‌شود."
+            : "برای استفاده از پنل کاربری خود، از بخش «تمدید عضویت» صندلی مورد نظر خود را انتخاب و رسید پرداخت خود را بارگذاری کنید. پس از تایید، پنل شما فعال می‌شود."}
+        </p>
       </Alert>
       <Card className="mx-auto max-w-xl p-6 text-center">
         <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-warning-100 text-warning-700">

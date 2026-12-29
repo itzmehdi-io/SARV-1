@@ -52,13 +52,28 @@ test("new registration enters a locked panel and unlocks only via membership app
   // Direct access to other sections is blocked and returns to the locked home.
   await page.goto("/me/attendance");
   await expect(page).toHaveURL(/\/me$/);
+  const homeHeading = page.getByRole("heading", { name: "سلام تازه جان" });
+  await expect(homeHeading).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "عضویت شما هنوز تایید نشده است" }),
   ).toBeVisible();
-  await page
+  const homeNotice = page
+    .locator('[role="status"]')
+    .filter({ hasText: "ابتدا عضویت خود را فعال کنید" })
+    .first();
+  await expect(homeNotice).toBeVisible();
+  const homeHeadingBox = await homeHeading.boundingBox();
+  const homeNoticeBox = await homeNotice.boundingBox();
+  expect(homeHeadingBox!.y).toBeLessThan(homeNoticeBox!.y);
+  // The renewal button is vertically centered inside the notice.
+  const renewLink = page
     .getByRole("link", { name: "رفتن به تمدید عضویت" })
-    .first()
-    .click();
+    .first();
+  const renewBox = await renewLink.boundingBox();
+  const noticeCenter = homeNoticeBox!.y + homeNoticeBox!.height / 2;
+  const renewCenter = renewBox!.y + renewBox!.height / 2;
+  expect(Math.abs(noticeCenter - renewCenter)).toBeLessThanOrEqual(2);
+  await renewLink.click();
   await expect(page).toHaveURL(/\/me\/membership/);
 
   // Membership API is blocked while unapproved.

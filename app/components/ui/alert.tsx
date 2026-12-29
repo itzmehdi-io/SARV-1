@@ -7,6 +7,7 @@ export function Alert({
   title,
   children,
   className,
+  action,
   dismissible = false,
   storageKey,
   onDismiss,
@@ -15,6 +16,8 @@ export function Alert({
   title?: string;
   children?: ReactNode;
   className?: string;
+  /** Optional control rendered at the end and vertically centered. */
+  action?: ReactNode;
   dismissible?: boolean;
   storageKey?: string;
   onDismiss?: () => void;
@@ -64,6 +67,9 @@ export function Alert({
         {title ? <p className="font-bold">{title}</p> : null}
         {children}
       </div>
+      {action ? (
+        <div className="shrink-0 self-center">{action}</div>
+      ) : null}
       {dismissible ? (
         <button
           type="button"
