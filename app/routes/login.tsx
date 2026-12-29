@@ -260,18 +260,19 @@ export default function LoginPage({ loaderData }: Route.ComponentProps) {
           to="/"
           aria-label="بازگشت به صفحه اصلی"
           title="بازگشت به صفحه اصلی"
-          className="inline-flex h-9 min-h-11 w-9 items-center justify-center rounded-lg border border-ink-200 bg-card text-ink-600 transition-colors hover:border-ink-300 hover:bg-ink-50 hover:text-ink-900 sm:min-h-0"
+          className="inline-flex h-9 min-h-11 items-center justify-center gap-1.5 rounded-lg border border-ink-200 bg-card px-3 text-xs font-semibold text-ink-600 transition-colors hover:border-ink-300 hover:bg-ink-50 hover:text-ink-900 sm:min-h-0"
         >
           <Icon name="arrow-right" className="h-3.5 w-3.5" />
+          <span>بازگشت به صفحه اصلی</span>
         </Link>
       </div>
 
       <div className="mb-5">
-        <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="mb-4 flex items-center justify-start gap-3">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-700 text-white">
             <Icon name="lock" className="h-5 w-5" />
           </span>
-          <h1 className="text-2xl font-extrabold tracking-tight text-ink-900">
+          <h1 className="min-w-0 text-2xl font-extrabold tracking-tight text-ink-900">
             ورود به حساب کاربری
           </h1>
         </div>
