@@ -154,12 +154,14 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   // leaving; only the members still inside are counted as present.
   const presentNow = live.rows.filter(isPresentNow).length;
 
-  const studentHref = (intent: "entry" | "exit") =>
+  const attendanceHref =
+    user?.role === "admin" ? "/admin/attendance" : "/me/attendance";
+  const registerHref =
     user?.role === "student"
-      ? `/me/attendance?focus=${intent}`
+      ? "/me/membership"
       : user?.role === "admin"
-        ? "/admin/attendance"
-        : `/login?intent=${intent}`;
+        ? "/admin/students/new"
+        : "/register";
 
   const statusMeta =
     live.status === "live"
@@ -318,9 +320,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                     fillClassName="bg-brand-700!"
                     activeTextClassName="text-white!"
                   >
-                    <Link to={studentHref("entry")} className="gap-2">
+                    <Link to={attendanceHref} className="gap-2">
                       <Icon name="clock" className="h-4 w-4" />
-                      ثبت ورود
+                      ثبت حضور
                     </Link>
                   </FillButton>
                   <FillButton
@@ -331,9 +333,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                     fillClassName="bg-white!"
                     activeTextClassName="text-[#0b2d5b]"
                   >
-                    <Link to={studentHref("exit")} className="gap-2">
-                      <Icon name="logout" className="h-4 w-4" />
-                      ثبت خروج
+                    <Link to={registerHref} className="gap-2">
+                      <Icon name="user-plus" className="h-4 w-4" />
+                      ثبت نام
                     </Link>
                   </FillButton>
                 </>
@@ -414,9 +416,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                     fillClassName="bg-brand-700!"
                     activeTextClassName="text-white!"
                   >
-                    <Link to={studentHref("entry")} className="gap-2">
+                    <Link to={attendanceHref} className="gap-2">
                       <Icon name="clock" className="h-4 w-4" />
-                      ثبت ورود
+                      ثبت حضور
                     </Link>
                   </FillButton>
                   <FillButton
@@ -427,9 +429,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                     fillClassName="bg-white!"
                     activeTextClassName="text-[#0b2d5b]"
                   >
-                    <Link to={studentHref("exit")} className="gap-2">
-                      <Icon name="logout" className="h-4 w-4" />
-                      ثبت خروج
+                    <Link to={registerHref} className="gap-2">
+                      <Icon name="user-plus" className="h-4 w-4" />
+                      ثبت نام
                     </Link>
                   </FillButton>
                 </>

@@ -29,6 +29,22 @@ test.describe("smoke", () => {
     expect(errors).toEqual([]);
   });
 
+  test("home hero links to attendance and registration", async ({ page }) => {
+    await page.goto("/");
+    await expect(
+      page.getByRole("link", { name: "ثبت حضور", exact: true }).first(),
+    ).toHaveAttribute("href", "/me/attendance");
+    await expect(
+      page.getByRole("link", { name: "ثبت نام", exact: true }).first(),
+    ).toHaveAttribute("href", "/register");
+    await expect(
+      page.getByRole("link", { name: "ثبت ورود", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole("link", { name: "ثبت خروج", exact: true }),
+    ).toHaveCount(0);
+  });
+
   test("404 page glitch animation starts immediately on load", async ({
     page,
   }) => {
