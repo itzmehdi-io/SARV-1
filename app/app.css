@@ -1914,6 +1914,13 @@
   white-space: nowrap;
 }
 
+.report-print-weekly td.report-print-weekly-member {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  text-align: right;
+}
+
 .report-print-empty {
   font-size: 8.5pt;
   color: #555;

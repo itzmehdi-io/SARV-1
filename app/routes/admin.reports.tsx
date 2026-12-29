@@ -25,6 +25,13 @@ import {
   todayLocalDate,
 } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
+import {
+  WEEKLY_CELL_KEYS,
+  WEEKLY_CELL_LABELS,
+  WEEKLY_PRIMARY_CELL_KEYS,
+  WEEKLY_PRIMARY_CELL_LABELS,
+  weeklyGridHasSecondSession,
+} from "~/shared/weekly-attendance";
 import { StatusBadge } from "~/components/attendance";
 import {
   Badge,
@@ -781,7 +788,7 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
           <Card className="overflow-hidden">
             <CardHeader
               title="ثبت حضور و غیاب هفتگی"
-              description={`از ${formatJalali(from)} تا ${formatJalali(to)} — هر روز چهار خانهٔ ورود و خروج دارد.`}
+              description={`از ${formatJalali(from)} تا ${formatJalali(to)} — هر روز ${weeklyGridHasSecondSession(weeklyGrid.rows) ? "چهار خانهٔ ورود و خروج" : "یک ورود و خروج"} دارد.`}
               icon="clipboard"
               action={
                 <Badge tone="brand">
@@ -1452,9 +1459,6 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
   );
 }
 
-const WEEKLY_CELL_KEYS = ["entry1", "exit1", "entry2", "exit2"] as const;
-const WEEKLY_CELL_LABELS = ["ورود ۱", "خروج ۱", "ورود ۲", "خروج ۲"] as const;
-
 function WeeklyAttendanceRegister({
   grid,
   timeZone,
@@ -1462,6 +1466,14 @@ function WeeklyAttendanceRegister({
   grid: WeeklyAttendanceGrid;
   timeZone: string;
 }) {
+  const hasSecondSession = weeklyGridHasSecondSession(grid.rows);
+  const cellKeys = hasSecondSession
+    ? WEEKLY_CELL_KEYS
+    : WEEKLY_PRIMARY_CELL_KEYS;
+  const cellLabels = hasSecondSession
+    ? WEEKLY_CELL_LABELS
+    : WEEKLY_PRIMARY_CELL_LABELS;
+
   return (
     <div className="overflow-x-auto overscroll-x-contain">
       <table
@@ -1480,7 +1492,7 @@ function WeeklyAttendanceRegister({
             {grid.dates.map((date) => (
               <th
                 key={date}
-                colSpan={4}
+                colSpan={cellKeys.length}
                 scope="colgroup"
                 className="whitespace-nowrap border-b border-s border-ink-200 bg-ink-50 px-2 py-2 text-center font-bold text-ink-700"
               >
@@ -1490,7 +1502,7 @@ function WeeklyAttendanceRegister({
           </tr>
           <tr className="bg-ink-50/80 text-[0.625rem] text-ink-500">
             {grid.dates.flatMap((date) =>
-              WEEKLY_CELL_LABELS.map((label, index) => (
+              cellLabels.map((label, index) => (
                 <th
                   key={`${date}-${label}`}
                   scope="col"
@@ -1524,7 +1536,7 @@ function WeeklyAttendanceRegister({
               </th>
               {grid.dates.flatMap((date) => {
                 const day = row.days[date];
-                return WEEKLY_CELL_KEYS.map((key, index) => {
+                return cellKeys.map((key, index) => {
                   const value = day ? day[key] : null;
                   return (
                     <td

@@ -24,6 +24,13 @@ import {
 } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
 import {
+  WEEKLY_CELL_KEYS,
+  WEEKLY_CELL_LABELS,
+  WEEKLY_PRIMARY_CELL_KEYS,
+  WEEKLY_PRIMARY_CELL_LABELS,
+  weeklyGridHasSecondSession,
+} from "~/shared/weekly-attendance";
+import {
   formatHours,
   formatMinutes,
   formatPhone,
@@ -188,6 +195,14 @@ export default function AdminReportsPrint({
     : `تاریخ گزارش: ${formatJalali(date, "weekday")}`;
 
   const landscape = tab === "weekly";
+  const hasSecondSession =
+    tab === "weekly" && weeklyGridHasSecondSession(weeklyGrid.rows);
+  const weeklyCellKeys = hasSecondSession
+    ? WEEKLY_CELL_KEYS
+    : WEEKLY_PRIMARY_CELL_KEYS;
+  const weeklyCellLabels = hasSecondSession
+    ? WEEKLY_CELL_LABELS
+    : WEEKLY_PRIMARY_CELL_LABELS;
 
   return (
     <div className="report-print-root" data-tab={tab}>
@@ -317,6 +332,16 @@ export default function AdminReportsPrint({
               </p>
             ) : (
               <table className="report-print-table report-print-weekly">
+                <colgroup>
+                  <col style={{ width: "9mm" }} />
+                  <col style={{ width: "44mm" }} />
+                  <col style={{ width: "14mm" }} />
+                  {weeklyGrid.dates.flatMap((date) =>
+                    weeklyCellKeys.map((key) => (
+                      <col key={`${date}-${key}`} />
+                    )),
+                  )}
+                </colgroup>
                 <thead>
                   <tr>
                     <th rowSpan={2} className="center">
@@ -329,7 +354,7 @@ export default function AdminReportsPrint({
                     {weeklyGrid.dates.map((date) => (
                       <th
                         key={date}
-                        colSpan={4}
+                        colSpan={weeklyCellKeys.length}
                         className="center"
                         style={{ whiteSpace: "nowrap" }}
                       >
@@ -339,13 +364,11 @@ export default function AdminReportsPrint({
                   </tr>
                   <tr>
                     {weeklyGrid.dates.flatMap((date) =>
-                      ["ورود ۱", "خروج ۱", "ورود ۲", "خروج ۲"].map(
-                        (label) => (
-                          <th key={`${date}-${label}`} className="center">
-                            {label}
-                          </th>
-                        ),
-                      ),
+                      weeklyCellLabels.map((label) => (
+                        <th key={`${date}-${label}`} className="center">
+                          {label}
+                        </th>
+                      )),
                     )}
                   </tr>
                 </thead>
@@ -355,7 +378,7 @@ export default function AdminReportsPrint({
                       <td className="center">
                         {toPersianDigits(index + 1)}
                       </td>
-                      <td>
+                      <td className="report-print-weekly-member">
                         {row.firstName} {row.lastName}
                       </td>
                       <td className="center">
@@ -363,9 +386,7 @@ export default function AdminReportsPrint({
                       </td>
                       {weeklyGrid.dates.flatMap((date) => {
                         const day = row.days[date];
-                        return (
-                          ["entry1", "exit1", "entry2", "exit2"] as const
-                        ).map((key) => (
+                        return weeklyCellKeys.map((key) => (
                           <td
                             key={`${row.studentId}-${date}-${key}`}
                             className="center"
