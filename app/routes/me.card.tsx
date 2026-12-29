@@ -1,7 +1,7 @@
 import type { Route } from "./+types/me.card";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { requireStudent } from "~/.server/guards";
+import { requireActiveStudent } from "~/.server/guards";
 import { publicOrigin } from "~/.server/origin";
 import { getSettings } from "~/.server/services/settings";
 import { getStudent } from "~/.server/services/students";
@@ -18,7 +18,7 @@ import { MembershipCard } from "~/components/membership-card";
 import { FillButton, RippleButton, TextSwap } from "~/components/animations";
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const user = await requireStudent(request);
+  const user = await requireActiveStudent(request);
   const [settings, student] = await Promise.all([
     getSettings(),
     getStudent(user.studentId),
@@ -96,7 +96,7 @@ export default function MembershipCardPage({ loaderData }: Route.ComponentProps)
           </p>
           <div className="mt-4 flex justify-center">
             <LinkButton
-              to={expired ? "/apply" : "/me/membership"}
+              to="/me/membership"
               icon="ticket"
             >
               {expired ? "تمدید عضویت" : "ثبت نام / تمدید عضویت"}

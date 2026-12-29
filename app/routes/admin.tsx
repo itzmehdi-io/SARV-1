@@ -6,6 +6,8 @@ import { getSettings } from "~/.server/services/settings";
 import { getPendingRequestCount } from "~/.server/services/registrations";
 import { getPendingPunchCount } from "~/.server/services/attendance";
 import { countOpenTickets } from "~/.server/services/support-tickets";
+import { countUnreadTechnicalReportsForDeveloper } from "~/.server/services/technical-reports";
+import { canAccessTechnicalReports } from "~/shared/admin-roles";
 import { getAdminNotifications } from "~/.server/services/notifications";
 import { todayLocalDate } from "~/shared/date";
 import { defaultMembershipEnd } from "~/shared/membership";
@@ -19,13 +21,21 @@ export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireAdmin(request);
   const settings = await getSettings();
   const date = todayLocalDate(settings.timezone);
-  const [pendingRequests, pendingPunches, openTickets, notifications] =
-    await Promise.all([
-      getPendingRequestCount(),
-      getPendingPunchCount(date),
-      countOpenTickets(),
-      getAdminNotifications(),
-    ]);
+  const [
+    pendingRequests,
+    pendingPunches,
+    openTickets,
+    notifications,
+    technicalUnread,
+  ] = await Promise.all([
+    getPendingRequestCount(),
+    getPendingPunchCount(date),
+    countOpenTickets(),
+    getAdminNotifications(),
+    canAccessTechnicalReports(user)
+      ? countUnreadTechnicalReportsForDeveloper()
+      : Promise.resolve(0),
+  ]);
   // Sample membership card shown on the admin guide's card slide: the real
   // redesigned card, filled with demo holder data.
   const origin = publicOrigin(request);
@@ -52,6 +62,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     openTickets,
     notifications,
     sampleCard,
+    technicalUnread,
   };
 }
 
@@ -95,16 +106,33 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
     openTickets,
     notifications,
     sampleCard,
+    technicalUnread,
   } = loaderData;
   // The audit trail (`/log`) is intentionally not listed in any navigation:
   // only the primary admin can open it by entering the URL directly.
-  const nav = NAV.map((item) => {
+  // Technical issue reports are restricted to the owner and developers and
+  // placed right under support tickets; other admins never receive the item.
+  const nav: NavItem[] = NAV.flatMap((item) => {
+    let entry: NavItem = item;
     if (item.to === "/admin/requests")
-      return { ...item, badge: pendingRequests };
-    if (item.to === "/admin/attendance")
-      return { ...item, badge: pendingPunches };
-    if (item.to === "/admin/support") return { ...item, badge: openTickets };
-    return item;
+      entry = { ...item, badge: pendingRequests };
+    else if (item.to === "/admin/attendance")
+      entry = { ...item, badge: pendingPunches };
+    else if (item.to === "/admin/support")
+      entry = { ...item, badge: openTickets };
+    if (item.to === "/admin/support" && canAccessTechnicalReports(user)) {
+      return [
+        entry,
+        {
+          to: "/admin/technical-reports",
+          label: "گزارش‌های فنی",
+          icon: "alert" as const,
+          badgeTone: "amber" as const,
+          badge: technicalUnread,
+        },
+      ];
+    }
+    return [entry];
   });
   return (
     <OnboardingProvider
@@ -128,7 +156,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
       >
         <Outlet />
         <AdminCommandPalette
-          pages={NAV.map(({ to, label, icon }) => ({ to, label, icon }))}
+          pages={nav.map(({ to, label, icon }) => ({ to, label, icon }))}
           actions={[
             { to: "/admin/attendance", label: "ثبت دستی حضور", icon: "clock" },
             { to: "/admin/students/new", label: "عضو جدید", icon: "plus" },

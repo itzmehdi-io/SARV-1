@@ -43,6 +43,7 @@ export default [
     route("reports/print", "routes/admin.reports.print.tsx"),
     route("messages", "routes/admin.messages.tsx"),
     route("support", "routes/admin.support.tsx"),
+    route("technical-reports", "routes/admin.technical-reports.tsx"),
     route("settings", "routes/admin.settings.tsx"),
     route("admins", "routes/admin.admins.tsx"),
     route("audit", "routes/admin.audit.tsx"),
@@ -52,6 +53,7 @@ export default [
   route("api/public/attendance", "routes/api.public.attendance.ts"),
   route("api/public/live", "routes/api.public.live.ts"),
   route("api/me/punch", "routes/api.me.punch.ts"),
+  route("api/issue-report", "routes/api.issue-report.ts"),
   route("api/admin/export", "routes/api.admin.export.ts"),
   route("api/admin/scan", "routes/api.admin.scan.ts"),
   route(

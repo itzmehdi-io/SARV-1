@@ -45,6 +45,7 @@ export function OnboardingProvider({
   card,
   secondary,
   homePath,
+  disabled = false,
   children,
 }: {
   role: TourRole;
@@ -60,6 +61,8 @@ export function OnboardingProvider({
   secondary?: TourSpec | null;
   /** Where to land after the tour ends (e.g. the panel dashboard). */
   homePath?: string;
+  /** Suppresses onboarding until the membership is approved (locked panel). */
+  disabled?: boolean;
   children: ReactNode;
 }) {
   const navigate = useNavigate();
@@ -109,7 +112,7 @@ export function OnboardingProvider({
   // First login on a device always gets the welcome popup because nothing is
   // stored for this account yet.
   useEffect(() => {
-    if (!mounted) return;
+    if (!mounted || disabled) return;
     const decisionKey = `${role}:${userId}`;
     if (decidedFor.current === decisionKey) return;
     decidedFor.current = decisionKey;
@@ -139,7 +142,7 @@ export function OnboardingProvider({
       return;
     }
     maybeSecondary();
-  }, [mounted, role, userId, visibleSteps.length, secondary]);
+  }, [mounted, disabled, role, userId, visibleSteps.length, secondary]);
 
   useEffect(() => {
     if (index > activeSteps.length - 1) {
@@ -205,7 +208,7 @@ export function OnboardingProvider({
   return (
     <OnboardingContext.Provider value={value}>
       {children}
-      {mounted && phase === "welcome" ? (
+      {!disabled && mounted && phase === "welcome" ? (
         <Welcome
           role={role}
           slides={slides}
@@ -215,7 +218,7 @@ export function OnboardingProvider({
           onSkip={() => completeWelcome(false)}
         />
       ) : null}
-      {mounted && phase === "tour" && activeSteps.length > 0 ? (
+      {!disabled && mounted && phase === "tour" && activeSteps.length > 0 ? (
         <TourHost
           key={mode}
           steps={activeSteps}

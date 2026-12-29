@@ -91,7 +91,10 @@ export type AdminSessionUser = {
   username: string;
   displayName: string;
   adminRole: string;
+  /** Every role assigned to the administrator (multi-role aware). */
+  adminRoles: string[];
   isPrimary: boolean;
+  isDeveloper: boolean;
 };
 
 export type SessionUser = StudentSessionUser | AdminSessionUser;
@@ -194,6 +197,7 @@ export type AdminListItem = {
   username: string;
   displayName: string;
   role: string;
+  roles: string[];
   isActive: boolean;
   createdAt: string;
   lastLoginAt: string | null;
@@ -318,6 +322,35 @@ export type SupportTicket = {
   adminReadAt: string | null;
   messages: SupportTicketMessage[];
   statusEvents: SupportTicketStatusEvent[];
+};
+
+/** Developer-only issue reports filed from the account menu. */
+export type TechnicalReportReporterRole = "student" | "admin";
+export type TechnicalReportSenderRole = "reporter" | "developer";
+
+export type TechnicalReportMessage = {
+  id: string;
+  senderRole: TechnicalReportSenderRole;
+  senderName: string;
+  body: string;
+  createdAt: string;
+};
+
+export type TechnicalReport = {
+  id: string;
+  /** Human-readable code, e.g. "1001" (rendered as TR-…). */
+  code: string;
+  reporterRole: TechnicalReportReporterRole;
+  reporterId: string;
+  reporterName: string;
+  subject: string;
+  status: SupportTicketStatus;
+  createdAt: string;
+  updatedAt: string;
+  closedAt: string | null;
+  reporterReadAt: string | null;
+  developerReadAt: string | null;
+  messages: TechnicalReportMessage[];
 };
 
 export type AppNotificationIcon =

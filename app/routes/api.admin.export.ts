@@ -5,6 +5,7 @@ import {
   getDailyReport,
   getPaymentsRange,
   getStudentSummaries,
+  getWeeklyAttendanceGrid,
 } from "~/.server/services/reports";
 import { getSettings } from "~/.server/services/settings";
 import { buildXlsx, xlsxHeaders, type SheetSpec } from "~/.server/export/xlsx";
@@ -12,7 +13,10 @@ import {
   formatJalali,
   isDateString,
   localTimeString,
+  PERSIAN_WEEKDAYS,
+  persianWeekdayIndex,
   resolveReportRange,
+  resolveWeeklyReportRange,
   todayLocalDate,
 } from "~/shared/date";
 
@@ -29,7 +33,10 @@ export async function loader({ request }: { request: Request }) {
 
   const dateParam = url.searchParams.get("date");
   const date = isDateString(dateParam) ? dateParam : today;
-  const { from, to } = resolveReportRange(url.searchParams, today);
+  const { from, to } =
+    tab === "weekly"
+      ? resolveWeeklyReportRange(url.searchParams, today)
+      : resolveReportRange(url.searchParams, today);
 
   const timeZone = settings.timezone;
   const stamp = (iso: string) => localTimeString(iso, timeZone);
@@ -131,6 +138,40 @@ export async function loader({ request }: { request: Request }) {
       ],
     };
     filename = `payments-${from}_${to}.xlsx`;
+  } else if (tab === "weekly") {
+    const grid = await getWeeklyAttendanceGrid(from, to);
+    const dayHeader = (date: string) =>
+      `${PERSIAN_WEEKDAYS[persianWeekdayIndex(date)]} | ${formatJalali(date, "numeric")}`;
+    sheet = {
+      name: "حضور هفتگی",
+      title: "ثبت حضور و غیاب هفتگی",
+      subtitle,
+      columns: [
+        { header: "ردیف", width: 8 },
+        { header: "نام", width: 18 },
+        { header: "نام خانوادگی", width: 20 },
+        { header: "شماره صندلی", width: 12 },
+        ...grid.dates.flatMap((date) =>
+          ["ورود ۱", "خروج ۱", "ورود ۲", "خروج ۲"].map((label) => ({
+            header: `${dayHeader(date)} - ${label}`,
+            width: 14,
+          })),
+        ),
+      ],
+      rows: grid.rows.map((row, index) => [
+        index + 1,
+        row.firstName,
+        row.lastName,
+        row.seatNo,
+        ...grid.dates.flatMap((date) => {
+          const day = row.days[date];
+          return (["entry1", "exit1", "entry2", "exit2"] as const).map(
+            (key) => (day?.[key] ? stamp(day[key]) : ""),
+          );
+        }),
+      ]),
+    };
+    filename = `attendance-weekly-${from}_${to}.xlsx`;
   } else if (tab === "absentees") {
     const rows = await getAbsentees(date);
     sheet = {

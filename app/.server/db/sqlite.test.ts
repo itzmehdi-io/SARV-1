@@ -24,6 +24,7 @@ const MIGRATION_NAMES = [
   "0014_support_ticket_category.sql",
   "0015_support_ticket_attachments.sql",
   "0016_support_ticket_status_events.sql",
+  "0017_admin_roles_and_technical_reports.sql",
 ];
 
 const TABLES = [
@@ -42,6 +43,10 @@ const TABLES = [
   "support_ticket_messages",
   "support_ticket_attachments",
   "support_ticket_status_events",
+  "admin_roles",
+  "custom_admin_roles",
+  "technical_reports",
+  "technical_report_messages",
 ];
 
 async function tableNames(db: SqliteDb): Promise<string[]> {

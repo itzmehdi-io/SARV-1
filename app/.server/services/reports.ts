@@ -1,6 +1,7 @@
 import { env } from "~/.server/env";
 import {
   addDaysToDateString,
+  inclusiveDays,
   minutesBetween,
   weekRange,
   zonedDateTimeToUtcIso,
@@ -44,6 +45,113 @@ export type PaymentReportRow = {
   lastName: string;
   seatNo: number;
 };
+
+export type WeeklyAttendanceDay = {
+  entry1: string | null;
+  exit1: string | null;
+  entry2: string | null;
+  exit2: string | null;
+};
+
+export type WeeklyAttendanceMember = {
+  studentId: string;
+  firstName: string;
+  lastName: string;
+  seatNo: number;
+  /** Keyed by camp-local date (`YYYY-MM-DD`). Missing days are blank. */
+  days: Record<string, WeeklyAttendanceDay>;
+};
+
+export type WeeklyAttendanceGrid = {
+  from: string;
+  to: string;
+  dates: string[];
+  rows: WeeklyAttendanceMember[];
+};
+
+/**
+ * Member × day × slot matrix for the weekly attendance register. Each day has
+ * four cells (entry/exit for two sessions); a missing or pending value is null
+ * so the UI can leave that cell blank.
+ */
+export async function getWeeklyAttendanceGrid(
+  from: string,
+  to: string,
+): Promise<WeeklyAttendanceGrid> {
+  await autoCloseExpiredSessions();
+  const dayCount = Math.max(0, Math.min(inclusiveDays(from, to), 400));
+  const dates = Array.from({ length: dayCount }, (_, index) =>
+    addDaysToDateString(from, index),
+  );
+  if (dates.length === 0) {
+    return { from, to, dates: [], rows: [] };
+  }
+
+  const result = await env.DB.prepare(
+    `SELECT s.id, s.first_name, s.last_name, s.seat_no, s.name_sort_key,
+            a.id AS session_id, a.local_date, a.slot, a.entry_at, a.exit_at,
+            a.entry_status, a.exit_status
+     FROM students s
+     LEFT JOIN attendance_sessions a
+       ON a.student_id = s.id
+      AND a.local_date >= ? AND a.local_date <= ?
+      AND a.entry_status = 'approved'
+     WHERE s.is_active = 1 OR a.id IS NOT NULL
+     ORDER BY s.name_sort_key, s.seat_no, a.local_date, a.slot`,
+  )
+    .bind(from, to)
+    .all<{
+      id: string;
+      first_name: string;
+      last_name: string;
+      seat_no: number;
+      name_sort_key: string;
+      session_id: string | null;
+      local_date: string | null;
+      slot: number | null;
+      entry_at: string | null;
+      exit_at: string | null;
+      entry_status: string | null;
+      exit_status: string | null;
+    }>();
+
+  const members = new Map<string, WeeklyAttendanceMember>();
+  for (const row of result.results) {
+    let member = members.get(row.id);
+    if (!member) {
+      member = {
+        studentId: row.id,
+        firstName: row.first_name,
+        lastName: row.last_name,
+        seatNo: row.seat_no,
+        days: {},
+      };
+      members.set(row.id, member);
+    }
+    if (!row.session_id || !row.local_date || !row.entry_at) continue;
+    const day = (member.days[row.local_date] ??= {
+      entry1: null,
+      exit1: null,
+      entry2: null,
+      exit2: null,
+    });
+    const exitAt = row.exit_status === "pending" ? null : row.exit_at;
+    if (row.slot === 1) {
+      day.entry1 = row.entry_at;
+      day.exit1 = exitAt;
+    } else if (row.slot === 2) {
+      day.entry2 = row.entry_at;
+      day.exit2 = exitAt;
+    }
+  }
+
+  return {
+    from: dates[0]!,
+    to: dates[dates.length - 1]!,
+    dates,
+    rows: [...members.values()],
+  };
+}
 
 type RawStudentDay = {
   id: string;

@@ -1,6 +1,6 @@
 import type { Route } from "./+types/me.password";
 import {
-  requireStudent,
+  requireActiveStudent,
   mutationGuard,
   fail,
   readJson,
@@ -18,12 +18,12 @@ import { ChangePasswordForm } from "~/components/change-password-form";
 import type { ActionResult } from "~/shared/types";
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const user = await requireStudent(request);
+  const user = await requireActiveStudent(request);
   return { user };
 }
 
 export async function action({ request }: Route.ActionArgs) {
-  const user = await requireStudent(request);
+  const user = await requireActiveStudent(request);
   const guard = mutationGuard(request);
   if (guard) return guard;
 

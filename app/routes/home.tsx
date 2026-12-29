@@ -38,6 +38,14 @@ export async function loader({ request }: Route.LoaderArgs) {
   const seatMap = settings.showPublicSeats
     ? await getPublicSeatMap(payload.date)
     : { occupied: [], present: [], names: {} };
+  const userMembershipState =
+    user?.role === "student"
+      ? membershipState(
+          user.membershipStart,
+          user.membershipEnd,
+          payload.date,
+        ).state
+      : null;
   return {
     ...payload,
     seatMap,
@@ -55,13 +63,8 @@ export async function loader({ request }: Route.LoaderArgs) {
               ? user.displayName
               : `${user.firstName} ${user.lastName}`,
           seatNo: user.role === "student" ? user.seatNo : null,
-          membershipExpired:
-            user.role === "student" &&
-            membershipState(
-              user.membershipStart,
-              user.membershipEnd,
-              payload.date,
-            ).state === "expired",
+          membershipActive: userMembershipState === "active",
+          membershipExpired: userMembershipState === "expired",
         }
       : null,
   };
@@ -154,12 +157,18 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   // leaving; only the members still inside are counted as present.
   const presentNow = live.rows.filter(isPresentNow).length;
 
-  const studentHref = (intent: "entry" | "exit") =>
+  const attendanceHref =
+    user?.role === "admin"
+      ? "/admin/attendance"
+      : user?.role === "student" && !user.membershipActive
+        ? "/me"
+        : "/me/attendance";
+  const registerHref =
     user?.role === "student"
-      ? `/me/attendance?focus=${intent}`
+      ? "/me/membership"
       : user?.role === "admin"
-        ? "/admin/attendance"
-        : `/login?intent=${intent}`;
+        ? "/admin/students/new"
+        : "/register";
 
   const statusMeta =
     live.status === "live"
@@ -227,7 +236,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               <>
                 <Link
                   to="/login"
-                  aria-label="ورود به حساب"
+                  aria-label="ورود به حساب کاربری"
                   className={buttonClass({
                     size: "sm",
                     className:
@@ -235,11 +244,11 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                   })}
                 >
                   <Icon name="login" className="h-4 w-4" />
-                  <span className="hidden sm:inline">ورود به حساب</span>
+                  <span className="hidden sm:inline">ورود به حساب کاربری</span>
                 </Link>
                 <Link
                   to="/register"
-                  aria-label="ثبت نام عضو جدید"
+                  aria-label="ثبت نام"
                   className={buttonClass({
                     size: "sm",
                     className:
@@ -247,7 +256,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                   })}
                 >
                   <Icon name="user-plus" className="h-4 w-4" />
-                  <span className="hidden sm:inline">ثبت نام عضو جدید</span>
+                  <span className="hidden sm:inline">ثبت نام</span>
                 </Link>
               </>
             )}
@@ -318,9 +327,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                     fillClassName="bg-brand-700!"
                     activeTextClassName="text-white!"
                   >
-                    <Link to={studentHref("entry")} className="gap-2">
+                    <Link to={attendanceHref} className="gap-2">
                       <Icon name="clock" className="h-4 w-4" />
-                      ثبت ورود
+                      ثبت حضور
                     </Link>
                   </FillButton>
                   <FillButton
@@ -331,9 +340,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                     fillClassName="bg-white!"
                     activeTextClassName="text-[#0b2d5b]"
                   >
-                    <Link to={studentHref("exit")} className="gap-2">
-                      <Icon name="logout" className="h-4 w-4" />
-                      ثبت خروج
+                    <Link to={registerHref} className="gap-2">
+                      <Icon name="user-plus" className="h-4 w-4" />
+                      ثبت نام
                     </Link>
                   </FillButton>
                 </>
@@ -414,9 +423,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                     fillClassName="bg-brand-700!"
                     activeTextClassName="text-white!"
                   >
-                    <Link to={studentHref("entry")} className="gap-2">
+                    <Link to={attendanceHref} className="gap-2">
                       <Icon name="clock" className="h-4 w-4" />
-                      ثبت ورود
+                      ثبت حضور
                     </Link>
                   </FillButton>
                   <FillButton
@@ -427,9 +436,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                     fillClassName="bg-white!"
                     activeTextClassName="text-[#0b2d5b]"
                   >
-                    <Link to={studentHref("exit")} className="gap-2">
-                      <Icon name="logout" className="h-4 w-4" />
-                      ثبت خروج
+                    <Link to={registerHref} className="gap-2">
+                      <Icon name="user-plus" className="h-4 w-4" />
+                      ثبت نام
                     </Link>
                   </FillButton>
                 </>

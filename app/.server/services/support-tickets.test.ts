@@ -35,7 +35,9 @@ const admin: AdminSessionUser = {
   username: "admin",
   displayName: "مدیر تست",
   adminRole: "owner",
+  adminRoles: ["owner"],
   isPrimary: true,
+  isDeveloper: false,
 };
 
 function student(id: string): StudentSessionUser {

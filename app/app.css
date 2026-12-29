@@ -1202,6 +1202,24 @@
   }
 }
 
+/* iOS Safari zooms the page when a form control with font-size below 16px is
+   focused. Keep every text control at 16px or more on phones and touch
+   devices so tapping never shifts the layout, while leaving pinch-to-zoom
+   enabled for accessibility. Checkboxes, radios and other non-text inputs are
+   excluded because they never trigger the zoom. */
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
+      [type="hidden"]
+    ):not([type="file"]):not([type="color"]):not([type="submit"]):not(
+      [type="button"]
+    ):not([type="reset"]):not([type="image"]),
+  select,
+  textarea,
+  [role="combobox"] {
+    font-size: max(16px, 1rem) !important;
+  }
+}
+
 /* Compact icon-only controls still need a comfortable touch target on phones.
    Expanding the hit area without changing the painted icon keeps dense tables
    and toolbars readable. */
@@ -1854,6 +1872,19 @@
 
 .report-print-table .center {
   text-align: center;
+}
+
+/* The weekly register has many narrow day/slot columns; tighten only that
+   table so a full week still fits on one A4 sheet in portrait. */
+.report-print-weekly {
+  font-size: 6pt;
+  table-layout: fixed;
+}
+
+.report-print-weekly th,
+.report-print-weekly td {
+  padding: 0.7mm 0.4mm;
+  white-space: nowrap;
 }
 
 .report-print-empty {

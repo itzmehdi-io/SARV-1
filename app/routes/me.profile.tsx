@@ -1,6 +1,6 @@
 import type { Route } from "./+types/me.profile";
 import { useEffect, useRef, useState } from "react";
-import { requireStudent } from "~/.server/guards";
+import { requireActiveStudent } from "~/.server/guards";
 import { getStudent } from "~/.server/services/students";
 import { getSettings } from "~/.server/services/settings";
 import { formatJalali, localDateString } from "~/shared/date";
@@ -13,7 +13,7 @@ import { PhoneNumber } from "~/components/phone-number";
 import { ChangePasswordForm } from "~/components/change-password-form";
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const user = await requireStudent(request);
+  const user = await requireActiveStudent(request);
   const [student, settings] = await Promise.all([
     getStudent(user.studentId),
     getSettings(),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { WORK_DAYS } from "./constants";
+import { SUPPORT_TICKET_CATEGORIES, WORK_DAYS } from "./constants";
 import {
   adminCreateSchema,
   attendanceCreateSchema,
@@ -8,6 +8,7 @@ import {
   registrationRequestSchema,
   settingsSchema,
   studentCreateSchema,
+  supportTicketCreateSchema,
 } from "./schemas";
 
 describe("24:00 boundary handling", () => {
@@ -115,5 +116,25 @@ describe("Persian and Arabic digit normalization in schemas", () => {
     });
     expect(settings.studentSessionDays).toBe(30);
     expect(settings.adminSessionHours).toBe(24);
+  });
+});
+
+describe("support ticket categories", () => {
+  it("no longer offers the technical support category", () => {
+    expect(SUPPORT_TICKET_CATEGORIES).not.toContain("پشتیبانی فنی");
+    expect(
+      supportTicketCreateSchema.safeParse({
+        category: "پشتیبانی فنی",
+        subject: "موضوع",
+        body: "متن پیام آزمایشی",
+      }).success,
+    ).toBe(false);
+    expect(
+      supportTicketCreateSchema.safeParse({
+        category: "عمومی",
+        subject: "موضوع",
+        body: "متن پیام آزمایشی",
+      }).success,
+    ).toBe(true);
   });
 });

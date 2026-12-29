@@ -4,8 +4,9 @@ import {
   MAX_MEMBER_ATTACHMENT_BYTES,
 } from "~/shared/constants";
 import { logAudit } from "./audit";
-import { searchLikePattern } from "~/shared/persian";
+import { normalizeSearchText, searchLikePattern } from "~/shared/persian";
 import { prepareSupportAttachments } from "./support-attachments";
+import { listTechnicalTicketsForStudent } from "./technical-reports";
 import type {
   AdminSessionUser,
   StudentSessionUser,
@@ -260,14 +261,74 @@ export async function listTicketsPageForStudent(
     clauses.push(search.clause);
     params.push(...search.params);
   }
-  return queryTicketPage({
-    clauses,
-    params,
-    page: options.page,
-    pageSize: options.pageSize,
-    defaultPageSize: 50,
-    maxPageSize: 50,
-  });
+
+  // Technical reports appear in the member's own tickets only after a
+  // developer/owner reply. Merge them into the same sorted, paged result.
+  let technical = await listTechnicalTicketsForStudent(studentId);
+  if (options.unreadReply) {
+    technical = technical.filter(
+      (ticket) =>
+        ticket.status === "waiting" &&
+        (!ticket.studentReadAt || ticket.studentReadAt < ticket.updatedAt),
+    );
+  }
+  const needle = options.q?.trim()
+    ? normalizeSearchText(options.q.trim())
+    : "";
+  if (needle) {
+    technical = technical.filter((ticket) =>
+      normalizeSearchText(
+        [
+          ticket.subject,
+          ticket.category,
+          ticket.studentName,
+          ticket.code,
+          `TK-${ticket.code}`,
+          `TR-${ticket.code}`,
+        ].join(" "),
+      ).includes(needle),
+    );
+  }
+  if (technical.length === 0) {
+    return queryTicketPage({
+      clauses,
+      params,
+      page: options.page,
+      pageSize: options.pageSize,
+      defaultPageSize: 50,
+      maxPageSize: 50,
+    });
+  }
+
+  const pageSize = Math.min(
+    50,
+    Math.max(1, Math.floor(options.pageSize ?? 50) || 1),
+  );
+  const requestedPage = Math.max(1, Math.floor(options.page ?? 1) || 1);
+  const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+  const supportResult = await env.DB.prepare(
+    `${TICKET_SELECT}
+     ${where}
+     ORDER BY t.updated_at DESC, t.created_at DESC`,
+  )
+    .bind(...params)
+    .all<TicketRow>();
+  const supportTickets = await withMessages(supportResult.results);
+  const combined = [...supportTickets, ...technical].sort(
+    (a, b) =>
+      b.updatedAt.localeCompare(a.updatedAt) ||
+      b.createdAt.localeCompare(a.createdAt),
+  );
+  const total = combined.length;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(requestedPage, pages);
+  return {
+    tickets: combined.slice((page - 1) * pageSize, page * pageSize),
+    total,
+    page,
+    pageSize,
+    pages,
+  };
 }
 
 export async function listTicketsForStudent(
@@ -340,13 +401,27 @@ export async function getSupportTicketById(
 export async function countOpenTicketsForStudent(
   studentId: string,
 ): Promise<number> {
-  const row = await env.DB.prepare(
-    `SELECT COUNT(*) AS count FROM support_tickets
-     WHERE student_id = ? AND status <> 'done'`,
-  )
-    .bind(studentId)
-    .first<{ count: number }>();
-  return Number(row?.count ?? 0);
+  const [row, technical] = await Promise.all([
+    env.DB.prepare(
+      `SELECT COUNT(*) AS count FROM support_tickets
+       WHERE student_id = ? AND status <> 'done'`,
+    )
+      .bind(studentId)
+      .first<{ count: number }>(),
+    env.DB.prepare(
+      `SELECT COUNT(*) AS count FROM technical_reports r
+       WHERE r.reporter_role = 'student'
+         AND r.reporter_id = ?
+         AND r.status <> 'done'
+         AND EXISTS (
+           SELECT 1 FROM technical_report_messages m
+           WHERE m.report_id = r.id AND m.sender_role = 'developer'
+         )`,
+    )
+      .bind(studentId)
+      .first<{ count: number }>(),
+  ]);
+  return Number(row?.count ?? 0) + Number(technical?.count ?? 0);
 }
 
 /**
@@ -383,14 +458,29 @@ export async function getAdminTicketCounts(): Promise<{
 export async function countWaitingTicketsForStudent(
   studentId: string,
 ): Promise<number> {
-  const row = await env.DB.prepare(
-    `SELECT COUNT(*) AS count FROM support_tickets
-     WHERE student_id = ? AND status = 'waiting'
-       AND (student_read_at IS NULL OR student_read_at < updated_at)`,
-  )
-    .bind(studentId)
-    .first<{ count: number }>();
-  return Number(row?.count ?? 0);
+  const [row, technical] = await Promise.all([
+    env.DB.prepare(
+      `SELECT COUNT(*) AS count FROM support_tickets
+       WHERE student_id = ? AND status = 'waiting'
+         AND (student_read_at IS NULL OR student_read_at < updated_at)`,
+    )
+      .bind(studentId)
+      .first<{ count: number }>(),
+    env.DB.prepare(
+      `SELECT COUNT(*) AS count FROM technical_reports r
+       WHERE r.reporter_role = 'student'
+         AND r.reporter_id = ?
+         AND r.status = 'waiting'
+         AND (r.reporter_read_at IS NULL OR r.reporter_read_at < r.updated_at)
+         AND EXISTS (
+           SELECT 1 FROM technical_report_messages m
+           WHERE m.report_id = r.id AND m.sender_role = 'developer'
+         )`,
+    )
+      .bind(studentId)
+      .first<{ count: number }>(),
+  ]);
+  return Number(row?.count ?? 0) + Number(technical?.count ?? 0);
 }
 
 /**

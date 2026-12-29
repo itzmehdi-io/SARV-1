@@ -3,12 +3,19 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { requireStudent } from "~/.server/guards";
 import { publicOrigin } from "~/.server/origin";
-import { getTodayForStudent, getStudentHistory } from "~/.server/services/attendance";
+import {
+  getStudentAverageAttendanceMinutes,
+  getStudentHistory,
+  getTodayForStudent,
+} from "~/.server/services/attendance";
 import { getStudentPayments } from "~/.server/services/payments";
 import { getStudent } from "~/.server/services/students";
-import { ensureCardToken } from "~/.server/services/registrations";
+import {
+  ensureCardToken,
+  hasPendingRegistration,
+} from "~/.server/services/registrations";
 import { getSettings } from "~/.server/services/settings";
-import { formatJalali, formatDurationFa } from "~/shared/date";
+import { formatJalali, formatDurationFa, todayLocalDate } from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
 import {
   membershipEndText,
@@ -16,7 +23,7 @@ import {
   membershipStatusText,
 } from "~/shared/membership";
 import { TodayTimeline } from "~/components/attendance";
-import { LinkButton, Card, CardHeader, MobileStatTable, PageHeader, Stat, Badge, EmptyState, Toast, cn } from "~/components/ui";
+import { Alert, LinkButton, Card, CardHeader, MobileStatTable, PageHeader, Stat, Badge, EmptyState, Toast, cn } from "~/components/ui";
 import { Icon } from "~/components/icons";
 import { MembershipCard } from "~/components/membership-card";
 import { formatToman } from "~/lib/format";
@@ -24,23 +31,43 @@ import { nextActionLabel } from "~/shared/attendance";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireStudent(request);
-  const [today, history, payments, student, cardToken, settings] =
+  const settings = await getSettings();
+  const localToday = todayLocalDate(settings.timezone);
+  // Unapproved/expired members still get the panel shell, but none of the
+  // dashboard data is loaded until an admin confirms their membership.
+  const membership = membershipState(
+    user.membershipStart,
+    user.membershipEnd,
+    localToday,
+  );
+  if (membership.state !== "active") {
+    const pendingApproval = await hasPendingRegistration(user.studentId);
+    return {
+      locked: true as const,
+      user,
+      pendingApproval,
+      expired: membership.state === "expired",
+    };
+  }
+  const [today, history, averageAttendanceMinutes, payments, student, cardToken] =
     await Promise.all([
       getTodayForStudent(user.studentId),
       getStudentHistory(user.studentId, { pageSize: 5 }),
+      getStudentAverageAttendanceMinutes(user.studentId),
       getStudentPayments(user.studentId),
       getStudent(user.studentId),
       user.seatNo > 0 ? ensureCardToken(user.studentId) : Promise.resolve(null),
-      getSettings(),
     ]);
   const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0);
   const origin = publicOrigin(request);
   return {
+    locked: false as const,
     user,
     today,
     recent: history.rows,
     paymentCount: payments.length,
     totalPaid,
+    averageAttendanceMinutes,
     lastPayment: payments[0] ?? null,
     student: student ? { ...student, passwordPlain: null } : student,
     cardToken,
@@ -54,13 +81,200 @@ export function meta() {
   return [{ title: "داشبورد من | سرو" }];
 }
 
+const LOCKED_STAT_SKELETON = [
+  { label: "صندلی", tone: "bg-brand-100" },
+  { label: "میانگین مدت حضور", tone: "bg-info-100" },
+  { label: "مجموع پرداخت‌ها", tone: "bg-cypress-100" },
+  { label: "آخرین پرداخت", tone: "bg-warning-100" },
+  { label: "اعتبار عضویت", tone: "bg-cypress-100" },
+];
+
+const LOCKED_QUICK_LINKS = [
+  "ثبت حضور",
+  "تمدید عضویت",
+  "کارت عضویت",
+  "سوابق",
+  "پرداخت‌ها",
+  "پروفایل",
+];
+
+/** Decorative dashboard skeleton shown blurred and inert behind the lock card. */
+function LockedDashboardShell() {
+  return (
+    <div
+      aria-hidden="true"
+      inert
+      data-testid="locked-dashboard-backdrop"
+      className="pointer-events-none select-none space-y-4 opacity-55 blur-[3px]"
+    >
+      <Card className="overflow-hidden">
+        <div className="flex items-center justify-between gap-2 border-b border-ink-100 px-4 py-3.5 sm:px-5">
+          <h2 className="text-sm font-bold text-ink-900">وضعیت حضور امروز</h2>
+          <span className="h-6 w-28 rounded-full bg-ink-100" />
+        </div>
+        <div className="grid gap-3 p-4 sm:grid-cols-4 sm:p-5">
+          {["ورود اول", "خروج اول", "ورود دوم", "خروج دوم"].map((label) => (
+            <div
+              key={label}
+              className="rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-3"
+            >
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[0.625rem] font-semibold text-ink-500">
+                  {label}
+                </span>
+                <span className="h-3.5 w-3.5 rounded-full bg-ink-200" />
+              </div>
+              <span className="mt-2 block h-5 w-16 rounded-md bg-ink-200" />
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+        {LOCKED_STAT_SKELETON.map((item) => (
+          <div
+            key={item.label}
+            className="relative overflow-hidden rounded-2xl border border-ink-200 bg-card p-3.5 ps-4 shadow-card sm:p-3 sm:ps-4"
+          >
+            <span className="absolute inset-y-4 start-0 w-1 rounded-e-full bg-ink-300" />
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium leading-5 text-ink-500">
+                {item.label}
+              </span>
+              <span className={cn("h-8 w-8 shrink-0 rounded-lg", item.tone)} />
+            </div>
+            <span className="mt-2 block h-6 w-24 rounded-md bg-ink-200" />
+          </div>
+        ))}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="overflow-hidden lg:order-2 lg:col-span-2">
+          <CardHeader title="کارت عضویت" icon="card" />
+          <div className="p-4 sm:p-5">
+            <div className="mx-auto flex h-44 max-w-md items-center justify-center rounded-2xl border border-ink-200 bg-gradient-to-l from-brand-50 to-ink-50">
+              <Icon name="card" className="h-10 w-10 text-brand-200" />
+            </div>
+          </div>
+        </Card>
+        <Card className="order-first lg:order-1">
+          <CardHeader title="دسترسی سریع" icon="spark" />
+          <div className="grid grid-cols-3 gap-2 p-3 sm:p-4">
+            {LOCKED_QUICK_LINKS.map((label) => (
+              <div
+                key={label}
+                className="flex flex-col items-center gap-1.5 rounded-xl border border-ink-200/80 bg-ink-50/50 px-1.5 py-3 text-center sm:gap-2 sm:rounded-2xl sm:px-2 sm:py-4"
+              >
+                <span className="h-9 w-9 rounded-xl bg-ink-200/70 sm:h-10 sm:w-10" />
+                <span className="text-[0.625rem] font-bold leading-4 text-ink-700 sm:text-[0.6875rem]">
+                  {label}
+                </span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      </div>
+
+      <Card className="overflow-hidden">
+        <CardHeader title="آخرین سوابق حضور" icon="calendar" />
+        <ul className="divide-y divide-ink-100">
+          {[0, 1].map((row) => (
+            <li
+              key={row}
+              className="flex items-center justify-between gap-2 px-4 py-3 sm:px-5"
+            >
+              <div className="flex items-center gap-2.5">
+                <span className="h-8 w-8 rounded-xl bg-ink-100" />
+                <span className="h-3.5 w-28 rounded-full bg-ink-200" />
+              </div>
+              <span className="h-5 w-20 rounded-full bg-ink-100" />
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </div>
+  );
+}
+
+function LockedMemberDashboard({
+  firstName,
+  pendingApproval,
+  expired,
+}: {
+  firstName: string;
+  pendingApproval: boolean;
+  expired: boolean;
+}) {
+  const cardMessage = expired
+    ? "برای استفاده از پنل کاربری خود، از بخش «تمدید عضویت» صندلی مورد نظر خود را انتخاب و رسید پرداخت خود را بارگذاری کنید. پس از تایید، پنل شما مجدداً فعال می‌شود."
+    : "برای استفاده از پنل کاربری خود، از بخش «تمدید عضویت» صندلی مورد نظر خود را انتخاب و رسید پرداخت خود را بارگذاری کنید. پس از تایید، پنل شما فعال می‌شود.";
+  const alertMessage = expired
+    ? cardMessage
+    : pendingApproval
+      ? "درخواست عضویت شما در صف بررسی است. پس از تایید، پنل شما فعال می‌شود."
+      : cardMessage;
+  return (
+    <div>
+      <PageHeader title={`سلام ${firstName} جان`} />
+      <Alert
+        tone="warning"
+        title="ابتدا عضویت خود را فعال کنید"
+        className="no-print mb-4"
+        action={
+          <LinkButton to="/me/membership" icon="ticket" size="sm">
+            رفتن به تمدید عضویت
+          </LinkButton>
+        }
+      >
+        <p className="min-w-0 text-xs leading-6">{alertMessage}</p>
+      </Alert>
+      <div className="relative">
+        <LockedDashboardShell />
+        <div className="absolute inset-0 z-10 flex items-center justify-center p-4">
+          <Card
+            className="w-full max-w-xl p-6 text-center shadow-pop"
+            data-testid="locked-membership-card"
+          >
+            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-warning-100 text-warning-700">
+              <Icon name="lock" className="h-6 w-6" />
+            </span>
+            <h2 className="mt-3 text-base font-extrabold text-ink-900">
+              {expired
+                ? "اعتبار عضویت شما به پایان رسیده است"
+                : "عضویت شما هنوز تایید نشده است"}
+            </h2>
+            <p className="mx-auto mt-2 max-w-md text-xs leading-6 text-ink-500">
+              {cardMessage}
+            </p>
+            <div className="mt-5 flex justify-center">
+              <LinkButton to="/me/membership" icon="ticket" size="lg">
+                رفتن به تمدید عضویت
+              </LinkButton>
+            </div>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
+  if (loaderData.locked) {
+    return (
+      <LockedMemberDashboard
+        firstName={loaderData.user.firstName}
+        pendingApproval={loaderData.pendingApproval}
+        expired={loaderData.expired}
+      />
+    );
+  }
   const {
     user,
     today,
     recent,
     paymentCount,
     totalPaid,
+    averageAttendanceMinutes,
     lastPayment,
     student,
     cardToken,
@@ -156,12 +370,13 @@ export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
                 user.seatNo > 0 ? toPersianDigits(user.seatNo) : "—",
             },
             {
-              label: "تعداد پرداخت",
-              value: toPersianDigits(paymentCount),
+              label: "میانگین مدت حضور",
+              value: formatDurationFa(averageAttendanceMinutes),
             },
             {
               label: "مجموع پرداخت‌ها",
               value: formatToman(totalPaid),
+              hint: `از مجموع ${toPersianDigits(paymentCount)} پرداخت`,
             },
             {
               label: "آخرین پرداخت",
@@ -180,15 +395,16 @@ export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
         <div className="hidden grid-cols-2 gap-3 sm:grid md:grid-cols-3 xl:grid-cols-5">
           <Stat label="صندلی" value={user.seatNo > 0 ? toPersianDigits(user.seatNo) : "—"} icon="seat" tone="brand" />
           <Stat
-            label="تعداد پرداخت"
-            value={toPersianDigits(paymentCount)}
-            icon="card"
+            label="میانگین مدت حضور"
+            value={formatDurationFa(averageAttendanceMinutes)}
+            icon="clock"
             tone="sky"
           />
           <Stat
             label="مجموع پرداخت‌ها"
             value={formatToman(totalPaid)}
             valueTitle={formatToman(totalPaid)}
+            hint={`از مجموع ${toPersianDigits(paymentCount)} پرداخت`}
             icon="check-circle"
             tone="green"
           />

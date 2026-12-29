@@ -102,7 +102,7 @@ export function MobileStatTable({
   layout = "rows",
   className,
 }: {
-  items: Array<{ label: string; value: ReactNode }>;
+  items: Array<{ label: string; value: ReactNode; hint?: string }>;
   layout?: "rows" | "grid";
   className?: string;
 }) {
@@ -136,6 +136,11 @@ export function MobileStatTable({
               </dt>
               <dd className="whitespace-nowrap text-sm font-bold leading-5 text-ink-900 tabular">
                 {item.value}
+                {item.hint ? (
+                  <span className="block whitespace-normal text-[0.625rem] font-medium leading-4 text-ink-500">
+                    {item.hint}
+                  </span>
+                ) : null}
               </dd>
             </div>
           ))}
@@ -155,8 +160,13 @@ export function MobileStatTable({
             <dt className="shrink-0 whitespace-nowrap text-[0.6875rem] text-ink-500">
               {item.label}
             </dt>
-            <dd className="min-w-0 flex-1 truncate text-end text-xs font-bold text-ink-900 tabular">
-              {item.value}
+            <dd className="min-w-0 flex-1 text-end text-xs font-bold text-ink-900 tabular">
+              <span className="block truncate">{item.value}</span>
+              {item.hint ? (
+                <span className="block truncate text-[0.625rem] font-medium leading-4 text-ink-500">
+                  {item.hint}
+                </span>
+              ) : null}
             </dd>
           </div>
         ))}

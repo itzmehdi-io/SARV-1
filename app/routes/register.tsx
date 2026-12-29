@@ -85,13 +85,13 @@ export async function action({ request }: Route.ActionArgs) {
   // callers' failures and let the cap be bypassed in a fail/succeed cycle.
   await refundRateLimit(rateKey);
   const session = await createSession("student", result.data.id, request);
-  return redirect("/apply?welcome=1", {
+  return redirect("/me/membership?welcome=1", {
     headers: { "Set-Cookie": session.cookie },
   });
 }
 
 export function meta() {
-  return [{ title: `ثبت نام عضو جدید | سرو` }];
+  return [{ title: `ساخت حساب کاربری | سرو` }];
 }
 
 export default function RegisterPage({ loaderData }: Route.ComponentProps) {
@@ -198,19 +198,20 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
           to="/"
           aria-label="بازگشت به صفحه اصلی"
           title="بازگشت به صفحه اصلی"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-ink-200 bg-card text-ink-600 transition-colors hover:border-ink-300 hover:bg-ink-50 hover:text-ink-900"
+          className="inline-flex h-9 min-h-11 items-center justify-center gap-1.5 rounded-lg border border-ink-200 bg-card px-3 text-xs font-semibold text-ink-600 transition-colors hover:border-ink-300 hover:bg-ink-50 hover:text-ink-900 sm:min-h-0"
         >
           <Icon name="arrow-right" className="h-3.5 w-3.5" />
+          <span>بازگشت به صفحه اصلی</span>
         </Link>
       </div>
 
-      <div className="mb-5 flex items-start gap-3">
+      <div className="mb-5 flex items-center gap-3">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-700 text-white">
           <Icon name="user" className="h-5 w-5" />
         </span>
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-ink-900">
-            ثبت نام عضو جدید
+        <div className="min-w-0">
+          <h1 className="text-2xl font-extrabold leading-8 tracking-tight text-ink-900">
+            ساخت حساب کاربری
           </h1>
         </div>
       </div>
@@ -367,7 +368,7 @@ export default function RegisterPage({ loaderData }: Route.ComponentProps) {
 
         <div className="flex flex-col gap-2 border-t border-ink-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
           <Button type="submit" size="lg" loading={busy} icon="check">
-            ایجاد حساب و ادامه
+            ساخت حساب و ادامه
           </Button>
           <div className="flex items-center justify-center gap-2 text-[0.6875rem]">
             <span className="font-medium text-ink-500">

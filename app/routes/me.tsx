@@ -1,6 +1,5 @@
 import type { Route } from "./+types/me";
 import { useMemo } from "react";
-import { redirect } from "react-router";
 import { Outlet, useLocation } from "react-router";
 import { requireStudent } from "~/.server/guards";
 import { publicOrigin } from "~/.server/origin";
@@ -34,13 +33,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   const membershipActive =
     membershipState(user.membershipStart, user.membershipEnd, date).state ===
     "active";
-  // Only members without an active membership are held on the registration
-  // step. An active member who renews keeps full access to the panel and sees
-  // the pending request on the renewal page instead.
   const { pathname } = new URL(request.url);
-  if (!membershipActive && pathname !== "/me/password") {
-    throw redirect("/apply");
-  }
+  // Unapproved members get the panel shell and a locked dashboard/membership
+  // screen; individual section loaders enforce their own active-membership
+  // guard so single-fetch parent requests (`/me.data`) never redirect-loop.
   const attendanceCount = membershipActive
     ? await countStudentAttendance(user.studentId)
     : 0;
@@ -81,6 +77,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     messages,
     waitingTickets,
     notifications,
+    membershipActive,
     firstPunchEnabled: membershipActive && attendanceCount === 0,
     card,
   };
@@ -110,18 +107,30 @@ export default function MeLayout({ loaderData }: Route.ComponentProps) {
     messages,
     waitingTickets,
     notifications,
+    membershipActive,
     firstPunchEnabled,
     card,
   } = loaderData;
   const { pathname } = useLocation();
+  const locked = !membershipActive;
   // The card page is a clean print surface: no announcement banner there.
   const showBanners = pathname !== "/me/card";
   const nav = useMemo(
     () =>
-      NAV.map((item) =>
-        item.to === "/me/support" ? { ...item, badge: waitingTickets } : item,
-      ),
-    [waitingTickets],
+      NAV.map((item) => {
+        if (locked && item.to !== "/me/membership") {
+          return {
+            ...item,
+            disabled: true,
+            badge: undefined,
+            hint: "پس از تایید درخواست، پنل کاربری شما فعال می‌شود",
+          };
+        }
+        return item.to === "/me/support"
+          ? { ...item, badge: waitingTickets }
+          : item;
+      }),
+    [waitingTickets, locked],
   );
 
   // The follow-up tour runs only when the membership is active and the member
@@ -141,11 +150,12 @@ export default function MeLayout({ loaderData }: Route.ComponentProps) {
       role="member"
       userId={user.studentId}
       userName={`${user.firstName} ${user.lastName}`}
-      steps={MEMBER_STEPS}
-      slides={MEMBER_SLIDES}
+      steps={locked ? [] : MEMBER_STEPS}
+      slides={locked ? [] : MEMBER_SLIDES}
       secondary={secondary}
       card={card}
       homePath="/me"
+      disabled={locked}
     >
       <PortalShell
         user={user}

@@ -212,7 +212,9 @@ describe("pending punches and admin scan", () => {
       username: "admin",
       displayName: "مدیر تست",
       adminRole: "owner",
+      adminRoles: ["owner"],
       isPrimary: true,
+      isDeveloper: false,
     });
     expect(approved.ok).toBe(true);
     const row = await env.DB.prepare(

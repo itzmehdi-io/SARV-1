@@ -16,6 +16,8 @@ export type IconName =
   | "chevron-right"
   | "chevron-down"
   | "warning"
+  | "danger"
+  | "alert"
   | "edit"
   | "trash"
   | "card"
@@ -121,6 +123,24 @@ const paths: Record<IconName, React.ReactNode> = {
     <>
       <path d="M12 4.5 21 20H3L12 4.5z" />
       <path d="M12 10v4.5M12 17.2v.1" />
+    </>
+  ),
+  // Solid danger triangle with the exclamation mark cut out (evenodd), so it
+  // stays recognizable at small sizes and from a distance.
+  danger: (
+    <path
+      fill="currentColor"
+      stroke="none"
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M21.73 18l-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3ZM11 9a1 1 0 0 1 2 0v4a1 1 0 0 1-2 0V9Zm1 8.25a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5Z"
+    />
+  ),
+  alert: (
+    <>
+      <path d="M8.2 3h7.6L21 8.2v7.6L15.8 21H8.2L3 15.8V8.2L8.2 3z" />
+      <path d="M12 8v5" />
+      <circle cx="12" cy="16.4" r="0.9" fill="currentColor" stroke="none" />
     </>
   ),
   edit: (

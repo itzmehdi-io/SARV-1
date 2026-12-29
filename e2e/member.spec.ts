@@ -27,6 +27,27 @@ test.describe("member attendance", () => {
     await expect(trigger).toBeFocused();
   });
 
+  test("dashboard shows average attendance and the payment count beside the total", async ({
+    page,
+  }) => {
+    const errors = watchPageErrors(page);
+    await loginMember(page, seed.members.a);
+    await page.goto("/me");
+
+    const stats = page.locator('[data-tour-id="member-stats"]');
+    await expect(
+      stats.getByText("میانگین مدت حضور", { exact: true }).last(),
+    ).toBeVisible();
+    await expect(
+      stats.getByText("تعداد پرداخت", { exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      stats.getByText("از مجموع ۱ پرداخت", { exact: true }).last(),
+    ).toBeVisible();
+    await expect(stats.getByText(/ساعت|دقیقه/).last()).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
   test("support ticket sends HEIC image attachments", async ({ page }) => {
     const errors = watchPageErrors(page);
     await loginMember(page, seed.members.a);

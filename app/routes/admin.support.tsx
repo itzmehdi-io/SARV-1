@@ -1,6 +1,11 @@
 import type { Route } from "./+types/admin.support";
-import { useNavigate } from "react-router";
-import { SUPPORT_TICKET_CATEGORIES } from "~/shared/constants";
+import { redirect, useNavigate } from "react-router";
+import { canAccessTechnicalReports } from "~/shared/admin-roles";
+import {
+  SUPPORT_TICKET_CATEGORIES,
+  TECHNICAL_REPORT_FILTER,
+} from "~/shared/constants";
+import { countUnreadTechnicalReportsForDeveloper } from "~/.server/services/technical-reports";
 import {
   adminMutationLimit,
   fail,
@@ -16,7 +21,8 @@ import {
   supportTicketReplySchema,
   supportTicketStatusSchema,
 } from "~/shared/schemas";
-import { PageHeader } from "~/components/ui";
+import { LinkButton, PageHeader } from "~/components/ui";
+import { toPersianDigits } from "~/shared/persian";
 import { SupportDesk } from "~/components/SupportDesk";
 
 const PAGE_SIZE = 20;
@@ -31,6 +37,13 @@ export async function loader({ request }: Route.LoaderArgs) {
   const { listStudentOptions } = await import("~/.server/services/students");
   const url = new URL(request.url);
   const rawCategory = url.searchParams.get("category") ?? "all";
+  const canViewTechnicalReports = canAccessTechnicalReports(admin);
+  // «گزارش‌های فنی» is restricted to the owner and developers. The dedicated
+  // route enforces the same guard; other admins fall back to the normal ticket
+  // list instead of ever seeing the filter or its data.
+  if (rawCategory === TECHNICAL_REPORT_FILTER) {
+    if (canViewTechnicalReports) return redirect("/admin/technical-reports");
+  }
   const category =
     rawCategory === "unread" ||
     (SUPPORT_TICKET_CATEGORIES as readonly string[]).includes(rawCategory)
@@ -38,7 +51,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       : "all";
   const requestedPage = Math.floor(Number(url.searchParams.get("page") ?? 1));
   const q = (url.searchParams.get("q") ?? "").slice(0, 120);
-  const [result, studentOptions, counts] = await Promise.all([
+  const [result, studentOptions, counts, technicalUnread] = await Promise.all([
     listTicketsPageForAdmin({
       ...(category === "all"
         ? {}
@@ -52,6 +65,9 @@ export async function loader({ request }: Route.LoaderArgs) {
     }),
     listStudentOptions(true),
     getAdminTicketCounts(),
+    canViewTechnicalReports
+      ? countUnreadTechnicalReportsForDeveloper()
+      : Promise.resolve(0),
   ]);
   // A notification deep link (?ticket=<id>) must open its ticket even when
   // pagination/search puts it outside the page being shown.
@@ -67,6 +83,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     studentOptions,
     counts,
     canDeleteTicket: admin.isPrimary,
+    canViewTechnicalReports,
+    technicalUnread,
     page: result.page,
     pages: result.pages,
     total: result.total,
@@ -193,6 +211,8 @@ export default function AdminSupport({ loaderData }: Route.ComponentProps) {
     studentOptions,
     counts,
     canDeleteTicket,
+    canViewTechnicalReports,
+    technicalUnread,
     page,
     pages,
     total,
@@ -214,6 +234,20 @@ export default function AdminSupport({ loaderData }: Route.ComponentProps) {
       <PageHeader
         title="تیکت پشتیبانی"
         description="رسیدگی به تیکت‌های ارسالی اعضا"
+        actions={
+          canViewTechnicalReports ? (
+            <LinkButton
+              to="/admin/technical-reports"
+              variant="outline"
+              icon="alert"
+            >
+              گزارش‌های فنی
+              {technicalUnread > 0
+                ? ` (${toPersianDigits(technicalUnread)})`
+                : ""}
+            </LinkButton>
+          ) : undefined
+        }
       />
       <SupportDesk
         tickets={tickets}

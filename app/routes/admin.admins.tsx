@@ -9,17 +9,28 @@ import {
   zodFieldErrors,
 } from "~/.server/guards";
 import {
+  canManageAdmins,
   changeOwnAdminPassword,
   createAdmin,
+  createCustomRole,
   deleteAdmin,
+  listAdminRoles,
   listAdmins,
   updateAdmin,
+  type AdminRoleCatalog,
 } from "~/.server/services/admins";
 import {
   adminCreateSchema,
+  adminRoleCreateSchema,
   adminUpdateSchema,
   passwordChangeSchema,
 } from "~/shared/schemas";
+import {
+  ADMIN_ROLE_MANAGER,
+  adminRoleLabel,
+  adminRoleTone,
+  isPrivilegedAdminRole,
+} from "~/shared/admin-roles";
 import { clientIp } from "~/.server/session";
 import { consumeRateLimit } from "~/.server/realtime/rate-limit";
 import { formatJalali } from "~/shared/date";
@@ -41,10 +52,28 @@ import {
 } from "~/components/ui";
 import { DangerHoverButton } from "~/components/animations";
 
+function readRoles(form: FormData): string[] | undefined {
+  if (!form.has("roles")) return undefined;
+  return form
+    .getAll("roles")
+    .map((value) => String(value).trim())
+    .filter(Boolean);
+}
+
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await requireAdmin(request);
-  const admins = user.isPrimary ? await listAdmins() : [];
-  return { user, admins, isPrimary: user.isPrimary };
+  const [admins, roleCatalog] = await Promise.all([
+    listAdmins(user),
+    listAdminRoles(),
+  ]);
+  return {
+    user,
+    admins,
+    roleCatalog,
+    isPrimary: user.isPrimary,
+    isDeveloper: user.isDeveloper,
+    canManage: canManageAdmins(user),
+  };
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -90,12 +119,35 @@ export async function action({ request }: Route.ActionArgs) {
         );
   }
 
+  if (intent === "create-role") {
+    const parsed = adminRoleCreateSchema.safeParse({
+      name: String(form.get("name") ?? ""),
+    });
+    if (!parsed.success) {
+      return fail(
+        "اطلاعات واردشده معتبر نیست.",
+        zodFieldErrors(parsed.error),
+      );
+    }
+    const result = await createCustomRole(parsed.data, admin, ip);
+    return result.ok
+      ? {
+          ok: true as const,
+          message: `نقش «${result.data.name}» با موفقیت اضافه شد.`,
+        }
+      : fail(
+          result.error,
+          result.field ? { [result.field]: result.error } : undefined,
+        );
+  }
+
   if (intent === "create") {
     const parsed = adminCreateSchema.safeParse({
       username: String(form.get("username") ?? ""),
       displayName: String(form.get("displayName") ?? ""),
       password: String(form.get("password") ?? ""),
       confirmPassword: String(form.get("confirmPassword") ?? ""),
+      roles: readRoles(form),
     });
     if (!parsed.success) {
       return fail(
@@ -108,6 +160,7 @@ export async function action({ request }: Route.ActionArgs) {
         username: parsed.data.username,
         displayName: parsed.data.displayName,
         password: parsed.data.password,
+        roles: parsed.data.roles,
       },
       admin,
       ip,
@@ -127,6 +180,7 @@ export async function action({ request }: Route.ActionArgs) {
       displayName: String(form.get("displayName") ?? ""),
       password: String(form.get("password") ?? ""),
       confirmPassword: String(form.get("confirmPassword") ?? ""),
+      roles: readRoles(form),
     });
     if (!parsed.success) {
       return fail(
@@ -140,6 +194,7 @@ export async function action({ request }: Route.ActionArgs) {
         username: parsed.data.username,
         displayName: parsed.data.displayName,
         password: parsed.data.password || undefined,
+        roles: parsed.data.roles,
       },
       admin,
       ip,
@@ -174,12 +229,31 @@ export function meta() {
   return [{ title: "مدیران | سرو" }];
 }
 
+function AdminRoleBadges({ roles }: { roles: string[] }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      {roles.map((role) => (
+        <Badge key={role} tone={adminRoleTone(role)}>
+          {adminRoleLabel(role)}
+        </Badge>
+      ))}
+    </span>
+  );
+}
+
 export default function AdminAdmins({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { user, admins, isPrimary } = loaderData;
+  const {
+    user,
+    admins,
+    roleCatalog,
+    isPrimary,
+    canManage,
+  } = loaderData;
   const [createOpen, setCreateOpen] = useState(false);
+  const [roleOpen, setRoleOpen] = useState(false);
   const [editing, setEditing] = useState<AdminListItem | null>(null);
   const [deleting, setDeleting] = useState<AdminListItem | null>(null);
   const [notice, setNotice] = useState<{ id: number; text: string } | null>(null);
@@ -193,12 +267,12 @@ export default function AdminAdmins({
       <PageHeader
         title="مدیران سامانه"
         description={
-          isPrimary
-            ? "مدیریت حساب مدیران و اطلاعات ورود آن‌ها"
-            : "اطلاعات ورود حساب خود را مدیریت کنید"
+          canManage
+            ? "مدیریت حساب مدیران، نقش‌ها و اطلاعات ورود آن‌ها"
+            : "فهرست مدیران و مدیریت اطلاعات ورود حساب خود"
         }
         actions={
-          isPrimary ? (
+          canManage ? (
             <Button
               type="button"
               icon="plus"
@@ -330,89 +404,100 @@ export default function AdminAdmins({
         </Card>
       </div>
 
-      {isPrimary ? (
-        <Card className="mt-4 overflow-hidden" data-tour-id="admins-list">
-          <CardHeader
-            title="فهرست مدیران"
-            icon="shield"
-          />
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-sm">
-              <thead>
-                <tr className="bg-ink-50 text-[0.6875rem] text-ink-500">
-                  <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">
-                    نام نمایشی
-                  </th>
-                  <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">
-                    نام کاربری
-                  </th>
-                  <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">
-                    نقش
-                  </th>
-                  <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">
-                    آخرین ورود
-                  </th>
-                  <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">
-                    تاریخ ایجاد
-                  </th>
-                  <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">
-                    عملیات
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {admins.map((row) => {
-                  const isSelf = row.id === user.adminId;
-                  return (
-                    <tr
-                      key={row.id}
-                      className="odd:bg-card even:bg-ink-50/40"
-                    >
-                      <td className="border-b border-ink-100 px-3 py-3">
+      <Card className="mt-4 overflow-hidden" data-tour-id="admins-list">
+        <CardHeader
+          title="فهرست مدیران"
+          icon="shield"
+          action={
+            canManage ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                icon="plus"
+                onClick={() => setRoleOpen(true)}
+              >
+                نقش جدید
+              </Button>
+            ) : undefined
+          }
+        />
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-sm">
+            <thead>
+              <tr className="bg-ink-50 text-[0.6875rem] text-ink-500">
+                <th className="border-b border-ink-200 px-3 py-2.5 text-right font-semibold">
+                  نام نمایشی و نقش‌ها
+                </th>
+                <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">
+                  نام کاربری
+                </th>
+                <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">
+                  آخرین ورود
+                </th>
+                <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">
+                  تاریخ ایجاد
+                </th>
+                <th className="border-b border-ink-200 px-3 py-2.5 text-center font-semibold">
+                  عملیات
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {admins.map((row) => {
+                const isSelf = row.id === user.adminId;
+                const hasPrivilegedRole = row.roles.some(isPrivilegedAdminRole);
+                const canEditRow =
+                  canManage &&
+                  !isSelf &&
+                  (isPrimary || !hasPrivilegedRole);
+                const canDeleteRow =
+                  canEditRow && !row.roles.includes("owner");
+                return (
+                  <tr
+                    key={row.id}
+                    className="odd:bg-card even:bg-ink-50/40"
+                  >
+                    <td className="border-b border-ink-100 px-3 py-3">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-xs font-bold text-ink-900">
                           {row.displayName}
                         </span>
-                        {isSelf ? (
-                          <Badge tone="sky" className="mr-2">
-                            شما
-                          </Badge>
-                        ) : null}
-                      </td>
-                      <td
-                        dir="ltr"
-                        className="border-b border-ink-100 px-3 py-3 text-center text-xs tabular text-ink-600"
-                      >
-                        {row.username}
-                      </td>
-                      <td className="border-b border-ink-100 px-3 py-3 text-center">
-                        <Badge tone={row.role === "owner" ? "brand" : "slate"}>
-                          {row.role === "owner" ? "مدیر اصلی" : "مدیر"}
-                        </Badge>
-                      </td>
-                      <td className="border-b border-ink-100 px-3 py-3 text-center text-[0.6875rem] text-ink-500">
-                        {row.lastLoginAt
-                          ? formatJalali(row.lastLoginAt.slice(0, 10))
-                          : "—"}
-                      </td>
-                      <td className="border-b border-ink-100 px-3 py-3 text-center text-[0.6875rem] text-ink-500">
-                        {formatJalali(row.createdAt.slice(0, 10))}
-                      </td>
-                      <td className="border-b border-ink-100 px-3 py-3">
-                        {isSelf ? (
-                          <p className="text-center text-[0.625rem] text-ink-500">
-                            از بخش «حساب من» ویرایش کنید
-                          </p>
-                        ) : (
-                          <div className="flex items-center justify-center gap-1.5">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="xs"
-                              icon="edit"
-                              onClick={() => setEditing(row)}
-                            >
-                              ویرایش
-                            </Button>
+                        {isSelf ? <Badge tone="sky">شما</Badge> : null}
+                        <AdminRoleBadges roles={row.roles} />
+                      </div>
+                    </td>
+                    <td
+                      dir="ltr"
+                      className="border-b border-ink-100 px-3 py-3 text-center text-xs tabular text-ink-600"
+                    >
+                      {row.username}
+                    </td>
+                    <td className="border-b border-ink-100 px-3 py-3 text-center text-[0.6875rem] text-ink-500">
+                      {row.lastLoginAt
+                        ? formatJalali(row.lastLoginAt.slice(0, 10))
+                        : "—"}
+                    </td>
+                    <td className="border-b border-ink-100 px-3 py-3 text-center text-[0.6875rem] text-ink-500">
+                      {formatJalali(row.createdAt.slice(0, 10))}
+                    </td>
+                    <td className="border-b border-ink-100 px-3 py-3">
+                      {isSelf ? (
+                        <p className="text-center text-[0.625rem] text-ink-500">
+                          از بخش «حساب من» ویرایش کنید
+                        </p>
+                      ) : canEditRow ? (
+                        <div className="flex items-center justify-center gap-1.5">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="xs"
+                            icon="edit"
+                            onClick={() => setEditing(row)}
+                          >
+                            ویرایش
+                          </Button>
+                          {canDeleteRow ? (
                             <Button
                               type="button"
                               variant="danger"
@@ -422,70 +507,77 @@ export default function AdminAdmins({
                             >
                               حذف
                             </Button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                          ) : null}
+                        </div>
+                      ) : (
+                        <p className="text-center text-[0.625rem] text-ink-500">
+                          —
+                        </p>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
 
-          <ul className="divide-y divide-ink-100 md:hidden">
-            {admins.map((row) => {
-              const isSelf = row.id === user.adminId;
-              return (
-                <li key={row.id} className="px-4 py-3.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="truncate text-sm font-bold text-ink-900">
-                          {row.displayName}
-                        </span>
-                        {isSelf ? <Badge tone="sky">شما</Badge> : null}
-                      </div>
-                      <p
-                        dir="ltr"
-                        className="mt-0.5 text-start text-xs tabular text-ink-600"
-                      >
-                        {row.username}
-                      </p>
+        <ul className="divide-y divide-ink-100 md:hidden">
+          {admins.map((row) => {
+            const isSelf = row.id === user.adminId;
+            const hasPrivilegedRole = row.roles.some(isPrivilegedAdminRole);
+            const canEditRow =
+              canManage && !isSelf && (isPrimary || !hasPrivilegedRole);
+            const canDeleteRow = canEditRow && !row.roles.includes("owner");
+            return (
+              <li key={row.id} className="px-4 py-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="truncate text-sm font-bold text-ink-900">
+                        {row.displayName}
+                      </span>
+                      {isSelf ? <Badge tone="sky">شما</Badge> : null}
                     </div>
-                    <Badge
-                      tone={row.role === "owner" ? "brand" : "slate"}
-                      className="shrink-0"
+                    <p
+                      dir="ltr"
+                      className="mt-0.5 text-start text-xs tabular text-ink-600"
                     >
-                      {row.role === "owner" ? "مدیر اصلی" : "مدیر"}
-                    </Badge>
+                      {row.username}
+                    </p>
+                    <div className="mt-1.5">
+                      <AdminRoleBadges roles={row.roles} />
+                    </div>
                   </div>
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-ink-50 px-3 py-2 text-[0.6875rem] text-ink-500">
-                    <span>
-                      آخرین ورود:{" "}
-                      {row.lastLoginAt
-                        ? formatJalali(row.lastLoginAt.slice(0, 10))
-                        : "—"}
-                    </span>
-                    <span>
-                      ایجاد: {formatJalali(row.createdAt.slice(0, 10))}
-                    </span>
-                  </div>
-                  <div className="mt-2 flex justify-end">
-                    {isSelf ? (
-                      <p className="text-[0.625rem] text-ink-500">
-                        از بخش «حساب من» ویرایش کنید
-                      </p>
-                    ) : (
-                      <div className="flex items-center gap-1.5">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="xs"
-                          icon="edit"
-                          onClick={() => setEditing(row)}
-                        >
-                          ویرایش
-                        </Button>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-ink-50 px-3 py-2 text-[0.6875rem] text-ink-500">
+                  <span>
+                    آخرین ورود:{" "}
+                    {row.lastLoginAt
+                      ? formatJalali(row.lastLoginAt.slice(0, 10))
+                      : "—"}
+                  </span>
+                  <span>
+                    ایجاد: {formatJalali(row.createdAt.slice(0, 10))}
+                  </span>
+                </div>
+                <div className="mt-2 flex justify-end">
+                  {isSelf ? (
+                    <p className="text-[0.625rem] text-ink-500">
+                      از بخش «حساب من» ویرایش کنید
+                    </p>
+                  ) : canEditRow ? (
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        icon="edit"
+                        onClick={() => setEditing(row)}
+                      >
+                        ویرایش
+                      </Button>
+                      {canDeleteRow ? (
                         <Button
                           type="button"
                           variant="danger"
@@ -495,20 +587,22 @@ export default function AdminAdmins({
                         >
                           حذف
                         </Button>
-                      </div>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
-      ) : null}
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
 
       {createOpen ? (
         <CredentialsModal
           open
           mode="create"
+          roleCatalog={roleCatalog}
+          viewerIsPrimary={isPrimary}
           onClose={() => setCreateOpen(false)}
           onSuccess={(message) => setNotice({ id: ++noticeSeq.current, text: message })}
         />
@@ -520,6 +614,8 @@ export default function AdminAdmins({
           open
           mode="edit"
           admin={editing}
+          roleCatalog={roleCatalog}
+          viewerIsPrimary={isPrimary}
           onClose={() => setEditing(null)}
           onSuccess={(message) => setNotice({ id: ++noticeSeq.current, text: message })}
         />
@@ -533,20 +629,41 @@ export default function AdminAdmins({
           onSuccess={(message) => setNotice({ id: ++noticeSeq.current, text: message })}
         />
       ) : null}
+
+      {roleOpen ? (
+        <CreateRoleModal
+          onClose={() => setRoleOpen(false)}
+          onSuccess={(message) => setNotice({ id: ++noticeSeq.current, text: message })}
+        />
+      ) : null}
     </div>
   );
+}
+
+function roleOptions(
+  catalog: AdminRoleCatalog,
+  viewerIsPrimary: boolean,
+): string[] {
+  const builtin = viewerIsPrimary
+    ? catalog.builtin
+    : catalog.builtin.filter((role) => !isPrivilegedAdminRole(role));
+  return [...new Set([...builtin, ...catalog.custom])];
 }
 
 function CredentialsModal({
   open,
   mode,
   admin,
+  roleCatalog,
+  viewerIsPrimary,
   onClose,
   onSuccess,
 }: {
   open: boolean;
   mode: "create" | "edit";
   admin?: AdminListItem;
+  roleCatalog: AdminRoleCatalog;
+  viewerIsPrimary: boolean;
   onClose: () => void;
   onSuccess: (message: string) => void;
 }) {
@@ -566,6 +683,8 @@ function CredentialsModal({
   }, [open, result, onSuccess, onClose]);
 
   const isCreate = mode === "create";
+  const options = roleOptions(roleCatalog, viewerIsPrimary);
+  const selectedRoles = admin?.roles ?? [ADMIN_ROLE_MANAGER];
 
   return (
     <Modal
@@ -574,7 +693,7 @@ function CredentialsModal({
       title={isCreate ? "افزودن مدیر جدید" : "ویرایش مدیر"}
       description={
         isCreate
-          ? "نام کاربری و رمز عبور ورود مدیر را تعیین کنید."
+          ? "نام کاربری، رمز عبور و نقش‌های مدیر جدید را تعیین کنید."
           : `${admin?.displayName ?? ""} — برای تغییر رمز، مقدار جدید را وارد کنید.`
       }
       footer={
@@ -641,6 +760,37 @@ function CredentialsModal({
         </Field>
 
         <Field
+          label="نقش‌ها"
+          error={fieldErrors?.roles}
+          hint={
+            viewerIsPrimary
+              ? "یک یا چند نقش انتخاب کنید."
+              : "یک یا چند نقش انتخاب کنید."
+          }
+        >
+          <input type="hidden" name="roles" value="" />
+          <div className="grid grid-cols-2 gap-2">
+            {options.map((role, index) => (
+              <label
+                key={role}
+                htmlFor={`admin-role-${index}`}
+                className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-ink-200 bg-card px-2.5 py-1.5 text-xs font-semibold text-ink-700 transition-colors hover:border-brand-300 hover:bg-brand-50/50"
+              >
+                <input
+                  id={`admin-role-${index}`}
+                  type="checkbox"
+                  name="roles"
+                  value={role}
+                  defaultChecked={selectedRoles.includes(role)}
+                  className="h-4 w-4 accent-brand-700"
+                />
+                <span>{adminRoleLabel(role)}</span>
+              </label>
+            ))}
+          </div>
+        </Field>
+
+        <Field
           label={isCreate ? "رمز عبور" : "رمز عبور جدید"}
           htmlFor="admin-password"
           required={isCreate}
@@ -677,6 +827,78 @@ function CredentialsModal({
           />
         </Field>
 
+        {result && !result.ok ? (
+          <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
+            {result.error}
+          </Toast>
+        ) : null}
+      </fetcher.Form>
+    </Modal>
+  );
+}
+
+function CreateRoleModal({
+  onClose,
+  onSuccess,
+}: {
+  onClose: () => void;
+  onSuccess: (message: string) => void;
+}) {
+  const fetcher = useFetcher<ActionResult>();
+  const handled = useRef<ActionResult | null>(null);
+  const result = fetcher.data;
+  const busy = fetcher.state !== "idle";
+  const fieldErrors = result && !result.ok ? result.fieldErrors : undefined;
+
+  useEffect(() => {
+    if (!result || result === handled.current) return;
+    handled.current = result;
+    if (result.ok) {
+      onSuccess(result.message ?? "نقش جدید اضافه شد.");
+      onClose();
+    }
+  }, [result, onSuccess, onClose]);
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      busy={busy}
+      title="افزودن نقش جدید"
+      description="نقش سفارشی جدید را تعیین کنید تا هنگام ساخت یا ویرایش مدیران قابل انتخاب باشد."
+      footer={
+        <>
+          <DangerHoverButton type="button" onClick={onClose} disabled={busy}>
+            انصراف
+          </DangerHoverButton>
+          <Button
+            type="submit"
+            form="admin-role-form"
+            loading={busy}
+            icon="plus"
+          >
+            افزودن نقش
+          </Button>
+        </>
+      }
+    >
+      <fetcher.Form id="admin-role-form" method="post" className="space-y-3.5" noValidate>
+        <input type="hidden" name="intent" value="create-role" />
+        <Field
+          label="نام نقش"
+          htmlFor="admin-role-name"
+          required
+          error={fieldErrors?.name}
+          hint="مثلاً «ناظر آموزش» یا «مسئول گزارش‌ها»."
+        >
+          <Input
+            id="admin-role-name"
+            name="name"
+            placeholder="نام نقش جدید"
+            maxLength={30}
+            required
+          />
+        </Field>
         {result && !result.ok ? (
           <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
             {result.error}
@@ -728,14 +950,14 @@ function DeleteAdminModal({
       }
     >
       <Alert tone="warning">
-          با حذف این مدیر، دسترسی او فوراً قطع می‌شود و نشست‌های فعالش بسته
-          می‌شوند. این عملیات قابل بازگشت نیست.
-        </Alert>
-        {result && !result.ok ? (
-          <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
-            {result.error}
-          </Toast>
-        ) : null}
+        با حذف این مدیر، دسترسی او فوراً قطع می‌شود و نشست‌های فعالش بسته
+        می‌شوند. این عملیات قابل بازگشت نیست.
+      </Alert>
+      {result && !result.ok ? (
+        <Toast key={toastKey(result)} tone="error" position="bottom-left" autoHideMs={7000}>
+          {result.error}
+        </Toast>
+      ) : null}
     </ConfirmDialog>
   );
 }

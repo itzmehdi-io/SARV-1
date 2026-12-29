@@ -5,7 +5,7 @@ import {
   mutationGuard,
   ok,
   readJson,
-  requireStudent,
+  requireActiveStudent,
   zodFieldErrors,
 } from "~/.server/guards";
 import { clientIp } from "~/.server/session";
@@ -14,13 +14,14 @@ import {
   supportTicketCreateSchema,
   supportTicketReplySchema,
 } from "~/shared/schemas";
+import { TECHNICAL_TICKET_PREFIX } from "~/shared/constants";
 import { PageHeader } from "~/components/ui";
 import { SupportDesk } from "~/components/SupportDesk";
 
 const PAGE_SIZE = 20;
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const user = await requireStudent(request);
+  const user = await requireActiveStudent(request);
   const {
     listTicketsPageForStudent,
     countOpenTicketsForStudent,
@@ -57,7 +58,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export async function action({ request }: Route.ActionArgs) {
-  const user = await requireStudent(request);
+  const user = await requireActiveStudent(request);
   const guard = mutationGuard(request);
   if (guard) return guard;
 
@@ -76,6 +77,16 @@ export async function action({ request }: Route.ActionArgs) {
         ? (body as { ticketId: string }).ticketId
         : "";
     if (!ticketId) return fail("تیکت مشخص نشده است.");
+    if (ticketId.startsWith(TECHNICAL_TICKET_PREFIX)) {
+      const { markTechnicalReportAsReadForReporter } = await import(
+        "~/.server/services/technical-reports"
+      );
+      const marked = await markTechnicalReportAsReadForReporter({
+        reportId: ticketId.slice(TECHNICAL_TICKET_PREFIX.length),
+        studentId: user.studentId,
+      });
+      return marked ? ok() : fail("تیکت پیدا نشد.");
+    }
     const { markTicketAsRead } = await import(
       "~/.server/services/support-tickets"
     );
@@ -115,6 +126,21 @@ export async function action({ request }: Route.ActionArgs) {
     const parsed = supportTicketReplySchema.safeParse(body);
     if (!parsed.success) {
       return fail("پیام معتبر نیست.", zodFieldErrors(parsed.error));
+    }
+    if (parsed.data.ticketId.startsWith(TECHNICAL_TICKET_PREFIX)) {
+      if (parsed.data.attachments.length > 0) {
+        return fail("ارسال پیوست برای گزارش فنی پشتیبانی نمی‌شود.");
+      }
+      const { replyToTechnicalReportAsReporter } = await import(
+        "~/.server/services/technical-reports"
+      );
+      const result = await replyToTechnicalReportAsReporter({
+        reportId: parsed.data.ticketId.slice(TECHNICAL_TICKET_PREFIX.length),
+        body: parsed.data.body,
+        student: user,
+        ip,
+      });
+      return result.ok ? ok("پاسخ شما ارسال شد.") : fail(result.error);
     }
     const { replyToTicket } = await import(
       "~/.server/services/support-tickets"
