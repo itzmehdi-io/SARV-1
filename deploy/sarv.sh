@@ -563,7 +563,9 @@ cmd_update() {
     || die "backup failed — refusing to migrate without a snapshot (see 'sarv logs')"
 
   log "applying migrations"
-  if ! "$NODE_BIN" scripts/migrate.ts >/dev/null; then
+  # Show which migrations ran: hiding this output made a skipped migration
+  # indistinguishable from an applied one when diagnosing role repairs.
+  if ! "$NODE_BIN" scripts/migrate.ts; then
     hand_back_data
     # Restarting onto a half-migrated schema takes the site down for
     # something a backup can undo — stop here and say so.

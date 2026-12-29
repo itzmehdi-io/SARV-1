@@ -26,6 +26,7 @@ const MIGRATION_NAMES = [
   "0016_support_ticket_status_events.sql",
   "0017_admin_roles_and_technical_reports.sql",
   "0018_primary_admin_role.sql",
+  "0019_active_primary_admin.sql",
 ];
 
 const TABLES = [
@@ -201,14 +202,15 @@ describe("0018 primary admin role repair", () => {
     role: string,
     createdAt: string,
     roleRows: string[] = [],
+    isActive = 1,
   ): Promise<void> {
     await db
       .prepare(
         `INSERT INTO admins
            (id, username, display_name, password_hash, role, is_active, created_at)
-         VALUES (?, ?, ?, 'hash', ?, 1, ?)`,
+         VALUES (?, ?, ?, 'hash', ?, ?, ?)`,
       )
-      .bind(id, id, id, role, createdAt)
+      .bind(id, id, id, role, isActive, createdAt)
       .run();
     for (const row of roleRows) {
       await db
@@ -220,10 +222,10 @@ describe("0018 primary admin role repair", () => {
     }
   }
 
-  async function runRepair(): Promise<void> {
-    const migration = listMigrations().find(
-      (m) => m.name === "0018_primary_admin_role.sql",
-    );
+  async function runRepair(
+    name = "0018_primary_admin_role.sql",
+  ): Promise<void> {
+    const migration = listMigrations().find((m) => m.name === name);
     expect(migration).toBeDefined();
     await db.exec(migration!.sql);
   }
@@ -277,6 +279,50 @@ describe("0018 primary admin role repair", () => {
     ]);
 
     await runRepair();
+
+    const row = await db
+      .prepare("SELECT role FROM admins WHERE id = 'second-admin'")
+      .first<{ role: string }>();
+    expect(row?.role).toBe("admin");
+    expect(await rolesOf("second-admin")).toEqual(["مراقب"]);
+  });
+
+  it("0019 promotes the earliest active admin when the only owner is inactive", async () => {
+    await seedAdmin("old-owner", "owner", "2026-12-20T00:00:00.000Z", ["owner"], 0);
+    await seedAdmin("install-admin", "admin", "2026-12-28T00:00:00.000Z", ["مدیر"]);
+
+    await runRepair("0019_active_primary_admin.sql");
+
+    const row = await db
+      .prepare("SELECT role FROM admins WHERE id = 'install-admin'")
+      .first<{ role: string }>();
+    expect(row?.role).toBe("owner");
+    expect(await rolesOf("install-admin")).toContain("owner");
+  });
+
+  it("0019 ignores an orphan owner role row left by a deleted admin", async () => {
+    await seedAdmin("install-admin", "admin", "2026-12-28T00:00:00.000Z", ["مدیر"]);
+    // Orphans only arise with FK enforcement off (restores, manual edits).
+    await db.exec("PRAGMA foreign_keys = OFF");
+    await db.exec(
+      "INSERT INTO admin_roles (admin_id, role, assigned_at) VALUES ('deleted-admin', 'owner', '2026-12-20')",
+    );
+    await db.exec("PRAGMA foreign_keys = ON");
+
+    await runRepair("0019_active_primary_admin.sql");
+
+    const row = await db
+      .prepare("SELECT role FROM admins WHERE id = 'install-admin'")
+      .first<{ role: string }>();
+    expect(row?.role).toBe("owner");
+    expect(await rolesOf("deleted-admin")).toEqual([]);
+  });
+
+  it("0019 leaves a site with an active owner untouched", async () => {
+    await seedAdmin("owner-admin", "owner", "2026-12-28T00:00:00.000Z", ["owner"]);
+    await seedAdmin("second-admin", "admin", "2026-12-29T00:00:00.000Z", ["مراقب"]);
+
+    await runRepair("0019_active_primary_admin.sql");
 
     const row = await db
       .prepare("SELECT role FROM admins WHERE id = 'second-admin'")
