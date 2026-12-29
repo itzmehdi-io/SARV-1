@@ -16,6 +16,14 @@ describe("administrator role vocabulary", () => {
     expect(BASE_ADMIN_ROLES).not.toContain("حسابدار");
   });
 
+  it("recognizes an install-created owner with no roles-table row", () => {
+    // create-admin historically wrote only the legacy column; the fallback
+    // must still surface the primary role for that account.
+    expect(normalizeAdminRoles("owner", [])).toEqual(["owner"]);
+    expect(normalizeAdminRoles("owner", null)).toEqual(["owner"]);
+    expect(normalizeAdminRoles("admin", ["مدیر"])).toEqual(["مدیر"]);
+  });
+
   it("normalizes stored roles and removes the duplicate alias", () => {
     expect(normalizeAdminRoles("admin", ["حسابدار"])).toEqual(["حسابداری"]);
     expect(
