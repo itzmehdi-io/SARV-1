@@ -38,6 +38,14 @@ export async function loader({ request }: Route.LoaderArgs) {
   const seatMap = settings.showPublicSeats
     ? await getPublicSeatMap(payload.date)
     : { occupied: [], present: [], names: {} };
+  const userMembershipState =
+    user?.role === "student"
+      ? membershipState(
+          user.membershipStart,
+          user.membershipEnd,
+          payload.date,
+        ).state
+      : null;
   return {
     ...payload,
     seatMap,
@@ -55,13 +63,8 @@ export async function loader({ request }: Route.LoaderArgs) {
               ? user.displayName
               : `${user.firstName} ${user.lastName}`,
           seatNo: user.role === "student" ? user.seatNo : null,
-          membershipExpired:
-            user.role === "student" &&
-            membershipState(
-              user.membershipStart,
-              user.membershipEnd,
-              payload.date,
-            ).state === "expired",
+          membershipActive: userMembershipState === "active",
+          membershipExpired: userMembershipState === "expired",
         }
       : null,
   };
@@ -155,7 +158,11 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   const presentNow = live.rows.filter(isPresentNow).length;
 
   const attendanceHref =
-    user?.role === "admin" ? "/admin/attendance" : "/me/attendance";
+    user?.role === "admin"
+      ? "/admin/attendance"
+      : user?.role === "student" && !user.membershipActive
+        ? "/me"
+        : "/me/attendance";
   const registerHref =
     user?.role === "student"
       ? "/me/membership"

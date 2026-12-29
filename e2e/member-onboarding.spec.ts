@@ -73,7 +73,22 @@ test("new registration enters a locked panel and unlocks only via membership app
   const noticeCenter = homeNoticeBox!.y + homeNoticeBox!.height / 2;
   const renewCenter = renewBox!.y + renewBox!.height / 2;
   expect(Math.abs(noticeCenter - renewCenter)).toBeLessThanOrEqual(2);
-  await renewLink.click();
+
+  // The public hero attendance button must land on the locked dashboard for
+  // an inactive membership instead of requesting /me/attendance.data.
+  await page.goto("/");
+  await page
+    .getByRole("link", { name: "ثبت حضور", exact: true })
+    .last()
+    .click();
+  await expect(page).toHaveURL(/\/me$/);
+  expect(page.url()).not.toContain(".data");
+  await expect(homeHeading).toBeVisible();
+
+  await page
+    .getByRole("link", { name: "رفتن به تمدید عضویت" })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/me\/membership/);
 
   // Membership API is blocked while unapproved.
