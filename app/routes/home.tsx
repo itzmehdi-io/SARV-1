@@ -23,7 +23,12 @@ import { Icon, type IconName } from "~/components/icons";
 import { Badge, buttonClass, Card, Carousel, cn } from "~/components/ui";
 import { MessageBanners } from "~/components/message-banners";
 import { AnimatedNumber } from "~/components/animated-number";
-import { FillButton, HeroIntro, TextSwap } from "~/components/animations";
+import {
+  FillButton,
+  HeroIntro,
+  HeroSnow,
+  TextSwap,
+} from "~/components/animations";
 import { campIntroBoxWidthClass } from "~/shared/camp-intro";
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -273,6 +278,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             aria-hidden="true"
             className="sarv-stars pointer-events-none absolute inset-0 opacity-[0.05]"
           />
+          <HeroSnow />
 
           {/* Mobile hero: the same sequence in a shorter, lighter run with no
               pointer spotlight. */}
