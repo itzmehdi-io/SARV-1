@@ -6,6 +6,8 @@
  *   sarv status          same entries, one shot, for scripts
  *   sarv update          pull, build, migrate, restart (see sarv.sh)
  *   sarv domain <name>   move the site to a new domain, data kept
+ *   sarv admins          list every admin + roles + active (no passwords)
+ *   sarv promote-admin <username>  make that admin primary admin (owner)
  *   sarv uninstall --backup  back the data up to /root, remove everything
  *   sarv uninstall --purge   remove everything, data included
  *   sarv restore <file>  restore a backup archive
@@ -121,6 +123,8 @@ const REPAIR = [
   { id: "r-restart", label: "Restart service", hint: "unstick a hung process", run: () => run(["systemctl", ["restart", UNIT]], {}) },
   { id: "r-perms", label: "Fix ownership of data/", hint: "service user", run: () => run(["chown", ["-R", `${SERVICE_USER}:${SERVICE_USER}`, join(REPO, "data")]], {}) },
   { id: "r-migrate", label: "Re-run migrations", hint: "when a column is missing", run: () => safeMigrate() },
+  { id: "r-admins", label: "List admins & roles", hint: "incl. hidden owner, no passwords", run: () => engine(["admins"]) },
+  { id: "r-promote-admin", label: "Promote admin to owner", hint: "primary-admin lockout recovery", danger: true, run: () => promoteAdmin() },
   { id: "r-rebuild", label: "Clean & rebuild", hint: "when the output looks wrong", danger: true, run: rebuild },
   { id: "r-disk", label: "Clean disk", hint: "apt cache · journal · old backups", danger: true, run: cleanDisk },
 ];
@@ -136,6 +140,18 @@ async function restoreBackup(confirmed) {
   }
   // The menu already confirmed; direct CLI runs let the engine ask itself.
   return engine(["restore", path, ...(confirmed ? ["--yes"] : [])]);
+}
+
+// Primary-admin lockout recovery: the engine snapshots the database, then
+// promotes the named existing admin to owner in both role tables.
+async function promoteAdmin() {
+  const username = (await askText("Username to promote to primary admin (owner): ")).trim();
+  if (!username) return print("cancelled — no username given");
+  if (/\s/.test(username)) {
+    print(`${C.red}✗ "${username}" is not a single username${C.reset}`);
+    return false;
+  }
+  return engine(["promote-admin", username]);
 }
 
 async function changeDomain() {
@@ -408,7 +424,7 @@ const cmd = process.argv[2];
 // before the menu lookup, which would otherwise call them unknown. `doctor`
 // and `update` are also menu entries, but with arguments (update --check)
 // they belong to the engine.
-const ENGINE_COMMANDS = new Set(["setup", "domain", "update", "uninstall", "restore", "status", "backup", "cert", "logs", "doctor"]);
+const ENGINE_COMMANDS = new Set(["setup", "domain", "update", "uninstall", "restore", "status", "backup", "cert", "logs", "doctor", "admins", "promote-admin"]);
 
 function startMenu(title, items, foot, usage) {
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
@@ -452,6 +468,8 @@ if (!cmd) {
   print(`${C.cyan}Engine commands${C.reset}`);
   print(`  ${"setup".padEnd(14)} Install / reconfigure ${C.grey}— sarv setup --domain example.com${C.reset}`);
   print(`  ${"domain".padEnd(14)} Change domain ${C.grey}— sarv domain example.com (data is kept)${C.reset}`);
+  print(`  ${"admins".padEnd(14)} List admins & roles ${C.grey}— incl. hidden owner, no passwords${C.reset}`);
+  print(`  ${"promote-admin".padEnd(14)} Promote admin to owner ${C.grey}— sarv promote-admin <username> (lockout recovery)${C.reset}`);
   print(`  ${"uninstall".padEnd(14)} Remove the site ${C.grey}— --backup saves data to /root first, --purge deletes it${C.reset}`);
   print(`  ${"restore".padEnd(14)} Restore a backup ${C.grey}— sarv restore /root/camp-attendance-backup-….tar.gz${C.reset}`);
   print(`  ${"repair".padEnd(14)} Repair submenu`);

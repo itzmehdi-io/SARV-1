@@ -12,6 +12,11 @@
 #   sarv update            git pull + install + build + migrate + restart
 #   sarv update --check    only report whether a newer commit exists
 #   sarv status            service, health, certificate, disk
+#   sarv admins            list every admin + roles + active (no passwords)
+#   sarv promote-admin <username>
+#                          make that admin the primary admin (owner) again —
+#                          recovery when nobody who can sign in can manage
+#                          administrators (e.g. a hidden owner exists)
 #   sarv backup            snapshot the database, list recent copies
 #   sarv restore <file>    restore a backup archive (or a plain .db snapshot)
 #   sarv cert              renew the certificate now (and reload nginx)
@@ -517,8 +522,24 @@ cmd_update() {
   [ -d "$REPO_DIR/.git" ] || die "repository not found at $REPO_DIR"
   cd "$REPO_DIR"
 
+  # `git merge --ff-only '@{u}'` follows whatever branch/upstream this
+  # checkout happens to be on. On the wrong branch (or with no upstream)
+  # that silently "updates" to the wrong place — or reports "already up
+  # to date" — while main on the server stays old and its migrations
+  # never run. Say where we are, and refuse anything but main tracking
+  # origin/main instead of guessing.
+  local branch upstream
+  branch="$(git symbolic-ref --quiet --short HEAD || echo '(detached HEAD)')"
+  upstream="$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || echo '(none)')"
+
   local before after behind
   before="$(git rev-parse --short HEAD)"
+  echo "branch: $branch  upstream: $upstream  HEAD: $before"
+  if [ "$branch" != "main" ] || [ "$upstream" != "origin/main" ]; then
+    warn "this checkout is not main tracking origin/main — updating it would not install the released code"
+    die "refusing to update. Fix it with:  cd $REPO_DIR && git checkout main && git branch --set-upstream-to=origin/main main  — then re-run 'sarv update'"
+  fi
+
   git fetch --all --quiet || die "could not fetch from the remote — check the network"
   behind="$(git rev-list --count 'HEAD..@{u}' 2>/dev/null || echo 0)"
 
@@ -572,6 +593,35 @@ cmd_update() {
     die "migrations failed — a snapshot is in $REPO_DIR/backups; nothing was restarted"
   fi
   hand_back_data
+
+  # Prove what actually landed: the commit now checked out and the
+  # migrations recorded in the live database. "Already up to date" plus
+  # a migration count/latest makes a skipped update visible at a glance
+  # instead of leaving the operator to guess whether a repair ran.
+  after="$(git rev-parse --short HEAD)"
+  echo "HEAD: $after (branch: main, upstream: origin/main)"
+  local db_path="${DATABASE_PATH:-$REPO_DIR/data/camp-attendance.db}"
+  local migration_state=""
+  migration_state="$(DB_PATH="$db_path" "$NODE_BIN" -e '
+    const D = require("better-sqlite3");
+    const db = new D(process.env.DB_PATH, { readonly: true });
+    const has = db.prepare(
+      "SELECT name FROM sqlite_master WHERE type = ? AND name = ?",
+    ).get("table", "schema_migrations");
+    if (!has) { console.log("migrations: schema_migrations table missing"); }
+    else {
+      const row = db.prepare(
+        "SELECT COUNT(*) AS n, MAX(name) AS latest FROM schema_migrations",
+      ).get();
+      console.log(`migrations: ${row.n} recorded, latest ${row.latest ?? "(none)"}`);
+    }
+    db.close();
+  ' 2>/dev/null || true)"
+  if [ -n "$migration_state" ]; then
+    echo "$migration_state"
+  else
+    warn "could not read migration state from $db_path"
+  fi
 
   systemctl restart "$UNIT"
   sleep 3
@@ -910,6 +960,38 @@ cmd_backup() {
   "$NODE_BIN" scripts/backup-db.ts
 }
 
+# Every admin with both role representations — including an owner the
+# panel hides from non-owners, which is exactly the state that makes a
+# site look like it has no primary admin. Never prints passwords.
+cmd_admins() {
+  [ $# -eq 0 ] || die "usage: sarv admins"
+  cd "$REPO_DIR"
+  "$NODE_BIN" scripts/promote-admin.ts list
+}
+
+# Primary-admin recovery: promote one named existing admin to owner in
+# admins.role AND admin_roles (and reactivate them), whatever hidden or
+# recorded-but-ineffective state the database is in. Idempotent; other
+# admins are untouched. Snapshot first, like a migration.
+cmd_promote_admin() {
+  local username="${1:-}"
+  [ -n "$username" ] && [ $# -eq 1 ] \
+    || die "usage: sarv promote-admin <username>  (see 'sarv admins' for usernames)"
+  need_root
+  cd "$REPO_DIR"
+
+  log "backing up before promoting '$username'"
+  "$NODE_BIN" scripts/backup-db.ts >/dev/null \
+    || die "backup failed — refusing to change admin roles without a snapshot"
+
+  if ! "$NODE_BIN" scripts/promote-admin.ts promote "$username"; then
+    hand_back_data
+    die "promote-admin failed — nothing was changed (snapshot is in $REPO_DIR/backups)"
+  fi
+  hand_back_data
+  log "'$username' can now sign in and manage administrators (sign out and back in if already signed in)"
+}
+
 cmd_cert() {
   need_root
   if ! command -v certbot >/dev/null 2>&1; then
@@ -1007,6 +1089,8 @@ case "$cmd" in
   uninstall) cmd_uninstall "$@" ;;
   restore) cmd_restore "$@" ;;
   status)  cmd_status "$@" ;;
+  admins)  cmd_admins "$@" ;;
+  promote-admin) cmd_promote_admin "$@" ;;
   backup)  cmd_backup "$@" ;;
   cert)    cmd_cert "$@" ;;
   alert)   cmd_alert "$@" ;;

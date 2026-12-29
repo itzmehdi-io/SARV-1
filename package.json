@@ -11,6 +11,8 @@
     "db:migrate": "node scripts/migrate.ts",
     "db:backup": "node scripts/backup-db.ts",
     "admin:create": "node scripts/create-admin.ts",
+    "admin:promote": "node scripts/promote-admin.ts promote",
+    "admin:list": "node scripts/promote-admin.ts list",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
