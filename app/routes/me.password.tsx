@@ -1,6 +1,6 @@
 import type { Route } from "./+types/me.password";
 import {
-  requireActiveStudent,
+  requireStudent,
   mutationGuard,
   fail,
   readJson,
@@ -18,12 +18,15 @@ import { ChangePasswordForm } from "~/components/change-password-form";
 import type { ActionResult } from "~/shared/types";
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const user = await requireActiveStudent(request);
+  // Password change stays open to locked (unapproved/expired) members: a new
+  // member on the default national-ID password must be able to replace it
+  // before approval, so this route uses requireStudent, not the active guard.
+  const user = await requireStudent(request);
   return { user };
 }
 
 export async function action({ request }: Route.ActionArgs) {
-  const user = await requireActiveStudent(request);
+  const user = await requireStudent(request);
   const guard = mutationGuard(request);
   if (guard) return guard;
 

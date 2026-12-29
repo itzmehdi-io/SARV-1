@@ -118,7 +118,13 @@ export default function MeLayout({ loaderData }: Route.ComponentProps) {
   const nav = useMemo(
     () =>
       NAV.map((item) => {
-        if (locked && item.to !== "/me/membership") {
+        // Locked members keep renewal and support reachable; every other
+        // section stays disabled until the membership is approved.
+        if (
+          locked &&
+          item.to !== "/me/membership" &&
+          item.to !== "/me/support"
+        ) {
           return {
             ...item,
             disabled: true,

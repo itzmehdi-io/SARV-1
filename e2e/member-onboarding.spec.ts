@@ -163,5 +163,39 @@ test("expired membership shows the expired locked dashboard with a blurred shell
   expect(backdropStyle.filter).toContain("blur");
   expect(backdropStyle.pointerEvents).toBe("none");
   expect(backdropStyle.inert).toBe(true);
+
+  // Locked members keep support and password change reachable; the rest of
+  // the panel stays locked.
+  await expect(
+    page.getByRole("link", { name: "تیکت پشتیبانی" }).first(),
+  ).toBeVisible();
+  await page.goto("/me/support");
+  await expect(page).toHaveURL(/\/me\/support/);
+  await expect(
+    page.getByRole("heading", { name: "تیکت پشتیبانی" }).first(),
+  ).toBeVisible();
+
+  await page.goto("/me/password");
+  await expect(page).toHaveURL(/\/me\/password/);
+  await expect(
+    page.getByRole("heading", { name: "تغییر رمز عبور" }),
+  ).toBeVisible();
+
+  // The floating support widget posts JSON to the legacy /apply route; that
+  // must keep working even though the standalone onboarding flow redirects.
+  const widgetTicket = await page.request.post("/apply.data", {
+    headers: { origin: new URL(page.url()).origin },
+    data: {
+      intent: "create",
+      subject: "پیگیری تمدید عضویت",
+      body: "عضویت من منقضی شده و برای تمدید راهنمایی می‌خواهم.",
+    },
+  });
+  expect(widgetTicket.status()).toBe(200);
+  // React Router answers data requests in turbo-stream form; the created
+  // ticket id in the payload proves the support action ran instead of the
+  // onboarding redirect.
+  expect(await widgetTicket.text()).toContain("ticketId");
+
   expect(errors).toEqual([]);
 });
