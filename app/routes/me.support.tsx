@@ -5,7 +5,7 @@ import {
   mutationGuard,
   ok,
   readJson,
-  requireActiveStudent,
+  requireStudent,
   zodFieldErrors,
 } from "~/.server/guards";
 import { clientIp } from "~/.server/session";
@@ -21,7 +21,9 @@ import { SupportDesk } from "~/components/SupportDesk";
 const PAGE_SIZE = 20;
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const user = await requireActiveStudent(request);
+  // Support stays open to locked (unapproved/expired) members — it is their
+  // only way to ask about approval/renewal — so requireStudent, not active.
+  const user = await requireStudent(request);
   const {
     listTicketsPageForStudent,
     countOpenTicketsForStudent,
@@ -58,7 +60,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export async function action({ request }: Route.ActionArgs) {
-  const user = await requireActiveStudent(request);
+  const user = await requireStudent(request);
   const guard = mutationGuard(request);
   if (guard) return guard;
 

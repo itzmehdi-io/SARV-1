@@ -34,12 +34,16 @@ type MembershipActionArgs = Parameters<typeof membershipAction>[0];
 const APPLY_FLOW_ENABLED = false;
 
 export async function action(args: Route.ActionArgs) {
-  if (!APPLY_FLOW_ENABLED) {
-    throw redirect("/me/membership");
-  }
+  // The floating support widget still posts its JSON ticket requests here,
+  // and locked (unapproved/expired) members depend on it as a support path.
+  // Only the standalone onboarding form is disabled, so JSON support must be
+  // handled before the redirect or the widget silently breaks.
   const contentType = args.request.headers.get("content-type") ?? "";
   if (contentType.includes("application/json")) {
     return handleSupportAction(args.request);
+  }
+  if (!APPLY_FLOW_ENABLED) {
+    throw redirect("/me/membership");
   }
   return membershipAction(args as unknown as MembershipActionArgs);
 }
