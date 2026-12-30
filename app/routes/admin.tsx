@@ -126,7 +126,7 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
         {
           to: "/admin/technical-reports",
           label: "گزارش‌های فنی",
-          icon: "alert" as const,
+          icon: "warning" as const,
           badgeTone: "amber" as const,
           badge: technicalUnread,
         },

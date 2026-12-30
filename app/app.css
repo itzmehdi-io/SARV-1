@@ -1248,6 +1248,27 @@
   }
 }
 
+/* Fluid header controls: on phones the buttons scale with the viewport
+   instead of staying at a fixed 44px, so the bar and the dropdown it opens
+   stay compact on narrow screens and grow smoothly on larger ones. */
+@media (max-width: 639px) {
+  .mobile-control {
+    width: clamp(2.25rem, 10vw, 2.75rem);
+    height: clamp(2.25rem, 10vw, 2.75rem);
+    min-height: 0;
+  }
+
+  .mobile-control-h {
+    height: clamp(2.25rem, 10vw, 2.75rem);
+    min-height: 0;
+  }
+
+  .mobile-control-icon {
+    width: clamp(0.875rem, 4vw, 1rem);
+    height: clamp(0.875rem, 4vw, 1rem);
+  }
+}
+
 /* Vazirmatn's tabular figures are much wider than its proportional digits, so
    `tabular-nums` made Persian dates and amounts look loosely spaced. Keep the
    utility as an alignment hook but render proportional Persian digits. */
@@ -1761,6 +1782,12 @@
   margin-inline: auto;
 }
 
+/* The weekly register is a wide day-by-day grid, so it prints on a landscape
+   A4 sheet and uses the full width in the on-screen preview too. */
+.report-print-root[data-tab="weekly"] {
+  max-width: 297mm;
+}
+
 .report-print-sheet {
   /* The sheet is always white paper, even in dark mode: pin the light design
      tokens locally so charts and tables inside stay readable and printable. */
@@ -1875,16 +1902,28 @@
 }
 
 /* The weekly register has many narrow day/slot columns; tighten only that
-   table so a full week still fits on one A4 sheet in portrait. */
+   table so a full week still fits on one landscape A4 sheet. */
 .report-print-weekly {
-  font-size: 6pt;
+  font-size: 7pt;
   table-layout: fixed;
 }
 
 .report-print-weekly th,
 .report-print-weekly td {
-  padding: 0.7mm 0.4mm;
+  padding: 0.9mm 0.5mm;
   white-space: nowrap;
+}
+
+.report-print-weekly th.report-print-weekly-member-head {
+  white-space: normal;
+  line-height: 1.35;
+}
+
+.report-print-weekly td.report-print-weekly-member {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
 }
 
 .report-print-empty {
@@ -1911,6 +1950,17 @@
 
   .no-print {
     display: none !important;
+  }
+
+  /* The weekly register prints as a bare table: no report masthead or section
+     heading, just the grid the staff actually hand out. */
+  .report-print-root[data-tab="weekly"] .report-print-head,
+  .report-print-root[data-tab="weekly"] .report-print-section > h3 {
+    display: none !important;
+  }
+
+  .report-print-root[data-tab="weekly"] .report-print-section {
+    margin-top: 0 !important;
   }
 
   /* Printed seat sheets carry only the seat number and, for taken seats, the
@@ -2290,6 +2340,124 @@
   }
 }
 
+/* ── Hero snowfall ─────────────────────────────────────────────────────────
+   Server-rendered flakes and drift: the scene is plain DOM + CSS animations,
+   so it paints together with the hero markup even before the JS bundle
+   arrives on a slow connection. The drift grows for 40 seconds and holds. */
+.hero-snow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.hero-snow-flake {
+  position: absolute;
+  top: 0;
+  left: var(--x, 0%);
+  width: var(--size, 8px);
+  height: 100%;
+  animation: hero-snow-fall var(--dur, 12s) linear var(--delay, 0s) infinite;
+  will-change: transform;
+}
+
+.hero-snow-sway {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: var(--size, 8px);
+  animation: hero-snow-sway var(--sway-dur, 3.5s) ease-in-out
+    var(--sway-delay, 0s) infinite alternate;
+}
+
+.hero-snow-crystal {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: var(--opacity, 0.8);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  animation: hero-snow-spin var(--spin-dur, 8s) linear infinite;
+}
+
+.hero-snow-crystal--0 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox%3D%220 0 64 64%22%3E%3Cg fill%3D%22none%22 stroke%3D%22%23fff%22 stroke-width%3D%222.6%22 stroke-linecap%3D%22round%22 stroke-linejoin%3D%22round%22%3E%3Cpath d%3D%22M32 32L60.0 32.0%22%2F%3E%3Cpath d%3D%22M45.4 32.0L49.6 24.7%22%2F%3E%3Cpath d%3D%22M45.4 32.0L49.6 39.3%22%2F%3E%3Cpath d%3D%22M52.7 32.0L55.5 27.2%22%2F%3E%3Cpath d%3D%22M52.7 32.0L55.5 36.8%22%2F%3E%3Cpath d%3D%22M32 32L46.0 56.2%22%2F%3E%3Cpath d%3D%22M38.7 43.6L47.1 43.6%22%2F%3E%3Cpath d%3D%22M38.7 43.6L34.5 50.9%22%2F%3E%3Cpath d%3D%22M42.4 49.9L48.0 49.9%22%2F%3E%3Cpath d%3D%22M42.4 49.9L39.6 54.8%22%2F%3E%3Cpath d%3D%22M32 32L18.0 56.2%22%2F%3E%3Cpath d%3D%22M25.3 43.6L29.5 50.9%22%2F%3E%3Cpath d%3D%22M25.3 43.6L16.9 43.6%22%2F%3E%3Cpath d%3D%22M21.6 49.9L24.4 54.8%22%2F%3E%3Cpath d%3D%22M21.6 49.9L16.0 49.9%22%2F%3E%3Cpath d%3D%22M32 32L4.0 32.0%22%2F%3E%3Cpath d%3D%22M18.6 32.0L14.4 39.3%22%2F%3E%3Cpath d%3D%22M18.6 32.0L14.4 24.7%22%2F%3E%3Cpath d%3D%22M11.3 32.0L8.5 36.8%22%2F%3E%3Cpath d%3D%22M11.3 32.0L8.5 27.2%22%2F%3E%3Cpath d%3D%22M32 32L18.0 7.8%22%2F%3E%3Cpath d%3D%22M25.3 20.4L16.9 20.4%22%2F%3E%3Cpath d%3D%22M25.3 20.4L29.5 13.1%22%2F%3E%3Cpath d%3D%22M21.6 14.1L16.0 14.1%22%2F%3E%3Cpath d%3D%22M21.6 14.1L24.4 9.2%22%2F%3E%3Cpath d%3D%22M32 32L46.0 7.8%22%2F%3E%3Cpath d%3D%22M38.7 20.4L34.5 13.1%22%2F%3E%3Cpath d%3D%22M38.7 20.4L47.1 20.4%22%2F%3E%3Cpath d%3D%22M42.4 14.1L39.6 9.2%22%2F%3E%3Cpath d%3D%22M42.4 14.1L48.0 14.1%22%2F%3E%3C%2Fg%3E%3Ccircle cx%3D%2232%22 cy%3D%2232%22 r%3D%222.8%22 fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E");
+}
+
+.hero-snow-crystal--1 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox%3D%220 0 64 64%22%3E%3Cg fill%3D%22none%22 stroke%3D%22%23fff%22 stroke-width%3D%222.6%22 stroke-linecap%3D%22round%22 stroke-linejoin%3D%22round%22%3E%3Cpath d%3D%22M32 32L56.1 32.0%22%2F%3E%3Cpath d%3D%22M46.0 32.0L49.8 25.3%22%2F%3E%3Cpath d%3D%22M46.0 32.0L49.8 38.7%22%2F%3E%3Cpath d%3D%22M32 32L44.0 52.9%22%2F%3E%3Cpath d%3D%22M39.0 44.1L46.7 44.1%22%2F%3E%3Cpath d%3D%22M39.0 44.1L35.1 50.8%22%2F%3E%3Cpath d%3D%22M32 32L20.0 52.9%22%2F%3E%3Cpath d%3D%22M25.0 44.1L28.9 50.8%22%2F%3E%3Cpath d%3D%22M25.0 44.1L17.3 44.1%22%2F%3E%3Cpath d%3D%22M32 32L7.9 32.0%22%2F%3E%3Cpath d%3D%22M18.0 32.0L14.2 38.7%22%2F%3E%3Cpath d%3D%22M18.0 32.0L14.2 25.3%22%2F%3E%3Cpath d%3D%22M32 32L20.0 11.1%22%2F%3E%3Cpath d%3D%22M25.0 19.9L17.3 19.9%22%2F%3E%3Cpath d%3D%22M25.0 19.9L28.9 13.2%22%2F%3E%3Cpath d%3D%22M32 32L44.0 11.1%22%2F%3E%3Cpath d%3D%22M39.0 19.9L35.1 13.2%22%2F%3E%3Cpath d%3D%22M39.0 19.9L46.7 19.9%22%2F%3E%3C%2Fg%3E%3Ccircle cx%3D%2232%22 cy%3D%2232%22 r%3D%222.8%22 fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E");
+}
+
+.hero-snow-crystal--2 {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox%3D%220 0 64 64%22%3E%3Cg fill%3D%22none%22 stroke%3D%22%23fff%22 stroke-width%3D%222.2%22 stroke-linecap%3D%22round%22 stroke-linejoin%3D%22round%22%3E%3Cpath d%3D%22M32 32L60.0 32.0%22%2F%3E%3Cpath d%3D%22M43.8 32.0L47.1 26.2%22%2F%3E%3Cpath d%3D%22M43.8 32.0L47.1 37.8%22%2F%3E%3Cpath d%3D%22M50.5 32.0L54.1 25.7%22%2F%3E%3Cpath d%3D%22M50.5 32.0L54.1 38.3%22%2F%3E%3Cpath d%3D%22M32 32L46.0 56.2%22%2F%3E%3Cpath d%3D%22M37.9 42.2L44.6 42.2%22%2F%3E%3Cpath d%3D%22M37.9 42.2L34.5 48.0%22%2F%3E%3Cpath d%3D%22M41.2 48.0L48.5 48.0%22%2F%3E%3Cpath d%3D%22M41.2 48.0L37.6 54.3%22%2F%3E%3Cpath d%3D%22M32 32L18.0 56.2%22%2F%3E%3Cpath d%3D%22M26.1 42.2L29.5 48.0%22%2F%3E%3Cpath d%3D%22M26.1 42.2L19.4 42.2%22%2F%3E%3Cpath d%3D%22M22.8 48.0L26.4 54.3%22%2F%3E%3Cpath d%3D%22M22.8 48.0L15.5 48.0%22%2F%3E%3Cpath d%3D%22M32 32L4.0 32.0%22%2F%3E%3Cpath d%3D%22M20.2 32.0L16.9 37.8%22%2F%3E%3Cpath d%3D%22M20.2 32.0L16.9 26.2%22%2F%3E%3Cpath d%3D%22M13.5 32.0L9.9 38.3%22%2F%3E%3Cpath d%3D%22M13.5 32.0L9.9 25.7%22%2F%3E%3Cpath d%3D%22M32 32L18.0 7.8%22%2F%3E%3Cpath d%3D%22M26.1 21.8L19.4 21.8%22%2F%3E%3Cpath d%3D%22M26.1 21.8L29.5 16.0%22%2F%3E%3Cpath d%3D%22M22.8 16.0L15.5 16.0%22%2F%3E%3Cpath d%3D%22M22.8 16.0L26.4 9.7%22%2F%3E%3Cpath d%3D%22M32 32L46.0 7.8%22%2F%3E%3Cpath d%3D%22M37.9 21.8L34.5 16.0%22%2F%3E%3Cpath d%3D%22M37.9 21.8L44.6 21.8%22%2F%3E%3Cpath d%3D%22M41.2 16.0L37.6 9.7%22%2F%3E%3Cpath d%3D%22M41.2 16.0L48.5 16.0%22%2F%3E%3C%2Fg%3E%3Ccircle cx%3D%2232%22 cy%3D%2232%22 r%3D%222.4%22 fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E");
+}
+
+.hero-snow-crystal--reverse {
+  animation-direction: reverse;
+}
+
+.hero-snow-pile {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: clamp(20px, 10%, 52px);
+  background: linear-gradient(
+    to bottom,
+    rgb(255 255 255 / 0.94),
+    rgb(214 230 255 / 0.72)
+  );
+  transform-origin: bottom;
+  animation: hero-snow-grow 40s linear forwards;
+}
+
+@keyframes hero-snow-fall {
+  from {
+    transform: translate3d(0, -100%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes hero-snow-sway {
+  from {
+    transform: translate3d(calc(var(--sway, 10px) * -1), 0, 0);
+  }
+  to {
+    transform: translate3d(var(--sway, 10px), 0, 0);
+  }
+}
+
+@keyframes hero-snow-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes hero-snow-grow {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+/* Keep phones light: half the flakes are plenty at arm's length. */
+@media (max-width: 639px) {
+  .hero-snow-flake:nth-child(even) {
+    display: none;
+  }
+}
+
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -2297,6 +2465,14 @@
 
   [data-anim] {
     animation: none !important;
+  }
+
+  .hero-snow-flake {
+    display: none;
+  }
+
+  .hero-snow-pile {
+    animation: none;
   }
 
   /* Static copies would overlap or cover the base text/label. */

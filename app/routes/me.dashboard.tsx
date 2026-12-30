@@ -130,11 +130,18 @@ function LockedDashboardShell() {
         </div>
       </Card>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
-        {LOCKED_STAT_SKELETON.map((item) => (
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-6 xl:grid-cols-5">
+        {LOCKED_STAT_SKELETON.map((item, index) => (
           <div
             key={item.label}
-            className="relative overflow-hidden rounded-2xl border border-ink-200 bg-card p-3.5 ps-4 shadow-card sm:p-3 sm:ps-4"
+            className={cn(
+              "relative overflow-hidden rounded-2xl border border-ink-200 bg-card p-3.5 ps-4 shadow-card sm:p-3 sm:ps-4",
+              index < 2
+                ? "sm:col-span-3 md:col-span-2 xl:col-span-1"
+                : index < 3
+                  ? "sm:col-span-2 md:col-span-2 xl:col-span-1"
+                  : "sm:col-span-2 md:col-span-3 xl:col-span-1",
+            )}
           >
             <span className="absolute inset-y-4 start-0 w-1 rounded-e-full bg-ink-300" />
             <div className="flex items-start justify-between gap-2">
@@ -392,15 +399,23 @@ export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
             },
           ]}
         />
-        <div className="hidden grid-cols-2 gap-3 sm:grid md:grid-cols-3 xl:grid-cols-5">
-          <Stat label="صندلی" value={user.seatNo > 0 ? toPersianDigits(user.seatNo) : "—"} icon="seat" tone="brand" />
+        <div className="hidden grid-cols-6 gap-3 sm:grid xl:grid-cols-5">
           <Stat
+            className="col-span-3 md:col-span-2 xl:col-span-1"
+            label="صندلی"
+            value={user.seatNo > 0 ? toPersianDigits(user.seatNo) : "—"}
+            icon="seat"
+            tone="brand"
+          />
+          <Stat
+            className="col-span-3 md:col-span-2 xl:col-span-1"
             label="میانگین مدت حضور"
             value={formatDurationFa(averageAttendanceMinutes)}
             icon="clock"
             tone="sky"
           />
           <Stat
+            className="col-span-2 md:col-span-2 xl:col-span-1"
             label="مجموع پرداخت‌ها"
             value={formatToman(totalPaid)}
             valueTitle={formatToman(totalPaid)}
@@ -409,6 +424,7 @@ export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
             tone="green"
           />
           <Stat
+            className="col-span-2 md:col-span-3 xl:col-span-1"
             label="آخرین پرداخت"
             value={lastPayment ? formatToman(lastPayment.amount) : "-"}
             valueTitle={lastPayment ? formatToman(lastPayment.amount) : undefined}
@@ -416,23 +432,22 @@ export default function StudentDashboard({ loaderData }: Route.ComponentProps) {
             icon="calendar"
             tone="amber"
           />
-          <div>
-            <Stat
-              label="اعتبار عضویت"
-              value={
-                student?.membershipEnd
-                  ? formatJalali(student.membershipEnd, "numeric")
-                  : "—"
-              }
-              hint={membershipStatusText(
-                student?.membershipStart ?? null,
-                student?.membershipEnd ?? null,
-                today.date,
-              )}
-              icon="ticket"
-              tone={membershipInfo.state === "expired" ? "red" : "green"}
-            />
-          </div>
+          <Stat
+            className="col-span-2 md:col-span-3 xl:col-span-1"
+            label="اعتبار عضویت"
+            value={
+              student?.membershipEnd
+                ? formatJalali(student.membershipEnd, "numeric")
+                : "—"
+            }
+            hint={membershipStatusText(
+              student?.membershipStart ?? null,
+              student?.membershipEnd ?? null,
+              today.date,
+            )}
+            icon="ticket"
+            tone={membershipInfo.state === "expired" ? "red" : "green"}
+          />
         </div>
       </div>
 

@@ -117,7 +117,6 @@ export function UserMenu({
     // Align the menu's inline-end (left in RTL) edge with the account button,
     // so the dropdown lines up with the left edge of the name box.
     align: "end",
-    minWidth: 208,
     estimatedHeight: 280,
   });
 
@@ -194,7 +193,7 @@ export function UserMenu({
         aria-controls={open ? menuId : undefined}
         aria-label={`حساب کاربری ${name}`}
         className={cn(
-          "flex h-11 max-w-[12rem] items-center gap-2 rounded-lg border py-1 pe-2 ps-1 text-xs font-semibold transition-colors sm:h-9",
+          "mobile-control-h flex max-w-[min(12rem,52vw)] items-center gap-[clamp(0.35rem,1.6vw,0.5rem)] rounded-lg border py-1 pe-[clamp(0.45rem,2vw,0.6rem)] ps-[clamp(0.3rem,1.3vw,0.4rem)] text-[clamp(0.6875rem,3.2vw,0.75rem)] font-semibold transition-colors sm:h-9 sm:max-w-[12rem] sm:gap-2 sm:pe-2 sm:ps-1 sm:text-xs",
           open
             ? "border-brand-300 bg-brand-50 text-brand-800"
             : "border-ink-200 bg-card text-ink-700 hover:border-ink-300 hover:bg-ink-50",
@@ -205,13 +204,13 @@ export function UserMenu({
         <span
           aria-hidden="true"
           data-initials={initials}
-          className="user-initials flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-brand-700 text-[0.6875rem] font-bold text-white"
+          className="user-initials flex h-[clamp(1.5rem,7vw,1.75rem)] w-[clamp(1.5rem,7vw,1.75rem)] shrink-0 items-center justify-center rounded-md bg-brand-700 text-[clamp(0.625rem,2.8vw,0.6875rem)] font-bold text-white sm:h-7 sm:w-7 sm:text-[0.6875rem]"
         />
         <span className="hidden truncate min-[400px]:block">{name}</span>
         <Icon
           name="chevron-down"
           className={cn(
-            "h-3.5 w-3.5 shrink-0 text-ink-500 transition-transform",
+            "h-[clamp(0.75rem,3.4vw,0.875rem)] w-[clamp(0.75rem,3.4vw,0.875rem)] shrink-0 text-ink-500 transition-transform sm:h-3.5 sm:w-3.5",
             open && "rotate-180",
           )}
         />
@@ -229,32 +228,33 @@ export function UserMenu({
             dir="rtl"
             onKeyDown={onMenuKeyDown}
             style={position ?? { position: "fixed", top: -9999, left: -9999 }}
-            className="fade-in z-dropdown max-h-[min(70dvh,26rem)] w-52 overflow-y-auto overscroll-contain rounded-xl border border-ink-200 bg-popover p-1.5 text-popover-foreground shadow-pop min-[360px]:w-56 sm:w-64"
+            className="fade-in z-dropdown max-h-[min(70dvh,26rem)] w-[clamp(11rem,46vw,14rem)] overflow-y-auto overscroll-contain rounded-xl border border-ink-200 bg-popover p-[clamp(0.3rem,1.4vw,0.375rem)] text-[clamp(0.71875rem,3.2vw,0.8125rem)] text-popover-foreground shadow-pop sm:w-64 sm:p-1.5 sm:text-xs"
           >
-            <div className="flex items-center gap-2.5 rounded-lg bg-ink-50 px-2.5 py-2">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-700 text-xs font-bold text-white">
+            <div className="flex items-center gap-[0.65em] rounded-lg bg-ink-50 px-[0.7em] py-[0.55em]">
+              <span className="flex h-[2.3em] w-[2.3em] shrink-0 items-center justify-center rounded-lg bg-brand-700 text-[0.86em] font-bold text-white">
                 {initials}
               </span>
               <div className="min-w-0">
-                <p className="truncate text-xs font-bold text-ink-900">
-                  {name}
-                </p>
-                <p className="mt-0.5 truncate text-[0.6875rem] text-ink-500">
+                <p className="truncate font-bold text-ink-900">{name}</p>
+                <p className="mt-0.5 truncate text-[0.84em] text-ink-500">
                   {meta ?? (isAdmin ? "پنل مدیریت" : "پنل اعضا")}
                 </p>
               </div>
             </div>
-            <div aria-hidden="true" className="my-1.5 h-px bg-ink-200" />
+            <div aria-hidden="true" className="my-[0.45em] h-px bg-ink-200" />
             <Link
               role="menuitem"
               to={dashboardHref}
               onClick={() => setOpen(false)}
-              className="flex min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-ink-700 outline-none transition-colors hover:bg-brand-50 hover:text-brand-800 focus-visible:bg-brand-50 focus-visible:text-brand-800 sm:min-h-0 sm:px-2.5"
+              className="flex min-h-[3.1em] items-center gap-[0.65em] rounded-lg px-[0.8em] py-[0.5em] font-semibold outline-none transition-colors sm:min-h-0 sm:px-2.5 sm:py-2 text-ink-700 hover:bg-brand-50 hover:text-brand-800 focus-visible:bg-brand-50 focus-visible:text-brand-800"
             >
-              <Icon name="home" className="h-4 w-4 text-ink-500" />
+              <Icon
+                name="home"
+                className="h-[1.25em] w-[1.25em] text-ink-500"
+              />
               {dashboardLabel}
             </Link>
-            <div aria-hidden="true" className="my-1.5 h-px bg-ink-200" />
+            <div aria-hidden="true" className="my-[0.45em] h-px bg-ink-200" />
             <ThemeMenuItem />
             {onHelp ? (
               <button
@@ -265,13 +265,16 @@ export function UserMenu({
                   setOpen(false);
                   onHelp();
                 }}
-                className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-ink-700 outline-none transition-colors hover:bg-brand-50 hover:text-brand-800 focus-visible:bg-brand-50 focus-visible:text-brand-800 sm:min-h-0 sm:px-2.5"
+                className="flex min-h-[3.1em] w-full items-center gap-[0.65em] rounded-lg px-[0.8em] py-[0.5em] font-semibold text-ink-700 outline-none transition-colors hover:bg-brand-50 hover:text-brand-800 focus-visible:bg-brand-50 focus-visible:text-brand-800 sm:min-h-0 sm:px-2.5 sm:py-2"
               >
-                <Icon name="info" className="h-4 w-4 text-ink-500" />
+                <Icon
+                  name="info"
+                  className="h-[1.25em] w-[1.25em] text-ink-500"
+                />
                 راهنمای پنل
               </button>
             ) : null}
-            <div aria-hidden="true" className="my-1.5 h-px bg-ink-200" />
+            <div aria-hidden="true" className="my-[0.45em] h-px bg-ink-200" />
             <button
               type="button"
               role="menuitem"
@@ -279,14 +282,17 @@ export function UserMenu({
                 setOpen(false);
                 openReportModal();
               }}
-              className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-semibold text-danger-700 outline-none transition-colors hover:bg-danger-50 focus-visible:bg-danger-50 sm:min-h-0 sm:px-2.5"
+              className="flex min-h-[3.1em] w-full items-center gap-[0.65em] rounded-lg px-[0.8em] py-[0.5em] font-semibold text-danger-700 outline-none transition-colors hover:bg-danger-50 focus-visible:bg-danger-50 sm:min-h-0 sm:px-2.5 sm:py-2"
             >
-              <Icon name="danger" className="h-5 w-5 text-danger-600" />
+              <Icon
+                name="danger"
+                className="h-[1.4em] w-[1.4em] text-danger-600"
+              />
               گزارش مشکل
             </button>
-            <div aria-hidden="true" className="my-1.5 h-px bg-ink-200" />
+            <div aria-hidden="true" className="my-[0.45em] h-px bg-ink-200" />
             <LogoutButton
-              buttonClassName="flex min-h-11 w-full items-center gap-2.5 whitespace-nowrap rounded-lg border-0 bg-transparent px-3 py-2 text-xs font-semibold text-ink-700 outline-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cypress-600 sm:min-h-0 sm:px-2.5"
+              buttonClassName="flex min-h-[3.1em] w-full items-center gap-[0.65em] whitespace-nowrap rounded-lg border-0 bg-transparent px-[0.8em] py-[0.5em] font-semibold text-ink-700 outline-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cypress-600 sm:min-h-0 sm:px-2.5 sm:py-2"
               label="خروج از حساب کاربری"
             />
           </div>

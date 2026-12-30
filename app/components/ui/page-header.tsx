@@ -6,6 +6,7 @@ export function PageHeader({
   description,
   actions,
   eyebrow,
+  leading,
   actionsGrid = false,
   inlineActions = false,
   titleClassName,
@@ -14,6 +15,8 @@ export function PageHeader({
   description?: string;
   actions?: ReactNode;
   eyebrow?: string;
+  /** Control placed before the title, on its start side (e.g. a back button). */
+  leading?: ReactNode;
   actionsGrid?: boolean;
   /** Keep a compact action beside the title on phones instead of below it. */
   inlineActions?: boolean;
@@ -27,32 +30,35 @@ export function PageHeader({
       )}
       data-tour-id="page-header"
     >
-      <div className="relative min-w-0 ps-4">
-        {/* One solid cypress rail marks every page title in the product. */}
-        <span
-          aria-hidden="true"
-          className="absolute inset-y-1 start-0 w-1 rounded-full bg-cypress-600"
-        />
-        {eyebrow ? (
-          <p className="mb-1 text-xs font-semibold text-cypress-700">{eyebrow}</p>
-        ) : null}
-        <h1
-          className={cn(
-            "text-[1.375rem] font-extrabold leading-8 tracking-tight text-ink-900 sm:text-[1.625rem] sm:leading-9",
-            titleClassName,
-          )}
-        >
-          {title}
-        </h1>
-        {description ? (
-          <p
+      <div className="flex min-w-0 items-center gap-2.5">
+        {leading}
+        <div className="relative min-w-0 ps-4">
+          {/* One solid cypress rail marks every page title in the product. */}
+          <span
+            aria-hidden="true"
+            className="absolute inset-y-1 start-0 w-1 rounded-full bg-cypress-600"
+          />
+          {eyebrow ? (
+            <p className="mb-1 text-xs font-semibold text-cypress-700">{eyebrow}</p>
+          ) : null}
+          <h1
             className={cn(
-              "mt-1 max-w-2xl text-[0.8125rem] leading-6 text-ink-500",
+              "text-[1.375rem] font-extrabold leading-8 tracking-tight text-ink-900 sm:text-[1.625rem] sm:leading-9",
+              titleClassName,
             )}
           >
-            {description}
-          </p>
-        ) : null}
+            {title}
+          </h1>
+          {description ? (
+            <p
+              className={cn(
+                "mt-1 max-w-2xl text-[0.8125rem] leading-6 text-ink-500",
+              )}
+            >
+              {description}
+            </p>
+          ) : null}
+        </div>
       </div>
       {actions ? (
         <div

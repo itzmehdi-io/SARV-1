@@ -25,10 +25,10 @@ export function GuestAuthButtons({
           className={buttonClass({
             size: "sm",
             className:
-              "h-11 w-11 justify-center gap-1.5 px-0 sm:h-9 sm:w-auto sm:px-3",
+              "mobile-control h-11 w-11 justify-center gap-1.5 px-0 sm:h-9 sm:w-auto sm:px-3",
           })}
         >
-          <Icon name="login" className="h-4 w-4" />
+          <Icon name="login" className="mobile-control-icon h-4 w-4" />
           <span className="hidden sm:inline">ورود به حساب کاربری</span>
         </Link>
       )}
@@ -40,10 +40,10 @@ export function GuestAuthButtons({
             variant: "outline",
             size: "sm",
             className:
-              "h-11 w-11 justify-center gap-1.5 px-0 sm:h-9 sm:w-auto sm:px-3",
+              "mobile-control h-11 w-11 justify-center gap-1.5 px-0 sm:h-9 sm:w-auto sm:px-3",
           })}
         >
-          <Icon name="user-plus" className="h-4 w-4" />
+          <Icon name="user-plus" className="mobile-control-icon h-4 w-4" />
           <span className="hidden sm:inline">ثبت نام</span>
         </Link>
       )}
