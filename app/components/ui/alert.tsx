@@ -56,19 +56,24 @@ export function Alert({
   return (
     <div
       className={cn(
-        "flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs leading-6",
+        "flex flex-wrap items-start gap-x-2.5 gap-y-2 rounded-2xl border px-4 py-3 text-xs leading-6",
         map[tone],
         className,
       )}
       role={tone === "error" ? "alert" : "status"}
     >
-      <Icon name={icons[tone]} className="mt-0.5 h-4 w-4 shrink-0" />
       <div className="min-w-0 flex-1">
+        <Icon
+          name={icons[tone]}
+          className="float-start me-1.5 mt-1 h-4 w-4"
+        />
         {title ? <p className="font-bold">{title}</p> : null}
         {children}
       </div>
       {action ? (
-        <div className="shrink-0 self-center">{action}</div>
+        <div className="w-full sm:w-auto sm:shrink-0 sm:self-center">
+          {action}
+        </div>
       ) : null}
       {dismissible ? (
         <button

@@ -228,8 +228,13 @@ function LockedMemberDashboard({
         title="ابتدا عضویت خود را فعال کنید"
         className="no-print mb-4"
         action={
-          <LinkButton to="/me/membership" icon="ticket" size="sm">
-            رفتن به تمدید عضویت
+          <LinkButton
+            to="/me/membership"
+            icon="ticket"
+            size="sm"
+            className="w-full sm:w-auto"
+          >
+            تمدید عضویت
           </LinkButton>
         }
       >
@@ -255,7 +260,7 @@ function LockedMemberDashboard({
             </p>
             <div className="mt-5 flex justify-center">
               <LinkButton to="/me/membership" icon="ticket" size="lg">
-                رفتن به تمدید عضویت
+                تمدید عضویت
               </LinkButton>
             </div>
           </Card>

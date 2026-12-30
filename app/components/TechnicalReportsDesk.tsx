@@ -179,9 +179,6 @@ export function TechnicalReportsDesk({
                   </Badge>
                 ) : null}
               </div>
-              <p className="mt-0.5 hidden text-[0.6875rem] text-ink-500 sm:block">
-                پیام‌های ارسالی کاربران از بخش «گزارش مشکل» — برای مدیر اصلی و توسعه‌دهنده
-              </p>
             </div>
           </div>
         </div>

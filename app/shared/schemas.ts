@@ -148,6 +148,7 @@ export const loginSchema = z.object({
     .string({ required_error: "رمز عبور الزامی است" })
     .min(1, "رمز عبور الزامی است")
     .max(200),
+  remember: z.boolean().optional(),
 });
 
 export const studentCreateSchema = z.object({

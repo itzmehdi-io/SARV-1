@@ -93,6 +93,7 @@ export async function action({ request }: Route.ActionArgs) {
 
   const url = new URL(request.url);
   const { username, password } = parsed.data;
+  const remember = parsed.data.remember ?? true;
   const normalized = normalizeNationalId(username);
   const lower = toAsciiDigits(username).toLowerCase();
   // Default member passwords are national IDs stored as ASCII; accept a
@@ -152,7 +153,12 @@ export async function action({ request }: Route.ActionArgs) {
     if (!admin.is_active || !matched) {
       return fail("نام کاربری یا رمز عبور اشتباه است.");
     }
-    const session = await createSession("admin", admin.id, request);
+    const session = await createSession(
+      "admin",
+      admin.id,
+      request,
+      remember,
+    );
     await env.DB.prepare("UPDATE admins SET last_login_at = ? WHERE id = ?")
       .bind(new Date().toISOString(), admin.id)
       .run();
@@ -199,7 +205,12 @@ export async function action({ request }: Route.ActionArgs) {
     );
   }
 
-  const session = await createSession("student", student.id, request);
+  const session = await createSession(
+    "student",
+    student.id,
+    request,
+    remember,
+  );
   await env.DB.prepare(
     "UPDATE student_accounts SET last_login_at = ?, failed_attempts = 0, locked_until = NULL WHERE student_id = ?",
   )
@@ -248,6 +259,7 @@ export default function LoginPage({ loaderData }: Route.ComponentProps) {
     submit({
       username: String(form.get("username") ?? ""),
       password: String(form.get("password") ?? ""),
+      remember: form.get("remember") === "on",
       intent: intent ?? "",
       next: next ?? "",
     });
@@ -354,6 +366,17 @@ export default function LoginPage({ loaderData }: Route.ComponentProps) {
             </button>
           </div>
         </Field>
+
+        <label className="flex min-h-11 cursor-pointer select-none items-center gap-2 text-xs font-medium text-ink-600 sm:min-h-0">
+          <input
+            id="remember"
+            name="remember"
+            type="checkbox"
+            defaultChecked
+            className="h-4 w-4 accent-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cypress-600"
+          />
+          <span>مرا به خاطر بسپار</span>
+        </label>
 
         <RippleButton
           type="submit"

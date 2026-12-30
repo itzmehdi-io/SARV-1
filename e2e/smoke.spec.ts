@@ -10,6 +10,38 @@ test.describe("smoke", () => {
     expect(body).toMatchObject({ ok: true, status: "ok" });
   });
 
+  test("remember me controls whether the login cookie persists", async ({
+    page,
+    context,
+  }) => {
+    async function signIn(remember: boolean) {
+      await page.goto("/login");
+      const checkbox = page.getByLabel("مرا به خاطر بسپار");
+      await expect(checkbox).toBeVisible();
+      if (remember) {
+        await expect(checkbox).toBeChecked();
+      } else {
+        await checkbox.uncheck();
+      }
+      await page.locator("#username").fill(seed.admin.username);
+      await page.locator("#password").fill(seed.admin.password);
+      await page.getByRole("button", { name: "ورود به سامانه" }).click();
+      await expect(page).toHaveURL(/\/admin$/);
+      const cookie = (await context.cookies()).find(
+        (item) => item.name === "camp_sid",
+      );
+      expect(cookie).toBeTruthy();
+      return cookie!;
+    }
+
+    const persistent = await signIn(true);
+    expect(persistent.expires).toBeGreaterThan(Date.now() / 1000);
+
+    await context.clearCookies();
+    const sessionOnly = await signIn(false);
+    expect(sessionOnly.expires).toBe(-1);
+  });
+
   test("wrong password is rejected and stays on login", async ({ page }) => {
     await page.goto("/login");
     await page.locator("#username").fill(seed.admin.username);

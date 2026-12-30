@@ -79,9 +79,7 @@ test("new registration enters a locked panel and unlocks only via membership app
   const homeNoticeBox = await homeNotice.boundingBox();
   expect(homeHeadingBox!.y).toBeLessThan(homeNoticeBox!.y);
   // The renewal button is vertically centered inside the notice.
-  const renewLink = page
-    .getByRole("link", { name: "رفتن به تمدید عضویت" })
-    .first();
+  const renewLink = homeNotice.getByRole("link", { name: "تمدید عضویت" });
   const renewBox = await renewLink.boundingBox();
   const noticeCenter = homeNoticeBox!.y + homeNoticeBox!.height / 2;
   const renewCenter = renewBox!.y + renewBox!.height / 2;
@@ -98,10 +96,7 @@ test("new registration enters a locked panel and unlocks only via membership app
   expect(page.url()).not.toContain(".data");
   await expect(homeHeading).toBeVisible();
 
-  await page
-    .getByRole("link", { name: "رفتن به تمدید عضویت" })
-    .first()
-    .click();
+  await homeNotice.getByRole("link", { name: "تمدید عضویت" }).click();
   await expect(page).toHaveURL(/\/me\/membership/);
 
   // Membership API is blocked while unapproved.
