@@ -99,6 +99,7 @@ describe("bank card helpers", () => {
     expect(isCardNumber("6104331234567890")).toBe(true);
     expect(isCardNumber("۶۱۰۴ ۳۳۱۲ ۳۴۵۶ ۷۸۹۰")).toBe(true);
     expect(isCardNumber("6104331234567891")).toBe(false);
+    expect(isCardNumber("6037000000000000")).toBe(false);
     expect(isCardNumber("610433")).toBe(false);
   });
 });
@@ -122,10 +123,13 @@ describe("sheba helpers", () => {
     expect(formatSheba("")).toBe("");
   });
 
-  it("checks the IR + 24 digits shape", () => {
+  it("checks the IR + 24 digits shape and the mod-97 check digit", () => {
     expect(isSheba("IR43 0120 0000 0000 0000 0000 01")).toBe(true);
     expect(isSheba("IR43012000000000000000000")).toBe(false);
     expect(isSheba("430120000000000000000001")).toBe(true);
     expect(isSheba("")).toBe(false);
+    // One-digit typo and a wrong check digit both fail mod-97.
+    expect(isSheba("IR430120000000000000000002")).toBe(false);
+    expect(isSheba("IR440120000000000000000001")).toBe(false);
   });
 });

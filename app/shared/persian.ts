@@ -150,9 +150,20 @@ export function formatSheba(input: string): string {
   return `IR${groups.join(" ")}`;
 }
 
-/** Full Iranian Sheba (`IR` + 24 digits). */
+/**
+ * Full Iranian Sheba (`IR` + 24 digits) with a valid IBAN check digit
+ * (mod-97 === 1), so a one-digit typo is rejected instead of shown to members.
+ */
 export function isSheba(input: string): boolean {
-  return /^IR\d{24}$/.test(normalizeSheba(input));
+  const normalized = normalizeSheba(input);
+  if (!/^IR\d{24}$/.test(normalized)) return false;
+  // Move country + check digits to the end; I=18, R=27.
+  const rearranged = `${normalized.slice(4)}1827${normalized.slice(2, 4)}`;
+  let remainder = 0;
+  for (const ch of rearranged) {
+    remainder = (remainder * 10 + Number(ch)) % 97;
+  }
+  return remainder === 1;
 }
 
 const SORT_ORDER = [

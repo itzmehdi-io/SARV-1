@@ -10,6 +10,7 @@ import {
   WORK_DAYS,
 } from "./constants";
 import {
+  isCardNumber,
   isSheba,
   normalizeCardNumber,
   normalizeNationalId,
@@ -377,8 +378,8 @@ export const settingsSchema = z.object({
     z
       .string()
       .refine(
-        (value) => value === "" || /^\d{16}$/.test(value),
-        "شماره کارت باید ۱۶ رقم باشد",
+        (value) => value === "" || isCardNumber(value),
+        "شماره کارت معتبر نیست",
       ),
   ),
   paymentCardHolder: z
@@ -392,7 +393,7 @@ export const settingsSchema = z.object({
       .string()
       .refine(
         (value) => value === "" || isSheba(value),
-        "شماره شبا باید با IR و ۲۴ رقم وارد شود",
+        "شماره شبا معتبر نیست",
       ),
   ),
 });
