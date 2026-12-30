@@ -10,10 +10,31 @@ import {
   formatSheba,
   isSheba,
   normalizeCardNumber,
+  normalizeSheba,
   toPersianDigits,
 } from "~/shared/persian";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/components/ui/cn";
+import "./card-tilt.css";
+
+/** Existing card face wrapped in the 3D tilt + glare hover effect. */
+function TiltCardEffect({ children }: { children: ReactNode }) {
+  return (
+    <div className="sarv-tilt-stage">
+      {Array.from({ length: 9 }, (_, index) => (
+        <div
+          key={index}
+          aria-hidden
+          className={`sarv-tilt-tracker sarv-tilt-tr-${index + 1}`}
+        />
+      ))}
+      <div className="sarv-tilt-card">
+        {children}
+        <div aria-hidden className="sarv-tilt-glare" />
+      </div>
+    </div>
+  );
+}
 
 /** Repeating CSS texture laid over the face. */
 type Pattern = "rings" | "arc" | "diagonal" | "waves" | "orbs" | "grid" | "sparkle";
@@ -476,21 +497,32 @@ export function CardToCard({
   onCopy,
   className,
 }: CardToCardProps) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"card" | "sheba" | null>(null);
   const digits = normalizeCardNumber(number);
+  const shebaText = isSheba(sheba ?? "") ? formatSheba(sheba ?? "") : "";
 
   useEffect(() => {
     if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(false), 1600);
+    const timer = window.setTimeout(() => setCopied(null), 1600);
     return () => window.clearTimeout(timer);
   }, [copied]);
 
-  async function copy() {
+  async function copyCard() {
     if (digits.length !== 16) return;
     try {
       await navigator.clipboard.writeText(digits);
-      setCopied(true);
+      setCopied("card");
       onCopy?.(digits);
+    } catch {
+      // Clipboard can be blocked (insecure origin, iframe policy); the numbers stay selectable.
+    }
+  }
+
+  async function copySheba() {
+    if (!shebaText) return;
+    try {
+      await navigator.clipboard.writeText(normalizeSheba(sheba ?? ""));
+      setCopied("sheba");
     } catch {
       // Clipboard can be blocked (insecure origin, iframe policy); the numbers stay selectable.
     }
@@ -504,18 +536,35 @@ export function CardToCard({
         className,
       )}
     >
-      <BankCard number={digits} sheba={sheba} holder={holder} bank={bank} />
+      <TiltCardEffect>
+        <BankCard number={digits} sheba={sheba} holder={holder} bank={bank} />
+      </TiltCardEffect>
 
-      <Button
-        type="button"
-        variant="primary"
-        className="w-full"
-        onClick={() => void copy()}
-        disabled={digits.length !== 16}
-        icon={copied ? "check" : "clipboard"}
-      >
-        {copied ? "شماره‌ کارت کپی شد" : "کپی شماره‌ کارت"}
-      </Button>
+      <div className={cn("grid gap-2", shebaText && "grid-cols-2")}>
+        <Button
+          type="button"
+          variant="primary"
+          className="w-full min-w-0 px-2.5"
+          onClick={() => void copyCard()}
+          disabled={digits.length !== 16}
+          icon={copied === "card" ? "check" : "clipboard"}
+          aria-label="کپی شماره‌ی کارت"
+        >
+          {copied === "card" ? "کپی شد" : "کپی شماره کارت"}
+        </Button>
+        {shebaText ? (
+          <Button
+            type="button"
+            variant="secondary"
+            className="w-full min-w-0 px-2.5"
+            onClick={() => void copySheba()}
+            icon={copied === "sheba" ? "check" : "clipboard"}
+            aria-label="کپی شماره‌ی شبا"
+          >
+            {copied === "sheba" ? "کپی شد" : "کپی شماره شبا"}
+          </Button>
+        ) : null}
+      </div>
     </div>
   );
 }
