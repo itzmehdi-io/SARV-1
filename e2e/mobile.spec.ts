@@ -181,6 +181,24 @@ test.describe("mobile usability", () => {
       messageBox!.y + messageBox!.height - 1,
     );
     expect(actionBox!.width).toBeGreaterThan(200);
+
+    // The warning icon sits inline on the title line instead of reserving a
+    // separate column, so the message still reaches the alert's right edge.
+    const contentRight = await notice.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      const style = window.getComputedStyle(element);
+      return (
+        rect.right -
+        Number.parseFloat(style.borderRightWidth) -
+        Number.parseFloat(style.paddingRight)
+      );
+    });
+    expect(
+      Math.abs(messageBox!.x + messageBox!.width - contentRight),
+    ).toBeLessThanOrEqual(1);
+    const iconBox = await notice.locator("svg").first().boundingBox();
+    expect(iconBox).toBeTruthy();
+    expect(iconBox!.y).toBeLessThan(messageBox!.y);
     expect(errors).toEqual([]);
   });
 

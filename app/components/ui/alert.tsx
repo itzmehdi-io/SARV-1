@@ -62,13 +62,16 @@ export function Alert({
       )}
       role={tone === "error" ? "alert" : "status"}
     >
-      <Icon name={icons[tone]} className="mt-0.5 h-4 w-4 shrink-0" />
       <div className="min-w-0 flex-1">
+        <Icon
+          name={icons[tone]}
+          className="float-start me-1.5 mt-1 h-4 w-4"
+        />
         {title ? <p className="font-bold">{title}</p> : null}
         {children}
       </div>
       {action ? (
-        <div className="w-full ps-6 sm:w-auto sm:shrink-0 sm:self-center sm:ps-0">
+        <div className="w-full sm:w-auto sm:shrink-0 sm:self-center">
           {action}
         </div>
       ) : null}
