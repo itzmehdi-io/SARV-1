@@ -160,6 +160,24 @@ describe("Persian and Arabic digit normalization in schemas", () => {
       paymentSheba: "IR4301200000",
     });
     expect(invalidSheba.success).toBe(false);
+
+    // 16 digits but a bad Luhn check digit (one-digit typo / fake number).
+    for (const paymentCardNumber of [
+      "6104331234567891",
+      "6037000000000000",
+    ]) {
+      expect(
+        settingsSchema.safeParse({ ...base, paymentCardNumber }).success,
+      ).toBe(false);
+    }
+
+    // Full shape but a bad IBAN mod-97 check digit.
+    expect(
+      settingsSchema.safeParse({
+        ...base,
+        paymentSheba: "IR430120000000000000000002",
+      }).success,
+    ).toBe(false);
   });
 });
 
