@@ -116,6 +116,41 @@ describe("Persian and Arabic digit normalization in schemas", () => {
     });
     expect(settings.studentSessionDays).toBe(30);
     expect(settings.adminSessionHours).toBe(24);
+    expect(settings.paymentCardNumber).toBe("");
+    expect(settings.paymentCardHolder).toBe("");
+  });
+
+  it("normalizes and validates the payment card settings", () => {
+    const workHours = Object.fromEntries(
+      WORK_DAYS.map((day) => [
+        day.key,
+        { enabled: true, start: "08:00", end: "16:00" },
+      ]),
+    );
+    const base = {
+      campName: "کمپ سرو",
+      timezone: "Asia/Tehran",
+      grades: ["اول"],
+      requireAttendanceApproval: false,
+      studentSessionDays: "۳۰",
+      adminSessionHours: "۲۴",
+      workHours,
+      orgName: "سرو",
+      orgLogo: null,
+    };
+    const settings = settingsSchema.parse({
+      ...base,
+      paymentCardNumber: "۶۱۰۴ ۳۳۱۲ ۳۴۵۶ ۷۸۹۰",
+      paymentCardHolder: "  علی رضایی  ",
+    });
+    expect(settings.paymentCardNumber).toBe("6104331234567890");
+    expect(settings.paymentCardHolder).toBe("علی رضایی");
+
+    const invalid = settingsSchema.safeParse({
+      ...base,
+      paymentCardNumber: "610433123456789",
+    });
+    expect(invalid.success).toBe(false);
   });
 });
 

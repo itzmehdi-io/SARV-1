@@ -33,7 +33,13 @@ import { todayLocalDate } from "~/shared/date";
 import { campIntroSchema, settingsSchema } from "~/shared/schemas";
 import { TIMEZONE_OPTIONS, WORK_DAYS } from "~/shared/constants";
 import { SEAT_HALLS, isHallId, type HallId } from "~/shared/seat-layout";
-import { toPersianDigits } from "~/shared/persian";
+import {
+  bankLabel,
+  cardBank,
+  formatCardNumber,
+  normalizeCardNumber,
+  toPersianDigits,
+} from "~/shared/persian";
 import {
   ORG_LOGO_ACCEPTED_TYPES,
   ORG_LOGO_INPUT_MAX_BYTES,
@@ -73,6 +79,7 @@ import {
   cn,
 } from "~/components/ui";
 import { Icon } from "~/components/icons";
+import { BankCard } from "~/components/bank-card";
 import { TimeInput24 } from "~/components/time-input-24";
 
 const MOBILE_SECTIONS = [
@@ -80,6 +87,7 @@ const MOBILE_SECTIONS = [
   { id: "halls", label: "دسترسی سالن‌ها" },
   { id: "security", label: "امنیت و نشست‌ها" },
   { id: "public", label: "صفحه عمومی" },
+  { id: "payment", label: "پرداخت کارت" },
   { id: "hours", label: "ساعت کاری" },
   { id: "intro", label: "معرفی کمپ" },
   { id: "print", label: "چاپ و خروجی" },
@@ -482,6 +490,8 @@ export async function action({ request }: Route.ActionArgs) {
     showPublicSeats: String(form.get("showPublicSeats")) !== "false",
     orgName: form.get("orgName"),
     orgLogo,
+    paymentCardNumber: form.get("paymentCardNumber") ?? "",
+    paymentCardHolder: form.get("paymentCardHolder") ?? "",
   });
 
   if (!parsed.success) {
@@ -514,6 +524,96 @@ export async function action({ request }: Route.ActionArgs) {
 
 export function meta() {
   return [{ title: "تنظیمات | سرو" }];
+}
+
+/**
+ * Destination card for card-to-card renewals. The bank is detected from the
+ * first six digits and previewed with the same face members see.
+ */
+function PaymentCardFields({
+  defaultNumber,
+  defaultHolder,
+  numberError,
+  holderError,
+}: {
+  defaultNumber: string;
+  defaultHolder: string;
+  numberError?: string;
+  holderError?: string;
+}) {
+  const [number, setNumber] = useState(() => normalizeCardNumber(defaultNumber));
+  const [holder, setHolder] = useState(defaultHolder);
+  const bank = cardBank(number);
+
+  return (
+    <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
+      <div className="space-y-3.5">
+        <Field
+          label="شماره کارت"
+          htmlFor="paymentCardNumber"
+          error={numberError}
+          hint="شماره ۱۶ رقمی کارت مقصد؛ بانک از روی شش رقم اول تشخیص داده می‌شود."
+        >
+          <Input
+            id="paymentCardNumber"
+            name="paymentCardNumber"
+            value={formatCardNumber(number)}
+            onChange={(event) =>
+              setNumber(normalizeCardNumber(event.target.value))
+            }
+            invalid={Boolean(numberError)}
+            dir="ltr"
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="۶۰۳۷ ۹۹۱۱ ۲۲۳۳ ۴۴۵۵"
+            className="text-left tabular"
+          />
+        </Field>
+        <Field
+          label="نام صاحب حساب"
+          htmlFor="paymentCardHolder"
+          error={holderError}
+          hint="روی کارت و در صفحه تمدید عضویت نمایش داده می‌شود."
+        >
+          <Input
+            id="paymentCardHolder"
+            name="paymentCardHolder"
+            value={holder}
+            onChange={(event) => setHolder(event.target.value)}
+            invalid={Boolean(holderError)}
+            maxLength={120}
+            placeholder="مثلاً علی رضایی"
+          />
+        </Field>
+        {bank ? (
+          <p className="flex items-center gap-2 rounded-xl border border-cypress-200 bg-cypress-50 px-3 py-2 text-[0.6875rem] font-bold text-cypress-800">
+            <Icon name="check-circle" className="h-4 w-4 shrink-0" />
+            بانک تشخیص داده‌شده: {bankLabel(bank)}
+          </p>
+        ) : number.length >= 6 ? (
+          <p className="rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-2 text-[0.6875rem] leading-5 text-ink-600">
+            بانک این کارت شناسایی نشد؛ کارت با ظاهر پیش‌فرض نمایش داده می‌شود.
+          </p>
+        ) : (
+          <p className="rounded-xl border border-ink-200 bg-ink-50/60 px-3 py-2 text-[0.6875rem] leading-5 text-ink-600">
+            برای تشخیص بانک، شماره کارت را کامل وارد کنید.
+          </p>
+        )}
+      </div>
+      <div>
+        <p className="mb-2 text-[0.6875rem] font-bold text-ink-600">
+          پیش‌نمایش کارت در صفحه تمدید
+        </p>
+        {number.length === 16 ? (
+          <BankCard number={number} holder={holder} className="mx-auto max-w-sm" />
+        ) : (
+          <div className="flex h-40 items-center justify-center rounded-2xl border border-dashed border-ink-300 bg-ink-50 px-4 text-center text-[0.6875rem] text-ink-500">
+            پس از وارد کردن شماره ۱۶ رقمی کارت، پیش‌نمایش نمایش داده می‌شود.
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
 
 export default function AdminSettings({
@@ -1400,6 +1500,32 @@ export default function AdminSettings({
             </div>
           </Card>
           </div>
+        </div>
+
+        <div
+          data-mobile-section="payment"
+          className={cn(
+            "lg:contents",
+            mobileSection !== "payment" && "max-lg:hidden",
+          )}
+        >
+          <Card
+            id="settings-payment"
+            className="scroll-mt-24 overflow-hidden lg:col-span-2"
+            data-tour-id="settings-payment"
+          >
+            <CardHeader
+              title="پرداخت کارت به کارت"
+              description="اطلاعات کارت مقصد برای واریز شهریه در صفحه تمدید عضویت اعضا"
+              icon="card"
+            />
+            <PaymentCardFields
+              defaultNumber={settings.paymentCardNumber}
+              defaultHolder={settings.paymentCardHolder}
+              numberError={fieldErrors?.paymentCardNumber}
+              holderError={fieldErrors?.paymentCardHolder}
+            />
+          </Card>
         </div>
 
         <div

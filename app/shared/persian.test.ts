@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  bankLabel,
+  cardBank,
+  formatCardNumber,
+  isCardNumber,
+  normalizeCardNumber,
   normalizeName,
   normalizeNationalId,
   normalizeSearchText,
@@ -64,5 +69,33 @@ describe("searchLikePattern", () => {
 describe("normalizeNationalId", () => {
   it("accepts Persian digits, spaces and dashes", () => {
     expect(normalizeNationalId("۰۰۱۲-۳۴۵ ۶۷۸")).toBe("0012345678");
+  });
+});
+
+describe("bank card helpers", () => {
+  it("normalizes and formats card numbers", () => {
+    expect(normalizeCardNumber("۶۱۰۴-۳۳۱۲ ۳۴۵۶ ۷۸۹۰")).toBe("6104331234567890");
+    expect(normalizeCardNumber("6104331234567890123")).toBe("6104331234567890");
+    expect(formatCardNumber("6104331234567890")).toBe(
+      "۶۱۰۴ ۳۳۱۲ ۳۴۵۶ ۷۸۹۰",
+    );
+  });
+
+  it("detects the bank from the first six digits", () => {
+    expect(cardBank("6104331234567890")).toBe("ملت");
+    expect(cardBank("۶۱۰۴۳۳")).toBe("ملت");
+    expect(cardBank("603799")).toBe("ملی");
+    expect(cardBank("61043")).toBeNull();
+    expect(cardBank("1234561234567890")).toBeNull();
+    expect(bankLabel("ملت")).toBe("بانک ملت");
+    expect(bankLabel("پست بانک")).toBe("پست بانک");
+    expect(bankLabel("مؤسسه ملل")).toBe("مؤسسه ملل");
+  });
+
+  it("checks 16-digit Luhn validity", () => {
+    expect(isCardNumber("6104331234567890")).toBe(true);
+    expect(isCardNumber("۶۱۰۴ ۳۳۱۲ ۳۴۵۶ ۷۸۹۰")).toBe(true);
+    expect(isCardNumber("6104331234567891")).toBe(false);
+    expect(isCardNumber("610433")).toBe(false);
   });
 });

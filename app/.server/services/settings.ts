@@ -9,6 +9,7 @@ import {
 } from "~/shared/constants";
 import type { AppSettings, WorkHours } from "~/shared/types";
 import { isHallId, type HallId } from "~/shared/seat-layout";
+import { normalizeCardNumber } from "~/shared/persian";
 import { isClockTime, normalizeClockTime } from "~/shared/time";
 import {
   DEFAULT_CAMP_INTRO_BOXES,
@@ -164,6 +165,10 @@ export async function getSettings(force = false): Promise<AppSettings> {
     orgLogo: map.get("org_logo")?.trim() || null,
     campIntroBoxes: parseCampIntroBoxes(map.get("camp_intro_boxes")),
     campGallery: parseCampGallery(map.get("camp_gallery")),
+    paymentCardNumber: normalizeCardNumber(
+      map.get("payment_card_number") ?? "",
+    ),
+    paymentCardHolder: map.get("payment_card_holder")?.trim() ?? "",
   };
 
   // A read that started before a save must not repopulate the cache with
@@ -214,6 +219,8 @@ export async function saveSettings(
     ["show_public_seats", String(input.showPublicSeats)],
     ["org_name", input.orgName],
     ["org_logo", input.orgLogo ?? ""],
+    ["payment_card_number", input.paymentCardNumber],
+    ["payment_card_holder", input.paymentCardHolder],
   ];
   await env.DB.batch(
     rows.map(([key, value]) =>

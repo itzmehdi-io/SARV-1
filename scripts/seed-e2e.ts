@@ -99,6 +99,8 @@ const settings: Array<[string, string]> = [
   ["camp_name", "کمپ تست سرو"],
   ["timezone", "UTC"],
   ["org_name", "سازمان آزمون"],
+  ["payment_card_number", "6104331234567890"],
+  ["payment_card_holder", "سرو آزمون"],
   ["student_session_days", "7"],
   ["admin_session_hours", "24"],
   ["require_attendance_approval", "false"],

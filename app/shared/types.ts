@@ -66,6 +66,10 @@ export type AppSettings = {
   campIntroBoxes: CampIntroBox[];
   /** Editable slider images (16:9) for the camp introduction section. */
   campGallery: CampGalleryImage[];
+  /** Destination card for card-to-card renewals (16 digits, empty if unset). */
+  paymentCardNumber: string;
+  /** Account-holder name shown on the renewal card-to-card panel. */
+  paymentCardHolder: string;
 };
 
 export type StudentSessionUser = {

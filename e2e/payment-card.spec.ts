@@ -1,0 +1,48 @@
+import { expect, test } from "@playwright/test";
+import { loginAdmin, watchPageErrors } from "./helpers";
+
+/**
+ * Admin settings exposes the destination card for renewals and previews the
+ * detected bank. The seeded card is preserved after the save round-trip so
+ * later specs keep seeing the same seeded renewal card.
+ */
+test("admin settings saves the renewal card and detects its bank", async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await loginAdmin(page);
+  await page.goto("/admin/settings");
+
+  const form = page.locator("#settings-form");
+  const number = form.locator("#paymentCardNumber");
+  const holder = form.locator("#paymentCardHolder");
+  await expect(number).toHaveValue("۶۱۰۴ ۳۳۱۲ ۳۴۵۶ ۷۸۹۰");
+  await expect(holder).toHaveValue("سرو آزمون");
+  await expect(form.getByText("بانک تشخیص داده‌شده: بانک ملت")).toBeVisible();
+
+  // Typing a different BIN updates the detected bank live.
+  await number.fill("۶۰۳۷۹۹۱۲۳۴۵۶۷۸۹۳");
+  await expect(form.getByText("بانک تشخیص داده‌شده: بانک ملی")).toBeVisible();
+
+  const newHolder = "صاحب حساب آزمایشی";
+  await holder.fill(newHolder);
+  await form.getByRole("button", { name: "ذخیره تنظیمات" }).click();
+  await expect(page.getByText("تنظیمات با موفقیت ذخیره شد.")).toBeVisible();
+  await page.reload();
+  await expect(form.locator("#paymentCardNumber")).toHaveValue(
+    "۶۰۳۷ ۹۹۱۲ ۳۴۵۶ ۷۸۹۳",
+  );
+  await expect(form.locator("#paymentCardHolder")).toHaveValue(newHolder);
+
+  // Restore the seeded card for the rest of the suite.
+  await form.locator("#paymentCardNumber").fill("۶۱۰۴۳۳۱۲۳۴۵۶۷۸۹۰");
+  await form.locator("#paymentCardHolder").fill("سرو آزمون");
+  await form.getByRole("button", { name: "ذخیره تنظیمات" }).click();
+  await expect(page.getByText("تنظیمات با موفقیت ذخیره شد.")).toBeVisible();
+  await page.reload();
+  await expect(page.locator("#paymentCardNumber")).toHaveValue(
+    "۶۱۰۴ ۳۳۱۲ ۳۴۵۶ ۷۸۹۰",
+  );
+  await expect(page.locator("#paymentCardHolder")).toHaveValue("سرو آزمون");
+  expect(errors).toEqual([]);
+});

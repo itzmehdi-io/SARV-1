@@ -127,6 +127,35 @@ test("new registration enters a locked panel and unlocks only via membership app
   expect(errors).toEqual([]);
 });
 
+test("renewal shows the configured card-to-card bank card and keeps history at the bottom", async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await loginMember(page, seed.members.e);
+  await page.goto("/me/membership");
+
+  const card = page.getByRole("img", { name: /بانک ملت/ });
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("بانک ملت");
+  await expect(card).toContainText("سرو آزمون");
+  await expect(
+    page.getByRole("button", { name: "کپی شماره‌ی کارت" }),
+  ).toBeVisible();
+  // The vibefarsi holder-check note, expiry date and CVV2 stay hidden.
+  await expect(page.getByText(/قبل از تأیید انتقال/)).toHaveCount(0);
+  await expect(page.getByText(/تاریخ انقضا/)).toHaveCount(0);
+  await expect(page.getByText(/CVV2/i)).toHaveCount(0);
+
+  const formCard = page.locator("#membership-form-card");
+  const history = page.getByRole("heading", { name: "سوابق درخواست‌ها" });
+  await expect(formCard).toBeVisible();
+  await expect(history).toBeVisible();
+  const formBox = await formCard.boundingBox();
+  const historyBox = await history.boundingBox();
+  expect(historyBox!.y).toBeGreaterThanOrEqual(formBox!.y + formBox!.height);
+  expect(errors).toEqual([]);
+});
+
 test("expired membership shows the expired locked dashboard with a blurred shell", async ({
   page,
 }) => {
