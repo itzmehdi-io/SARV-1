@@ -127,6 +127,60 @@ test("new registration enters a locked panel and unlocks only via membership app
   expect(errors).toEqual([]);
 });
 
+test("renewal shows the configured card-to-card bank card and keeps history at the bottom", async ({
+  page,
+}) => {
+  const errors = watchPageErrors(page);
+  await loginMember(page, seed.members.e);
+  await page.goto("/me/membership");
+
+  const card = page.getByRole("img", { name: /بانک ملت/ });
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("بانک ملت");
+  await expect(card).toContainText("IR43 0120 0000 0000 0000 0000 01");
+  await expect(card).toContainText("سرو آزمون");
+  // Desktop renewal card keeps the bank preview and gains the 3D tilt effect.
+  const tiltStage = page.locator(".sarv-tilt-stage");
+  const tiltCard = tiltStage.locator(".sarv-tilt-card");
+  await expect(tiltStage).toBeVisible();
+  const transformBefore = await tiltCard.evaluate(
+    (el) => getComputedStyle(el).transform,
+  );
+  await tiltStage.locator(".sarv-tilt-tr-1").hover();
+  await expect
+    .poll(() => tiltCard.evaluate((el) => getComputedStyle(el).transform))
+    .not.toBe(transformBefore);
+  const copyCardButton = page.getByRole("button", { name: "کپی شماره‌ی کارت" });
+  const copyShebaButton = page.getByRole("button", { name: "کپی شماره‌ی شبا" });
+  await expect(copyCardButton).toBeVisible();
+  await expect(copyShebaButton).toBeVisible();
+  // The Sheba button copies the compact IR-prefixed account number.
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await copyShebaButton.click();
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe("IR430120000000000000000001");
+  // The vibefarsi holder-check note, expiry date and CVV2 stay hidden.
+  await expect(page.getByText(/قبل از تأیید انتقال/)).toHaveCount(0);
+  await expect(page.getByText(/تاریخ انقضا/)).toHaveCount(0);
+  await expect(page.getByText(/CVV2/i)).toHaveCount(0);
+
+  const formCard = page.locator("#membership-form-card");
+  const history = page.getByRole("heading", { name: "سوابق درخواست‌ها" });
+  await expect(formCard).toBeVisible();
+  await expect(history).toBeVisible();
+  // The card box sits above the seat-number field in the form column.
+  const seatInput = page.locator("#seatNo");
+  const cardBox = await card.boundingBox();
+  const seatBox = await seatInput.boundingBox();
+  expect(cardBox!.y).toBeLessThan(seatBox!.y);
+  expect(cardBox!.x).toBeGreaterThanOrEqual(seatBox!.x - 1);
+  const formBox = await formCard.boundingBox();
+  const historyBox = await history.boundingBox();
+  expect(historyBox!.y).toBeGreaterThanOrEqual(formBox!.y + formBox!.height);
+  expect(errors).toEqual([]);
+});
+
 test("expired membership shows the expired locked dashboard with a blurred shell", async ({
   page,
 }) => {

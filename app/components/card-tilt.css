@@ -1,0 +1,150 @@
+/*
+ * 3D hover tilt + moving glare effect adapted from UI HUB "odd-falcon-79"
+ * (https://com.salarnets.ir/component/card/odd-falcon-79).
+ * Applied over the existing bank card preview in the renewal panel.
+ */
+
+.sarv-tilt-stage {
+  position: relative;
+  width: 100%;
+  perspective: 1200px;
+}
+
+/* Invisible 3×3 tracking grid */
+.sarv-tilt-tracker {
+  position: absolute;
+  width: 33.33%;
+  height: 33.33%;
+  z-index: 10;
+}
+.sarv-tilt-tr-1 { top: 0; left: 0; }
+.sarv-tilt-tr-2 { top: 0; left: 33.33%; }
+.sarv-tilt-tr-3 { top: 0; left: 66.66%; }
+.sarv-tilt-tr-4 { top: 33.33%; left: 0; }
+.sarv-tilt-tr-5 { top: 33.33%; left: 33.33%; }
+.sarv-tilt-tr-6 { top: 33.33%; left: 66.66%; }
+.sarv-tilt-tr-7 { top: 66.66%; left: 0; }
+.sarv-tilt-tr-8 { top: 66.66%; left: 33.33%; }
+.sarv-tilt-tr-9 { top: 66.66%; left: 66.66%; }
+
+.sarv-tilt-card {
+  position: relative;
+  width: 100%;
+  border-radius: 3.7% / 5.9%;
+  transform-style: preserve-3d;
+  transition:
+    transform 0.4s cubic-bezier(0.25, 1, 0.5, 1),
+    filter 0.4s ease;
+  will-change: transform;
+}
+
+/* Glare overlay clipped to the rounded card */
+.sarv-tilt-glare {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 20;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.sarv-tilt-glare::after {
+  content: "";
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(
+    circle at center,
+    rgba(255, 255, 255, 0.22) 0%,
+    transparent 55%
+  );
+  transition: transform 0.4s ease;
+}
+
+/* 3D hover physics */
+.sarv-tilt-tr-1:hover ~ .sarv-tilt-card {
+  transform: rotateX(12deg) rotateY(-12deg);
+  filter: drop-shadow(10px 18px 14px rgba(0, 0, 0, 0.35));
+}
+.sarv-tilt-tr-2:hover ~ .sarv-tilt-card {
+  transform: rotateX(12deg) rotateY(0deg);
+  filter: drop-shadow(0 18px 14px rgba(0, 0, 0, 0.35));
+}
+.sarv-tilt-tr-3:hover ~ .sarv-tilt-card {
+  transform: rotateX(12deg) rotateY(12deg);
+  filter: drop-shadow(-10px 18px 14px rgba(0, 0, 0, 0.35));
+}
+.sarv-tilt-tr-4:hover ~ .sarv-tilt-card {
+  transform: rotateX(0deg) rotateY(-12deg);
+  filter: drop-shadow(10px 12px 14px rgba(0, 0, 0, 0.3));
+}
+.sarv-tilt-tr-5:hover ~ .sarv-tilt-card {
+  transform: rotateX(0deg) rotateY(0deg);
+  filter: drop-shadow(0 12px 14px rgba(0, 0, 0, 0.3));
+}
+.sarv-tilt-tr-6:hover ~ .sarv-tilt-card {
+  transform: rotateX(0deg) rotateY(12deg);
+  filter: drop-shadow(-10px 12px 14px rgba(0, 0, 0, 0.3));
+}
+.sarv-tilt-tr-7:hover ~ .sarv-tilt-card {
+  transform: rotateX(-12deg) rotateY(-12deg);
+  filter: drop-shadow(10px 6px 14px rgba(0, 0, 0, 0.3));
+}
+.sarv-tilt-tr-8:hover ~ .sarv-tilt-card {
+  transform: rotateX(-12deg) rotateY(0deg);
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.3));
+}
+.sarv-tilt-tr-9:hover ~ .sarv-tilt-card {
+  transform: rotateX(-12deg) rotateY(12deg);
+  filter: drop-shadow(-10px 6px 14px rgba(0, 0, 0, 0.3));
+}
+
+/* Glare movement */
+.sarv-tilt-tr-1:hover ~ .sarv-tilt-card .sarv-tilt-glare,
+.sarv-tilt-tr-3:hover ~ .sarv-tilt-card .sarv-tilt-glare,
+.sarv-tilt-tr-7:hover ~ .sarv-tilt-card .sarv-tilt-glare,
+.sarv-tilt-tr-9:hover ~ .sarv-tilt-card .sarv-tilt-glare {
+  opacity: 1;
+}
+.sarv-tilt-tr-2:hover ~ .sarv-tilt-card .sarv-tilt-glare,
+.sarv-tilt-tr-4:hover ~ .sarv-tilt-card .sarv-tilt-glare,
+.sarv-tilt-tr-6:hover ~ .sarv-tilt-card .sarv-tilt-glare,
+.sarv-tilt-tr-8:hover ~ .sarv-tilt-card .sarv-tilt-glare {
+  opacity: 0.6;
+}
+.sarv-tilt-tr-1:hover ~ .sarv-tilt-card .sarv-tilt-glare::after {
+  transform: translate(15%, 15%);
+}
+.sarv-tilt-tr-3:hover ~ .sarv-tilt-card .sarv-tilt-glare::after {
+  transform: translate(-15%, 15%);
+}
+.sarv-tilt-tr-7:hover ~ .sarv-tilt-card .sarv-tilt-glare::after {
+  transform: translate(15%, -15%);
+}
+.sarv-tilt-tr-9:hover ~ .sarv-tilt-card .sarv-tilt-glare::after {
+  transform: translate(-15%, -15%);
+}
+
+/* Reset when not hovered */
+.sarv-tilt-stage:not(:hover) .sarv-tilt-card {
+  transform: rotateX(0) rotateY(0);
+  filter: none;
+  transition:
+    transform 0.6s cubic-bezier(0.25, 1, 0.5, 1),
+    filter 0.6s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sarv-tilt-card,
+  .sarv-tilt-stage:not(:hover) .sarv-tilt-card,
+  .sarv-tilt-glare,
+  .sarv-tilt-glare::after {
+    transition: none;
+  }
+  .sarv-tilt-tracker {
+    pointer-events: none;
+  }
+}

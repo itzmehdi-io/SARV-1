@@ -9,7 +9,13 @@ import {
   TIMEZONE_OPTIONS,
   WORK_DAYS,
 } from "./constants";
-import { normalizeNationalId, toAsciiDigits } from "./persian";
+import {
+  isSheba,
+  normalizeCardNumber,
+  normalizeNationalId,
+  normalizeSheba,
+  toAsciiDigits,
+} from "./persian";
 import {
   CAMP_GALLERY_MAX_DATA_URL,
   CAMP_GALLERY_MAX_IMAGES,
@@ -365,6 +371,30 @@ export const settingsSchema = z.object({
     .min(1, "نام سازمان الزامی است")
     .max(120, "نام سازمان بیش از حد طولانی است"),
   orgLogo: z.string().max(2_000_000).nullable(),
+  paymentCardNumber: z.preprocess(
+    (value) =>
+      typeof value === "string" ? normalizeCardNumber(value) : "",
+    z
+      .string()
+      .refine(
+        (value) => value === "" || /^\d{16}$/.test(value),
+        "شماره کارت باید ۱۶ رقم باشد",
+      ),
+  ),
+  paymentCardHolder: z
+    .string()
+    .trim()
+    .max(120, "نام صاحب حساب بیش از حد طولانی است")
+    .default(""),
+  paymentSheba: z.preprocess(
+    (value) => (typeof value === "string" ? normalizeSheba(value) : ""),
+    z
+      .string()
+      .refine(
+        (value) => value === "" || isSheba(value),
+        "شماره شبا باید با IR و ۲۴ رقم وارد شود",
+      ),
+  ),
 });
 
 export const campIntroBoxSchema = z.object({

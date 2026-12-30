@@ -29,7 +29,7 @@ import { getStudentNotifications } from "~/.server/services/notifications";
 import { clientIp } from "~/.server/session";
 import { consumeRateLimit } from "~/.server/realtime/rate-limit";
 import { registrationRequestSchema } from "~/shared/schemas";
-import { toAsciiDigits, toPersianDigits } from "~/shared/persian";
+import { isSheba, toAsciiDigits, toPersianDigits } from "~/shared/persian";
 import { todayLocalDate, formatJalali } from "~/shared/date";
 import {
   membershipEndDateText,
@@ -65,6 +65,7 @@ import {
 } from "~/components/ui";
 import { DangerHoverButton } from "~/components/animations";
 import { AuthLayout } from "~/components/auth-layout";
+import { CardToCard } from "~/components/bank-card";
 import { Icon } from "~/components/icons";
 import { LogoutButton } from "~/components/logout-button";
 import { type SeatCell } from "~/components/seat-map";
@@ -109,6 +110,11 @@ export async function loader({ request }: Route.LoaderArgs) {
     today,
     timezone: settings.timezone,
     disabledHalls: settings.disabledSeatHalls,
+    paymentCardNumber: /^\d{16}$/.test(settings.paymentCardNumber)
+      ? settings.paymentCardNumber
+      : "",
+    paymentCardHolder: settings.paymentCardHolder,
+    paymentSheba: isSheba(settings.paymentSheba) ? settings.paymentSheba : "",
     welcome: new URL(request.url).searchParams.get("welcome") === "1",
     newPayment: new URL(request.url).searchParams.get("newPayment") === "1",
     reapply: new URL(request.url).searchParams.get("reapply") === "1",
@@ -250,6 +256,9 @@ export function MembershipPage({
     pending,
     today,
     disabledHalls,
+    paymentCardNumber,
+    paymentCardHolder,
+    paymentSheba,
     welcome,
     newPayment,
     reapply,
@@ -448,7 +457,7 @@ export function MembershipPage({
   // A rejected member sees the history first. The form shows only after they
   // explicitly ask for a new request, or when no request exists at all.
   const formVisible = !pending && (!standalone || reapply || !hasRejected);
-  const showingForm = formVisible && !pending && !submitted;
+  const hasPaymentCard = paymentCardNumber.length === 16;
 
   const seats = useMemo(() => {
     const map = new Map<number, SeatCell>();
@@ -931,6 +940,13 @@ export function MembershipPage({
                 </div>
 
                 <div className="space-y-4">
+                  {hasPaymentCard ? (
+                    <CardToCard
+                      number={paymentCardNumber}
+                      sheba={paymentSheba}
+                      holder={paymentCardHolder}
+                    />
+                  ) : null}
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
                     <Field
                       label="شماره صندلی"
@@ -1110,7 +1126,6 @@ export function MembershipPage({
                   >
                     ارسال درخواست برای بررسی
                   </Button>
-                  {requests.length > 0 ? historyCard : null}
                 </div>
               </div>
             </form>
@@ -1118,11 +1133,7 @@ export function MembershipPage({
         </div>
       ) : null}
 
-      {!showingForm && standalone && requests.length > 0 ? (
-        <div className="mb-4">{historyCard}</div>
-      ) : null}
-
-      {!showingForm && !standalone ? historyCard : null}
+      <div className="mt-4">{historyCard}</div>
 
       <ConfirmDialog
         open={cancelOpen}
