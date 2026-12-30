@@ -71,6 +71,22 @@ const seatNoField = digitNumber(
     .max(MAX_SEAT_NUMBER, "شماره صندلی نامعتبر است"),
 );
 
+/**
+ * Seat is optional when an admin creates/edits/imports a member: a blank
+ * value means "no seat yet", stored as seat_no = 0 (the same convention
+ * self-registration uses; the unique seat index ignores 0). A filled value
+ * must still be a valid seat number.
+ */
+const optionalSeatNoField = z.preprocess(
+  (value) =>
+    value === undefined ||
+    value === null ||
+    (typeof value === "string" && value.trim() === "")
+      ? 0
+      : value,
+  z.union([z.literal(0), seatNoField]),
+);
+
 const moneyNumber = (positiveMessage: string) =>
   z.preprocess(
     (value) => {
@@ -141,7 +157,7 @@ export const studentCreateSchema = z.object({
   phone: phoneField.transform((v) => (v ? v : null)),
   grade: optionalText(40).transform((v) => v ?? null),
   school: optionalText(120).transform((v) => v ?? null),
-  seatNo: seatNoField,
+  seatNo: optionalSeatNoField,
 });
 
 export const studentUpdateSchema = studentCreateSchema.omit({

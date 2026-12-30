@@ -189,11 +189,12 @@ export function parseStudentsXlsx(data: ArrayBuffer): ParsedStudentsFile {
     }
   }
 
+  // Seat column itself is optional too: members without a seat yet are
+  // imported seatless (blank cell or no seat column at all).
   const required: Array<keyof Omit<StudentImportRow, "rowNumber">> = [
     "nationalId",
     "firstName",
     "lastName",
-    "seatNo",
   ];
   for (const field of required) {
     if (!columnFor.has(field)) {
@@ -201,7 +202,6 @@ export function parseStudentsXlsx(data: ArrayBuffer): ParsedStudentsFile {
         nationalId: "کد ملی",
         firstName: "نام",
         lastName: "نام خانوادگی",
-        seatNo: "شماره صندلی",
       };
       throw new Error(`ستون «${labels[field]}» در فایل اکسل پیدا نشد.`);
     }
