@@ -15,10 +15,9 @@ import { cn } from "~/components/ui/cn";
 
 /** Repeating CSS texture laid over the face. */
 type Pattern = "rings" | "arc" | "diagonal" | "waves" | "orbs" | "grid" | "sparkle";
-/** Drawn motif taken from the bank's real card (mountain, swoosh, clouds…). */
+/** Drawn motif taken from the bank's real card (swoosh, clouds, swash…). */
 type Art =
   | "mellat"
-  | "damavand"
   | "clouds"
   | "map"
   | "chevron"
@@ -48,9 +47,9 @@ const g = (from: string, via: string, to: string) =>
 /**
  * One face per bank, keyed by the name `cardBank()` returns. Each one follows
  * the bank's real card colors and motif, drawn with CSS and inline SVG.
+ * Bank Melli uses its own uploaded artwork instead (see `BankMelliFace`).
  */
 export const BANK_CARD_STYLES: Record<string, BankCardStyle> = {
-  "ملی": { background: "linear-gradient(180deg, #2a64b8, #6ea8e0 48%, #c4def2 70%)", ink: "#ffffff", accent: "#0b2a6b", art: "damavand", lift: true },
   "ملت": { background: "linear-gradient(135deg, #efe1b0, #cfb67c 50%, #ebdaa6)", ink: "#1c1410", accent: "#c8102e", pattern: "sparkle", art: "mellat" },
   "تجارت": { background: "radial-gradient(120% 95% at 60% 40%, #4189d8, #1d5bb0 55%, #0e3a7d)", ink: "#ffffff", accent: "#ffffff" },
   "پاسارگاد": { background: "linear-gradient(135deg, #222, #0c0c0c 55%, #000)", ink: "#f3e2ad", accent: "#e2bf62", art: "wedge" },
@@ -123,24 +122,6 @@ function CardArt({ art }: { art: Art }) {
           <path d="M60 540C20 390 110 210 290 100 380 45 470 15 570 0h150C570 70 470 175 440 300c-24 100 6 180 56 240Z" fill="#c8102e" />
           <path d="M496 540c-50-60-80-140-56-240 16-64 46-118 86-162-24 96-20 250 76 402Z" fill="#8c0a1f" />
           <path d="M60 540C20 390 110 210 290 100" stroke="#fff" strokeOpacity=".25" strokeWidth="6" fill="none" />
-        </>,
-      );
-    case "damavand":
-      return svg(
-        <>
-          <defs>
-            <linearGradient id={`${id}r`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#7d93ad" />
-              <stop offset="1" stopColor="#3f5876" />
-            </linearGradient>
-            <linearGradient id={`${id}g`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#5f9c3a" />
-              <stop offset="1" stopColor="#1f5a22" />
-            </linearGradient>
-          </defs>
-          <path d="M0 390l170-70 160-120 90-52 50 22 90 70 140 60 156 46v194H0Z" fill={`url(#${id}r)`} />
-          <path d="M330 200l90-52 50 22 90 70-42-6-38 22-34-30-46 26-30-24-40 18Z" fill="#f5f9fd" />
-          <path d="M0 425c200-50 380-10 520-30s260-15 336-25v170H0Z" fill={`url(#${id}g)`} />
         </>,
       );
     case "clouds":
@@ -250,6 +231,76 @@ function cardGroups(digits: string, masked: boolean): string[] {
   return toPersianDigits(shown).match(/.{4}/g) ?? [];
 }
 
+/**
+ * Bank Melli face built from the uploaded card artwork (white header with the
+ * debit-card marks and emblem, Mount Damavand, two frosted bands). The artwork
+ * is 1571×1001; the number and holder are overlaid at the reference positions:
+ * four number groups across the upper band, holder right-aligned in the lower
+ * band. CVV2 and expiry are intentionally not rendered.
+ */
+const MELLI_NUMBER_X = [275.5, 614, 958.5, 1307];
+function BankMelliFace({
+  digits,
+  holder,
+  masked,
+}: {
+  digits: string;
+  holder?: string;
+  masked: boolean;
+}) {
+  // React ids can contain punctuation (`:r0:`, `«r0»`) that breaks CSS url(#…).
+  const clipId = `bank-melli-name-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const padded = digits.padEnd(16, "•");
+  const shown = masked
+    ? padded.slice(0, 6) + "••••••" + padded.slice(12)
+    : padded;
+  const groups = shown.match(/.{4}/g) ?? [];
+
+  return (
+    <>
+      <img
+        src="/brand/bank-melli-card.webp"
+        alt=""
+        aria-hidden
+        draggable={false}
+        className="absolute inset-0 size-full object-cover"
+      />
+      <svg
+        aria-hidden
+        viewBox="0 0 1571 1001"
+        preserveAspectRatio="none"
+        className="absolute inset-0 size-full"
+      >
+        <defs>
+          <clipPath id={clipId}>
+            <rect x="90" y="830" width="1410" height="124" />
+          </clipPath>
+        </defs>
+        <g fill="#050505" fontWeight="700" textAnchor="middle">
+          {groups.map((group, i) => (
+            <text key={i} x={MELLI_NUMBER_X[i]} y="694" fontSize="140">
+              {group}
+            </text>
+          ))}
+        </g>
+        {holder ? (
+          <text
+            x="1484"
+            y="917"
+            textAnchor="start"
+            fontSize="56"
+            fontWeight="700"
+            fill="#161616"
+            clipPath={`url(#${clipId})`}
+          >
+            {holder}
+          </text>
+        ) : null}
+      </svg>
+    </>
+  );
+}
+
 export interface BankCardProps {
   /** Card number, Persian or Latin digits, spaces allowed. The bank is read from the first six digits. */
   number: string;
@@ -275,6 +326,7 @@ export function BankCard({
 }: BankCardProps) {
   const digits = normalizeCardNumber(number);
   const name = bank ?? cardBank(digits);
+  const isMelli = name === "ملی";
   const look = bankCardStyle(name);
 
   return (
@@ -283,58 +335,69 @@ export function BankCard({
       role="img"
       aria-label={`${name ? bankLabel(name) : "کارت بانکی"}، شماره‌ی ${toPersianDigits(digits)}${holder ? `، به نام ${holder}` : ""}`}
       className={cn(
-        "@container relative isolate aspect-[1.586/1] w-full select-none overflow-hidden rounded-[3.7%/5.9%] shadow-lg",
+        "@container relative isolate w-full select-none overflow-hidden rounded-[3.7%/5.9%] shadow-lg",
+        isMelli ? "aspect-[1571/1001]" : "aspect-[1.586/1]",
         className,
       )}
-      style={{ background: look.background, color: look.ink }}
+      style={
+        isMelli ? undefined : { background: look.background, color: look.ink }
+      }
     >
-      {look.pattern ? (
-        <div
-          aria-hidden
-          className="absolute inset-0 -z-10"
-          style={{ background: PATTERNS[look.pattern] }}
-        />
-      ) : null}
-      {look.art ? <CardArt art={look.art} /> : null}
-      <div
-        aria-hidden
-        className="absolute inset-0 -z-10 bg-[linear-gradient(115deg,transparent_35%,rgb(255_255_255/0.16)_48%,transparent_60%)]"
-      />
-
-      <div
-        aria-hidden
-        className="absolute inset-0 flex flex-col px-[7cqw] pb-[6cqw] pt-[6.5cqw]"
-        style={
-          look.lift ? { textShadow: "0 1px 3px rgb(0 0 0 / 0.45)" } : undefined
-        }
-      >
-        <div
-          className="flex items-center gap-[2cqw] self-start text-[5.6cqw] font-bold leading-none"
-          style={{ color: look.accent, textShadow: "none" }}
-        >
-          {name ? bankLabel(name) : "کارت بانکی"}
-        </div>
-
-        <div className="mt-[5cqw] self-end">
-          <Chip />
-        </div>
-
-        <div className="mt-auto space-y-[2.2cqw]">
+      {isMelli ? (
+        <BankMelliFace digits={digits} holder={holder} masked={masked} />
+      ) : (
+        <>
+          {look.pattern ? (
+            <div
+              aria-hidden
+              className="absolute inset-0 -z-10"
+              style={{ background: PATTERNS[look.pattern] }}
+            />
+          ) : null}
+          {look.art ? <CardArt art={look.art} /> : null}
           <div
-            dir="ltr"
-            className="flex justify-between text-[7.2cqw] font-bold leading-none tabular-nums"
+            aria-hidden
+            className="absolute inset-0 -z-10 bg-[linear-gradient(115deg,transparent_35%,rgb(255_255_255/0.16)_48%,transparent_60%)]"
+          />
+
+          <div
+            aria-hidden
+            className="absolute inset-0 flex flex-col px-[7cqw] pb-[6cqw] pt-[6.5cqw]"
+            style={
+              look.lift
+                ? { textShadow: "0 1px 3px rgb(0 0 0 / 0.45)" }
+                : undefined
+            }
           >
-            {cardGroups(digits, masked).map((part, i) => (
-              <span key={i}>{part}</span>
-            ))}
+            <div
+              className="flex items-center gap-[2cqw] self-start text-[5.6cqw] font-bold leading-none"
+              style={{ color: look.accent, textShadow: "none" }}
+            >
+              {name ? bankLabel(name) : "کارت بانکی"}
+            </div>
+
+            <div className="mt-[5cqw] self-end">
+              <Chip />
+            </div>
+
+            <div className="mt-auto space-y-[2.2cqw]">
+              <div
+                dir="ltr"
+                className="flex justify-between text-[7.2cqw] font-bold leading-none tabular-nums"
+              >
+                {cardGroups(digits, masked).map((part, i) => (
+                  <span key={i}>{part}</span>
+                ))}
+              </div>
+              <div className="flex items-end justify-between gap-[3cqw] text-[3.8cqw] leading-tight">
+                <span className="min-w-0 truncate font-bold">
+                  {holder || " "}
+                </span>
+              </div>
+            </div>
           </div>
-          <div className="flex items-end justify-between gap-[3cqw] text-[3.8cqw] leading-tight">
-            <span className="min-w-0 truncate font-bold">
-              {holder || " "}
-            </span>
-          </div>
-        </div>
-      </div>
+        </>
+      )}
     </div>
   );
 }

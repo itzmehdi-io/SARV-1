@@ -24,8 +24,23 @@ test("admin settings saves the renewal card and detects its bank", async ({
   await number.fill("۶۰۳۷۹۹۱۲۳۴۵۶۷۸۹۳");
   await expect(form.getByText("بانک تشخیص داده‌شده: بانک ملی")).toBeVisible();
 
+  // Bank Melli uses the uploaded card artwork with the number overlaid.
+  const preview = form.getByRole("img", { name: /بانک ملی/ });
+  const artwork = preview.locator('img[src="/brand/bank-melli-card.webp"]');
+  await expect(artwork).toBeVisible();
+  await expect
+    .poll(() =>
+      artwork.evaluate(
+        (el) => (el as HTMLImageElement).complete && (el as HTMLImageElement).naturalWidth,
+      ),
+    )
+    .toBeGreaterThan(0);
+  await expect(preview.locator("svg")).toContainText("6037");
+  await expect(preview.locator("svg")).toContainText("9912");
+
   const newHolder = "صاحب حساب آزمایشی";
   await holder.fill(newHolder);
+  await expect(preview.locator("svg")).toContainText(newHolder);
   await form.getByRole("button", { name: "ذخیره تنظیمات" }).click();
   await expect(page.getByText("تنظیمات با موفقیت ذخیره شد.")).toBeVisible();
   await page.reload();
