@@ -8,6 +8,7 @@ import {
   registrationRequestSchema,
   settingsSchema,
   studentCreateSchema,
+  studentUpdateSchema,
   supportTicketCreateSchema,
 } from "./schemas";
 
@@ -70,6 +71,33 @@ describe("Persian and Arabic digit normalization in schemas", () => {
     expect(parsed.nationalId).toBe("0012345678");
     expect(parsed.phone).toBe("09123456789");
     expect(parsed.seatNo).toBe(158);
+  });
+
+  it("treats a blank seat as no seat yet on member creation and edit", () => {
+    const base = {
+      nationalId: "0012345678",
+      firstName: "علی",
+      lastName: "رضایی",
+      phone: "",
+      grade: "",
+      school: "",
+    };
+    expect(studentCreateSchema.parse({ ...base, seatNo: "" }).seatNo).toBe(0);
+    expect(studentCreateSchema.parse({ ...base }).seatNo).toBe(0);
+    expect(
+      studentUpdateSchema.parse({
+        firstName: base.firstName,
+        lastName: base.lastName,
+        phone: "",
+        grade: "",
+        school: "",
+        seatNo: "  ",
+      }).seatNo,
+    ).toBe(0);
+    // A filled seat must still be valid; explicit zero is not a seat.
+    expect(studentCreateSchema.safeParse({ ...base, seatNo: "0" }).success).toBe(false);
+    expect(studentCreateSchema.safeParse({ ...base, seatNo: "-3" }).success).toBe(false);
+    expect(studentCreateSchema.safeParse({ ...base, seatNo: "abc" }).success).toBe(false);
   });
 
   it("accepts Arabic-Indic digits for registration seat numbers", () => {

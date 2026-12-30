@@ -49,6 +49,37 @@ describe("parseStudentsXlsx", () => {
     });
   });
 
+  it("keeps rows with a blank seat cell (seatless members)", () => {
+    const parsed = parseStudentsXlsx(
+      template([
+        ["0012345678", "علی", "رضایی", "", "", "دبیرستان شهید دستغیب 1", ""],
+        ["0012345679", "مریم", "احمدی", "", "", "", 12],
+      ])
+        .slice()
+        .buffer as ArrayBuffer,
+    );
+    expect(parsed.rows).toHaveLength(2);
+    expect(parsed.rows[0].seatNo).toBe("");
+    expect(parsed.rows[1].seatNo).toBe("12");
+  });
+
+  it("accepts a file without a seat column at all", () => {
+    const bytes = buildXlsx([
+      {
+        name: "اعضا",
+        columns: [
+          { header: "کد ملی" },
+          { header: "نام" },
+          { header: "نام خانوادگی" },
+        ],
+        rows: [["0012345678", "علی", "رضایی"]],
+      },
+    ]);
+    const parsed = parseStudentsXlsx(bytes.slice().buffer as ArrayBuffer);
+    expect(parsed.rows).toHaveLength(1);
+    expect(parsed.rows[0].seatNo).toBe("");
+  });
+
   it("skips blank rows", () => {
     const parsed = parseStudentsXlsx(
       template([

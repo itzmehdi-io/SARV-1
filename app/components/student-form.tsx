@@ -158,7 +158,7 @@ export function StudentForm({
             <Field
               label="شماره صندلی"
               htmlFor="seatNo"
-              required
+              hint="اختیاری؛ خالی یعنی بدون صندلی"
               error={fieldErrors?.seatNo}
             >
               <NumericInput
@@ -167,7 +167,6 @@ export function StudentForm({
                 defaultValue={values.seatNo === "0" ? "" : values.seatNo}
                 placeholder="12"
                 invalid={Boolean(fieldErrors?.seatNo)}
-                required
               />
             </Field>
           </div>
