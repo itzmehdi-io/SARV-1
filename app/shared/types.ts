@@ -70,6 +70,8 @@ export type AppSettings = {
   paymentCardNumber: string;
   /** Account-holder name shown on the renewal card-to-card panel. */
   paymentCardHolder: string;
+  /** Sheba (IBAN) printed under the card number (IR + 24 digits, empty if unset). */
+  paymentSheba: string;
 };
 
 export type StudentSessionUser = {

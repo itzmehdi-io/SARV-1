@@ -118,6 +118,7 @@ describe("Persian and Arabic digit normalization in schemas", () => {
     expect(settings.adminSessionHours).toBe(24);
     expect(settings.paymentCardNumber).toBe("");
     expect(settings.paymentCardHolder).toBe("");
+    expect(settings.paymentSheba).toBe("");
   });
 
   it("normalizes and validates the payment card settings", () => {
@@ -142,15 +143,23 @@ describe("Persian and Arabic digit normalization in schemas", () => {
       ...base,
       paymentCardNumber: "۶۱۰۴ ۳۳۱۲ ۳۴۵۶ ۷۸۹۰",
       paymentCardHolder: "  علی رضایی  ",
+      paymentSheba: "ir43 0120 0000 0000 0000 0000 01",
     });
     expect(settings.paymentCardNumber).toBe("6104331234567890");
     expect(settings.paymentCardHolder).toBe("علی رضایی");
+    expect(settings.paymentSheba).toBe("IR430120000000000000000001");
 
     const invalid = settingsSchema.safeParse({
       ...base,
       paymentCardNumber: "610433123456789",
     });
     expect(invalid.success).toBe(false);
+
+    const invalidSheba = settingsSchema.safeParse({
+      ...base,
+      paymentSheba: "IR4301200000",
+    });
+    expect(invalidSheba.success).toBe(false);
   });
 });
 

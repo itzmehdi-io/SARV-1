@@ -37,7 +37,9 @@ import {
   bankLabel,
   cardBank,
   formatCardNumber,
+  formatSheba,
   normalizeCardNumber,
+  normalizeSheba,
   toPersianDigits,
 } from "~/shared/persian";
 import {
@@ -492,6 +494,7 @@ export async function action({ request }: Route.ActionArgs) {
     orgLogo,
     paymentCardNumber: form.get("paymentCardNumber") ?? "",
     paymentCardHolder: form.get("paymentCardHolder") ?? "",
+    paymentSheba: form.get("paymentSheba") ?? "",
   });
 
   if (!parsed.success) {
@@ -532,16 +535,21 @@ export function meta() {
  */
 function PaymentCardFields({
   defaultNumber,
+  defaultSheba,
   defaultHolder,
   numberError,
+  shebaError,
   holderError,
 }: {
   defaultNumber: string;
+  defaultSheba: string;
   defaultHolder: string;
   numberError?: string;
+  shebaError?: string;
   holderError?: string;
 }) {
   const [number, setNumber] = useState(() => normalizeCardNumber(defaultNumber));
+  const [sheba, setSheba] = useState(() => normalizeSheba(defaultSheba));
   const [holder, setHolder] = useState(defaultHolder);
   const bank = cardBank(number);
 
@@ -552,7 +560,7 @@ function PaymentCardFields({
           label="شماره کارت"
           htmlFor="paymentCardNumber"
           error={numberError}
-          hint="شماره ۱۶ رقمی کارت مقصد؛ بانک از روی شش رقم اول تشخیص داده می‌شود."
+          hint=""
         >
           <Input
             id="paymentCardNumber"
@@ -570,10 +578,31 @@ function PaymentCardFields({
           />
         </Field>
         <Field
+          label="شماره شبا"
+          htmlFor="paymentSheba"
+          error={shebaError}
+          hint=""
+        >
+          <Input
+            id="paymentSheba"
+            name="paymentSheba"
+            value={formatSheba(sheba)}
+            onChange={(event) =>
+              setSheba(normalizeSheba(event.target.value))
+            }
+            invalid={Boolean(shebaError)}
+            dir="ltr"
+            inputMode="text"
+            autoComplete="off"
+            placeholder="IR12 0120 0000 0000 1234 5678 90"
+            className="text-left tabular tracking-wide"
+          />
+        </Field>
+        <Field
           label="نام صاحب حساب"
           htmlFor="paymentCardHolder"
           error={holderError}
-          hint="روی کارت و در صفحه تمدید عضویت نمایش داده می‌شود."
+          hint=""
         >
           <Input
             id="paymentCardHolder"
@@ -605,7 +634,12 @@ function PaymentCardFields({
           پیش‌نمایش کارت در صفحه تمدید
         </p>
         {number.length === 16 ? (
-          <BankCard number={number} holder={holder} className="mx-auto max-w-sm" />
+          <BankCard
+            number={number}
+            sheba={sheba}
+            holder={holder}
+            className="mx-auto max-w-sm"
+          />
         ) : (
           <div className="flex h-40 items-center justify-center rounded-2xl border border-dashed border-ink-300 bg-ink-50 px-4 text-center text-[0.6875rem] text-ink-500">
             پس از وارد کردن شماره ۱۶ رقمی کارت، پیش‌نمایش نمایش داده می‌شود.
@@ -1521,8 +1555,10 @@ export default function AdminSettings({
             />
             <PaymentCardFields
               defaultNumber={settings.paymentCardNumber}
+              defaultSheba={settings.paymentSheba}
               defaultHolder={settings.paymentCardHolder}
               numberError={fieldErrors?.paymentCardNumber}
+              shebaError={fieldErrors?.paymentSheba}
               holderError={fieldErrors?.paymentCardHolder}
             />
           </Card>

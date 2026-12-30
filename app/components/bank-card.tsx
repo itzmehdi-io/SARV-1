@@ -7,6 +7,8 @@ import {
 import {
   bankLabel,
   cardBank,
+  formatSheba,
+  isSheba,
   normalizeCardNumber,
   toPersianDigits,
 } from "~/shared/persian";
@@ -242,29 +244,43 @@ const MELLI_NUMBER_X = [275.5, 614, 958.5, 1307];
 function BankMelliFace({
   digits,
   holder,
+  sheba,
   masked,
 }: {
   digits: string;
   holder?: string;
+  sheba?: string;
   masked: boolean;
 }) {
   // React ids can contain punctuation (`:r0:`, `«r0»`) that breaks CSS url(#…).
   const clipId = `bank-melli-name-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  // Reveal the face only once its artwork is decoded so the overlay never
+  // flashes on top of an empty card.
+  const [ready, setReady] = useState(false);
   const padded = digits.padEnd(16, "•");
   const shown = masked
     ? padded.slice(0, 6) + "••••••" + padded.slice(12)
     : padded;
   const groups = shown.match(/.{4}/g) ?? [];
+  const shebaText = isSheba(sheba ?? "") ? formatSheba(sheba ?? "") : "";
 
   return (
     <>
       <img
+        ref={(el) => {
+          if (el?.complete && el.naturalWidth > 0) setReady(true);
+        }}
         src="/brand/bank-melli-card.webp"
         alt=""
         aria-hidden
         draggable={false}
-        className="absolute inset-0 size-full object-cover"
+        onLoad={() => setReady(true)}
+        className={cn(
+          "absolute inset-0 size-full object-cover",
+          ready ? "opacity-100" : "opacity-0",
+        )}
       />
+      {ready ? (
       <svg
         aria-hidden
         viewBox="0 0 1571 1001"
@@ -273,7 +289,7 @@ function BankMelliFace({
       >
         <defs>
           <clipPath id={clipId}>
-            <rect x="90" y="830" width="1410" height="124" />
+            <rect x="90" y="838" width="1410" height="86" />
           </clipPath>
         </defs>
         <g fill="#050505" fontWeight="700" textAnchor="middle">
@@ -283,10 +299,24 @@ function BankMelliFace({
             </text>
           ))}
         </g>
+        {shebaText ? (
+          <text
+            x="126"
+            y="780"
+            textAnchor="start"
+            fontSize="46"
+            fontWeight="600"
+            fill="#161616"
+            letterSpacing="1"
+            style={{ direction: "ltr" }}
+          >
+            {shebaText}
+          </text>
+        ) : null}
         {holder ? (
           <text
-            x="1484"
-            y="917"
+            x="1456"
+            y="888"
             textAnchor="start"
             fontSize="56"
             fontWeight="700"
@@ -297,6 +327,7 @@ function BankMelliFace({
           </text>
         ) : null}
       </svg>
+      ) : null}
     </>
   );
 }
@@ -306,6 +337,8 @@ export interface BankCardProps {
   number: string;
   /** Name printed on the card. */
   holder?: string;
+  /** Sheba (IBAN) printed under the card number when it is complete. */
+  sheba?: string;
   /** Force a bank by name («ملت», «سامان», …) instead of detecting it. */
   bank?: string;
   /** Hide the middle six digits. */
@@ -320,6 +353,7 @@ export interface BankCardProps {
 export function BankCard({
   number,
   holder,
+  sheba,
   bank,
   masked = false,
   className,
@@ -328,12 +362,13 @@ export function BankCard({
   const name = bank ?? cardBank(digits);
   const isMelli = name === "ملی";
   const look = bankCardStyle(name);
+  const shebaText = isSheba(sheba ?? "") ? formatSheba(sheba ?? "") : "";
 
   return (
     <div
       dir="rtl"
       role="img"
-      aria-label={`${name ? bankLabel(name) : "کارت بانکی"}، شماره‌ی ${toPersianDigits(digits)}${holder ? `، به نام ${holder}` : ""}`}
+      aria-label={`${name ? bankLabel(name) : "کارت بانکی"}، شماره‌ی ${toPersianDigits(digits)}${shebaText ? `، شبا ${shebaText}` : ""}${holder ? `، به نام ${holder}` : ""}`}
       className={cn(
         "@container relative isolate w-full select-none overflow-hidden rounded-[3.7%/5.9%] shadow-lg",
         isMelli ? "aspect-[1571/1001]" : "aspect-[1.586/1]",
@@ -344,7 +379,12 @@ export function BankCard({
       }
     >
       {isMelli ? (
-        <BankMelliFace digits={digits} holder={holder} masked={masked} />
+        <BankMelliFace
+          digits={digits}
+          holder={holder}
+          sheba={sheba}
+          masked={masked}
+        />
       ) : (
         <>
           {look.pattern ? (
@@ -389,6 +429,14 @@ export function BankCard({
                   <span key={i}>{part}</span>
                 ))}
               </div>
+              {shebaText ? (
+                <div
+                  dir="ltr"
+                  className="truncate text-left text-[3.1cqw] font-semibold leading-none tracking-wide opacity-90"
+                >
+                  {shebaText}
+                </div>
+              ) : null}
               <div className="flex items-end justify-between gap-[3cqw] text-[3.8cqw] leading-tight">
                 <span className="min-w-0 truncate font-bold">
                   {holder || " "}
@@ -407,6 +455,8 @@ export interface CardToCardProps {
   number: string;
   /** Name printed on the card. */
   holder?: string;
+  /** Sheba (IBAN) printed under the card number when it is complete. */
+  sheba?: string;
   /** Force a bank by name instead of detecting it. */
   bank?: string;
   /** Called after the card number is copied. */
@@ -421,6 +471,7 @@ export interface CardToCardProps {
 export function CardToCard({
   number,
   holder,
+  sheba,
   bank,
   onCopy,
   className,
@@ -453,7 +504,7 @@ export function CardToCard({
         className,
       )}
     >
-      <BankCard number={digits} holder={holder} bank={bank} />
+      <BankCard number={digits} sheba={sheba} holder={holder} bank={bank} />
 
       <Button
         type="button"
@@ -463,7 +514,7 @@ export function CardToCard({
         disabled={digits.length !== 16}
         icon={copied ? "check" : "clipboard"}
       >
-        {copied ? "شماره‌ی کارت کپی شد" : "کپی شماره‌ی کارت"}
+        {copied ? "شماره‌ کارت کپی شد" : "کپی شماره‌ کارت"}
       </Button>
     </div>
   );

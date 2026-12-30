@@ -9,7 +9,10 @@ import {
 } from "~/shared/constants";
 import type { AppSettings, WorkHours } from "~/shared/types";
 import { isHallId, type HallId } from "~/shared/seat-layout";
-import { normalizeCardNumber } from "~/shared/persian";
+import {
+  normalizeCardNumber,
+  normalizeSheba,
+} from "~/shared/persian";
 import { isClockTime, normalizeClockTime } from "~/shared/time";
 import {
   DEFAULT_CAMP_INTRO_BOXES,
@@ -169,6 +172,7 @@ export async function getSettings(force = false): Promise<AppSettings> {
       map.get("payment_card_number") ?? "",
     ),
     paymentCardHolder: map.get("payment_card_holder")?.trim() ?? "",
+    paymentSheba: normalizeSheba(map.get("payment_sheba") ?? ""),
   };
 
   // A read that started before a save must not repopulate the cache with
@@ -221,6 +225,7 @@ export async function saveSettings(
     ["org_logo", input.orgLogo ?? ""],
     ["payment_card_number", input.paymentCardNumber],
     ["payment_card_holder", input.paymentCardHolder],
+    ["payment_sheba", input.paymentSheba],
   ];
   await env.DB.batch(
     rows.map(([key, value]) =>

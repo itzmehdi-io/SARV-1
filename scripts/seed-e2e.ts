@@ -101,6 +101,7 @@ const settings: Array<[string, string]> = [
   ["org_name", "سازمان آزمون"],
   ["payment_card_number", "6104331234567890"],
   ["payment_card_holder", "سرو آزمون"],
+  ["payment_sheba", "IR430120000000000000000001"],
   ["student_session_days", "7"],
   ["admin_session_hours", "24"],
   ["require_attendance_approval", "false"],

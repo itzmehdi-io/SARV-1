@@ -113,6 +113,48 @@ export function isCardNumber(input: string): boolean {
   return sum % 10 === 0;
 }
 
+/* ---------- sheba (IBAN) ---------- */
+
+/**
+ * Iranian Sheba: `IR` + 24 digits at most. Accepts Persian/Arabic digits,
+ * lowercase/uppercase IR, spaces and dashes; a bare digit string gets `IR`.
+ */
+export function normalizeSheba(input: string): string {
+  const cleaned = toAsciiDigits(input)
+    .toUpperCase()
+    .replace(/[^0-9A-Z]/g, "");
+  if (!cleaned) return "";
+  const hasPrefix = cleaned.startsWith("IR");
+  const digits = (hasPrefix ? cleaned.slice(2) : cleaned)
+    .replace(/\D/g, "")
+    .slice(0, 24);
+  if (hasPrefix && !digits) return "IR";
+  return digits ? `IR${digits}` : "";
+}
+
+/** «IR12 0120 0000 0000 1234 5678 90» — grouped while typing, too. */
+export function formatSheba(input: string): string {
+  const normalized = normalizeSheba(input);
+  if (!normalized) return "";
+  const digits = normalized.slice(2);
+  if (!digits) return "IR";
+  const groups = [
+    digits.slice(0, 2),
+    digits.slice(2, 6),
+    digits.slice(6, 10),
+    digits.slice(10, 14),
+    digits.slice(14, 18),
+    digits.slice(18, 22),
+    digits.slice(22, 24),
+  ].filter(Boolean);
+  return `IR${groups.join(" ")}`;
+}
+
+/** Full Iranian Sheba (`IR` + 24 digits). */
+export function isSheba(input: string): boolean {
+  return /^IR\d{24}$/.test(normalizeSheba(input));
+}
+
 const SORT_ORDER = [
   "آ",
   "ا",

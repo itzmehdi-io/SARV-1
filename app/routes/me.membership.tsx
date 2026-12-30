@@ -29,7 +29,7 @@ import { getStudentNotifications } from "~/.server/services/notifications";
 import { clientIp } from "~/.server/session";
 import { consumeRateLimit } from "~/.server/realtime/rate-limit";
 import { registrationRequestSchema } from "~/shared/schemas";
-import { toAsciiDigits, toPersianDigits } from "~/shared/persian";
+import { isSheba, toAsciiDigits, toPersianDigits } from "~/shared/persian";
 import { todayLocalDate, formatJalali } from "~/shared/date";
 import {
   membershipEndDateText,
@@ -114,6 +114,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       ? settings.paymentCardNumber
       : "",
     paymentCardHolder: settings.paymentCardHolder,
+    paymentSheba: isSheba(settings.paymentSheba) ? settings.paymentSheba : "",
     welcome: new URL(request.url).searchParams.get("welcome") === "1",
     newPayment: new URL(request.url).searchParams.get("newPayment") === "1",
     reapply: new URL(request.url).searchParams.get("reapply") === "1",
@@ -257,6 +258,7 @@ export function MembershipPage({
     disabledHalls,
     paymentCardNumber,
     paymentCardHolder,
+    paymentSheba,
     welcome,
     newPayment,
     reapply,
@@ -895,14 +897,6 @@ export function MembershipPage({
         </Card>
       ) : formVisible ? (
         <div className="mb-4 space-y-4">
-          {hasPaymentCard ? (
-            <div className="flex justify-center">
-              <CardToCard
-                number={paymentCardNumber}
-                holder={paymentCardHolder}
-              />
-            </div>
-          ) : null}
           <Card
             id="membership-form-card"
             className="overflow-hidden"
@@ -946,6 +940,13 @@ export function MembershipPage({
                 </div>
 
                 <div className="space-y-4">
+                  {hasPaymentCard ? (
+                    <CardToCard
+                      number={paymentCardNumber}
+                      sheba={paymentSheba}
+                      holder={paymentCardHolder}
+                    />
+                  ) : null}
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
                     <Field
                       label="شماره صندلی"

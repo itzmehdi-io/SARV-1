@@ -137,6 +137,7 @@ test("renewal shows the configured card-to-card bank card and keeps history at t
   const card = page.getByRole("img", { name: /بانک ملت/ });
   await expect(card).toBeVisible();
   await expect(card).toContainText("بانک ملت");
+  await expect(card).toContainText("IR43 0120 0000 0000 0000 0000 01");
   await expect(card).toContainText("سرو آزمون");
   await expect(
     page.getByRole("button", { name: "کپی شماره‌ی کارت" }),
@@ -150,6 +151,12 @@ test("renewal shows the configured card-to-card bank card and keeps history at t
   const history = page.getByRole("heading", { name: "سوابق درخواست‌ها" });
   await expect(formCard).toBeVisible();
   await expect(history).toBeVisible();
+  // The card box sits above the seat-number field in the form column.
+  const seatInput = page.locator("#seatNo");
+  const cardBox = await card.boundingBox();
+  const seatBox = await seatInput.boundingBox();
+  expect(cardBox!.y).toBeLessThan(seatBox!.y);
+  expect(cardBox!.x).toBeGreaterThanOrEqual(seatBox!.x - 1);
   const formBox = await formCard.boundingBox();
   const historyBox = await history.boundingBox();
   expect(historyBox!.y).toBeGreaterThanOrEqual(formBox!.y + formBox!.height);
