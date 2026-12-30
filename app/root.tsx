@@ -109,7 +109,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     return <NotFoundPage />;
   }
 
-  let title = "خطایی رخ داد";
+  let title = "مشکلی پیش آمد";
   let message = "مشکلی در بارگذاری صفحه پیش آمد. لطفاً دوباره تلاش کنید.";
   let status = 500;
 
@@ -127,25 +127,10 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-ink-100 px-4">
       <div className="w-full max-w-md rounded-2xl border border-ink-200 bg-card p-8 text-center shadow-card">
-        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-warning-100 text-warning-700">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="h-6 w-6"
-            aria-hidden="true"
-          >
-            <path d="M12 4.5 21 20H3L12 4.5z" />
-            <path d="M12 10v4.5M12 17.2v.1" />
-          </svg>
-        </div>
-        <p className="mt-3 text-5xl font-black leading-none tracking-tight text-ink-900">
+        <p className="text-7xl font-black leading-none tracking-tight text-ink-900 sm:text-8xl">
           {toPersianDigits(String(status))}
         </p>
-        <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-ink-900">
+        <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-ink-900">
           {title}
         </h1>
         <p className="mt-3 text-sm leading-7 text-ink-500">{message}</p>

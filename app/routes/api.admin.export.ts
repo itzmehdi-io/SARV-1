@@ -19,6 +19,13 @@ import {
   resolveWeeklyReportRange,
   todayLocalDate,
 } from "~/shared/date";
+import {
+  WEEKLY_CELL_KEYS,
+  WEEKLY_CELL_LABELS,
+  WEEKLY_PRIMARY_CELL_KEYS,
+  WEEKLY_PRIMARY_CELL_LABELS,
+  weeklyGridHasSecondSession,
+} from "~/shared/weekly-attendance";
 
 export async function loader({ request }: { request: Request }) {
   await requireApiAdmin(request);
@@ -140,6 +147,13 @@ export async function loader({ request }: { request: Request }) {
     filename = `payments-${from}_${to}.xlsx`;
   } else if (tab === "weekly") {
     const grid = await getWeeklyAttendanceGrid(from, to);
+    const hasSecondSession = weeklyGridHasSecondSession(grid.rows);
+    const weeklyCellKeys = hasSecondSession
+      ? WEEKLY_CELL_KEYS
+      : WEEKLY_PRIMARY_CELL_KEYS;
+    const weeklyCellLabels = hasSecondSession
+      ? WEEKLY_CELL_LABELS
+      : WEEKLY_PRIMARY_CELL_LABELS;
     const dayHeader = (date: string) =>
       `${PERSIAN_WEEKDAYS[persianWeekdayIndex(date)]} | ${formatJalali(date, "numeric")}`;
     sheet = {
@@ -152,7 +166,7 @@ export async function loader({ request }: { request: Request }) {
         { header: "نام خانوادگی", width: 20 },
         { header: "شماره صندلی", width: 12 },
         ...grid.dates.flatMap((date) =>
-          ["ورود ۱", "خروج ۱", "ورود ۲", "خروج ۲"].map((label) => ({
+          weeklyCellLabels.map((label) => ({
             header: `${dayHeader(date)} - ${label}`,
             width: 14,
           })),
@@ -165,9 +179,7 @@ export async function loader({ request }: { request: Request }) {
         row.seatNo,
         ...grid.dates.flatMap((date) => {
           const day = row.days[date];
-          return (["entry1", "exit1", "entry2", "exit2"] as const).map(
-            (key) => (day?.[key] ? stamp(day[key]) : ""),
-          );
+          return weeklyCellKeys.map((key) => (day?.[key] ? stamp(day[key]) : ""));
         }),
       ]),
     };

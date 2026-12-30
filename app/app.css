@@ -1248,24 +1248,26 @@
   }
 }
 
-/* Fluid header controls: on phones the buttons scale with the viewport
-   instead of staying at a fixed 44px, so the bar and the dropdown it opens
-   stay compact on narrow screens and grow smoothly on larger ones. */
+/* Fluid header controls: honour the 44px minimum touch target on phones while
+   still growing slightly on wider viewports. Icons stay at least 20px so they
+   remain legible for users who need larger controls. */
 @media (max-width: 639px) {
   .mobile-control {
-    width: clamp(2.25rem, 10vw, 2.75rem);
-    height: clamp(2.25rem, 10vw, 2.75rem);
-    min-height: 0;
+    width: clamp(2.75rem, 11vw, 3rem);
+    height: clamp(2.75rem, 11vw, 3rem);
+    min-width: 2.75rem;
+    min-height: 2.75rem;
   }
 
   .mobile-control-h {
-    height: clamp(2.25rem, 10vw, 2.75rem);
-    min-height: 0;
+    height: clamp(2.75rem, 11vw, 3rem);
+    min-height: 2.75rem;
   }
 
   .mobile-control-icon {
-    width: clamp(0.875rem, 4vw, 1rem);
-    height: clamp(0.875rem, 4vw, 1rem);
+    width: clamp(1.25rem, 5vw, 1.5rem);
+    height: clamp(1.25rem, 5vw, 1.5rem);
+    flex-shrink: 0;
   }
 }
 

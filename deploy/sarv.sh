@@ -900,7 +900,7 @@ cmd_uninstall() {
         || warn "could not delete the certificate for $domain via certbot"
     fi
     # Whatever certbot left behind (or all of it, without certbot).
-    rm -rf "$CERT_DIR/$domain" \
+    rm -rf "${CERT_DIR:?}/$domain" \
            "$(dirname "$CERT_DIR")/archive/$domain" \
            "$(dirname "$CERT_DIR")/renewal/$domain.conf"
     log "certificate for $domain removed"
