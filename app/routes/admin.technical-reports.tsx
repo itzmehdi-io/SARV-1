@@ -120,10 +120,7 @@ export default function AdminTechnicalReports({
   const { reports, counts } = loaderData;
   return (
     <div>
-      <PageHeader
-        title="گزارش‌های فنی"
-        description="پیام‌های ارسالی کاربران از بخش «گزارش مشکل» — برای مدیر اصلی و توسعه‌دهنده"
-      />
+      <PageHeader title="گزارش‌های فنی" />
       <TechnicalReportsDesk reports={reports} counts={counts} />
     </div>
   );

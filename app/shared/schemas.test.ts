@@ -4,6 +4,7 @@ import {
   adminCreateSchema,
   attendanceCreateSchema,
   attendanceUpdateSchema,
+  loginSchema,
   punchSchema,
   registrationRequestSchema,
   settingsSchema,
@@ -206,6 +207,17 @@ describe("Persian and Arabic digit normalization in schemas", () => {
         paymentSheba: "IR430120000000000000000002",
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("login remember-me flag", () => {
+  it("accepts an optional boolean remember flag", () => {
+    const base = { username: "admin", password: "secret" };
+    expect(loginSchema.parse(base).remember).toBeUndefined();
+    expect(loginSchema.parse({ ...base, remember: true }).remember).toBe(true);
+    expect(loginSchema.parse({ ...base, remember: false }).remember).toBe(
+      false,
+    );
   });
 });
 

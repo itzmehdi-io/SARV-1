@@ -29,11 +29,22 @@ export function readCookie(request: Request, name: string): string | null {
 
 export function serializeSessionCookie(
   token: string | null,
-  maxAgeSeconds: number,
+  maxAgeSeconds: number | null,
   secure: boolean,
 ): string {
-  const base = `${SESSION_COOKIE}=${token ?? ""}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? maxAgeSeconds : 0}`;
-  return secure ? `${base}; Secure` : base;
+  const parts = [
+    `${SESSION_COOKIE}=${token ?? ""}`,
+    "Path=/",
+    "HttpOnly",
+    "SameSite=Lax",
+  ];
+  if (!token) {
+    parts.push("Max-Age=0");
+  } else if (maxAgeSeconds !== null) {
+    parts.push(`Max-Age=${maxAgeSeconds}`);
+  }
+  if (secure) parts.push("Secure");
+  return parts.join("; ");
 }
 
 export function isSecureRequest(request: Request): boolean {
@@ -52,6 +63,7 @@ export async function createSession(
   role: "student" | "admin",
   subjectId: string,
   request: Request,
+  remember = true,
 ): Promise<{ token: string; maxAge: number; cookie: string }> {
   const settings = await getSettings();
   const maxAge =
@@ -85,7 +97,13 @@ export async function createSession(
   return {
     token,
     maxAge,
-    cookie: serializeSessionCookie(token, maxAge, isSecureRequest(request)),
+    // Unchecked "remember me" keeps the browser-session cookie (no Max-Age)
+    // while the server-side session still expires at the configured limit.
+    cookie: serializeSessionCookie(
+      token,
+      remember ? maxAge : null,
+      isSecureRequest(request),
+    ),
   };
 }
 

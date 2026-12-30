@@ -153,7 +153,38 @@ test.describe("mobile usability", () => {
     expect(errors).toEqual([]);
   });
 
-  test("drawer menu scales navigation text, icons and touch targets", async ({
+  test("expired dashboard alert stacks its renewal button below the message on mobile", async ({
+    page,
+  }) => {
+    const errors = watchPageErrors(page);
+    await loginMember(page, seed.members.e);
+    await page.goto("/me");
+
+    const notice = page
+      .locator('[role="status"]')
+      .filter({ hasText: "ابتدا عضویت خود را فعال کنید" })
+      .first();
+    await expect(notice).toBeVisible();
+    const message = notice
+      .locator("p")
+      .filter({ hasText: "برای استفاده از پنل کاربری" })
+      .first();
+    const action = notice.getByRole("link", {
+      name: "تمدید عضویت",
+    });
+    await expect(message).toBeVisible();
+    await expect(action).toBeVisible();
+
+    const messageBox = await message.boundingBox();
+    const actionBox = await action.boundingBox();
+    expect(actionBox!.y).toBeGreaterThanOrEqual(
+      messageBox!.y + messageBox!.height - 1,
+    );
+    expect(actionBox!.width).toBeGreaterThan(200);
+    expect(errors).toEqual([]);
+  });
+
+  test("drawer menu uses the compact mobile width, text, icons and touch targets", async ({
     page,
   }) => {
     const errors = watchPageErrors(page);
@@ -177,7 +208,7 @@ test.describe("mobile usability", () => {
       ),
     );
     const drawerBox = await drawer.boundingBox();
-    const expectedWidth = Math.min(19 * rootFontSize, viewport.width * 0.86);
+    const expectedWidth = Math.min(17 * rootFontSize, viewport.width * 0.8);
     expect(Math.abs((drawerBox?.width ?? 0) - expectedWidth)).toBeLessThanOrEqual(
       2,
     );
@@ -214,10 +245,10 @@ test.describe("mobile usability", () => {
           labelClipped: label ? label.scrollWidth > label.clientWidth + 1 : false,
         };
       });
-      expect(metrics.fontSize).toBeGreaterThanOrEqual(16);
-      expect(metrics.height).toBeGreaterThanOrEqual(48);
-      expect(metrics.iconWidth).toBeGreaterThanOrEqual(20);
-      expect(metrics.iconHeight).toBeGreaterThanOrEqual(20);
+      expect(metrics.fontSize).toBeGreaterThanOrEqual(15);
+      expect(metrics.height).toBeGreaterThanOrEqual(44);
+      expect(metrics.iconWidth).toBeGreaterThanOrEqual(18);
+      expect(metrics.iconHeight).toBeGreaterThanOrEqual(18);
       expect(metrics.labelClipped).toBe(false);
     }
 

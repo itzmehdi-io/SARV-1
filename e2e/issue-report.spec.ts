@@ -52,6 +52,9 @@ test.describe("technical issue reports", () => {
     await expect(
       page.getByRole("heading", { name: "گزارش‌های فنی" }).first(),
     ).toBeVisible();
+    await expect(
+      page.getByText(/پیام‌های ارسالی کاربران از بخش/),
+    ).toHaveCount(0);
     await expect(page.getByText(seed.technicalReport.subject).first()).toBeVisible();
 
     const reportButton = page

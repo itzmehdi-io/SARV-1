@@ -56,7 +56,7 @@ export function Alert({
   return (
     <div
       className={cn(
-        "flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs leading-6",
+        "flex flex-wrap items-start gap-x-2.5 gap-y-2 rounded-2xl border px-4 py-3 text-xs leading-6",
         map[tone],
         className,
       )}
@@ -68,7 +68,9 @@ export function Alert({
         {children}
       </div>
       {action ? (
-        <div className="shrink-0 self-center">{action}</div>
+        <div className="w-full ps-6 sm:w-auto sm:shrink-0 sm:self-center sm:ps-0">
+          {action}
+        </div>
       ) : null}
       {dismissible ? (
         <button
