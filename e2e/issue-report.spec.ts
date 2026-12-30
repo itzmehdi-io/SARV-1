@@ -62,8 +62,12 @@ test.describe("technical issue reports", () => {
     await expect(page.getByText(body)).toBeVisible();
 
     const reply = `پاسخ توسعه‌دهنده ${stamp}`;
-    await page.getByLabel("پاسخ به گزارش فنی").fill(reply);
+    const replyInput = page.getByLabel("پاسخ به گزارش فنی");
+    await replyInput.fill(reply);
     await page.getByRole("button", { name: "ارسال پاسخ" }).click();
+    // Wait for the action to finish and clear the composer before navigating
+    // away; otherwise the in-flight reply request can be cancelled.
+    await expect(replyInput).toHaveValue("");
     await expect(page.getByText(reply)).toBeVisible();
 
     // Once the developer replies, the thread appears in the member's tickets.

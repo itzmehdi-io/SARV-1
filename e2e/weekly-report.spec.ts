@@ -31,7 +31,7 @@ function daysBefore(date: string, days: number): string {
     .slice(0, 10);
 }
 
-const WEEKLY_HEADERS = ["ورود ۱", "خروج ۱", "ورود ۲", "خروج ۲"];
+const WEEKLY_HEADERS = ["ورود", "خروج"];
 
 function dayHeader(date: string): string {
   return `${PERSIAN_WEEKDAYS[persianWeekdayIndex(date)]} | ${formatJalali(date, "numeric")}`;
@@ -42,7 +42,7 @@ function timeCell(value: string): string {
 }
 
 test.describe("weekly attendance register", () => {
-  test("shows weekday | date headers, four slots per day, member rows and blank empty cells", async ({
+  test("shows weekday | date headers, entry and exit per day, member rows and blank empty cells", async ({
     page,
   }) => {
     const errors = watchPageErrors(page);
@@ -67,14 +67,14 @@ test.describe("weekly attendance register", () => {
     const dateHeaders = table
       .locator("thead tr")
       .first()
-      .locator('th[colspan="4"]');
+      .locator('th[colspan="2"]');
     await expect(dateHeaders).toHaveCount(2);
     expect(
       (await dateHeaders.allTextContents()).map((text) => text.trim()),
     ).toEqual([dayHeader(from), dayHeader(to)]);
 
     const slotHeaders = table.locator("thead tr").nth(1).locator("th");
-    await expect(slotHeaders).toHaveCount(8);
+    await expect(slotHeaders).toHaveCount(4);
     expect(
       (await slotHeaders.allTextContents()).map((text) => text.trim()),
     ).toEqual([...WEEKLY_HEADERS, ...WEEKLY_HEADERS]);
@@ -84,18 +84,14 @@ test.describe("weekly attendance register", () => {
     });
     await expect(rowA).toBeVisible();
     const cellsA = rowA.locator("td");
-    await expect(cellsA).toHaveCount(8);
+    await expect(cellsA).toHaveCount(4);
     expect(
       (await cellsA.allTextContents()).map((text) => text.trim()),
     ).toEqual([
       timeCell("08:05"),
       timeCell("09:30"),
-      "",
-      "",
       timeCell("08:00"),
       timeCell("10:30"),
-      "",
-      "",
     ]);
 
     const rowB = table.locator("tbody tr", {
@@ -103,18 +99,16 @@ test.describe("weekly attendance register", () => {
     });
     await expect(rowB).toBeVisible();
     const cellsB = rowB.locator("td");
-    await expect(cellsB).toHaveCount(8);
+    await expect(cellsB).toHaveCount(4);
     const valuesB = (await cellsB.allTextContents()).map((text) =>
       text.trim(),
     );
     // The first day is empty for member B: truly blank, never a dash.
-    expect(valuesB.slice(0, 4)).toEqual(["", "", "", ""]);
-    expect(valuesB.slice(0, 4)).not.toContain("—");
-    expect(valuesB.slice(4)).toEqual([
+    expect(valuesB.slice(0, 2)).toEqual(["", ""]);
+    expect(valuesB.slice(0, 2)).not.toContain("—");
+    expect(valuesB.slice(2)).toEqual([
       timeCell("09:00"),
       timeCell("12:00"),
-      "",
-      "",
     ]);
 
     expect(errors).toEqual([]);
@@ -142,9 +136,7 @@ test.describe("weekly attendance register", () => {
     const sheetXml = strFromU8(files["xl/worksheets/sheet1.xml"]!);
     for (const date of [from, to]) {
       for (const slot of WEEKLY_HEADERS) {
-        expect(sheetXml).toContain(
-          `${dayHeader(date)} - ${slot}`,
-        );
+        expect(sheetXml).toContain(`${dayHeader(date)} - ${slot}`);
       }
     }
     // Blank cells are omitted from the sheet rather than filled with a dash.
@@ -162,7 +154,7 @@ test.describe("weekly attendance register", () => {
     const dateHeaders = table
       .locator("thead tr")
       .first()
-      .locator('th[colspan="4"]');
+      .locator('th[colspan="2"]');
     expect(
       (await dateHeaders.allTextContents()).map((text) => text.trim()),
     ).toEqual([dayHeader(from), dayHeader(to)]);
@@ -176,18 +168,17 @@ test.describe("weekly attendance register", () => {
     });
     await expect(rowB).toBeVisible();
     const cellsB = rowB.locator("td");
-    // Row layout: row number, name, seat, then four cells per day.
-    for (const index of [3, 4, 5, 6]) {
+    // Row layout: row number, name, seat, then two cells (entry/exit) per day.
+    await expect(cellsB).toHaveCount(7);
+    for (const index of [3, 4]) {
       expect((await cellsB.nth(index).textContent())?.trim()).toBe("");
     }
-    expect((await cellsB.nth(7).textContent())?.trim()).toBe(
+    expect((await cellsB.nth(5).textContent())?.trim()).toBe(
       timeCell("09:00"),
     );
-    expect((await cellsB.nth(8).textContent())?.trim()).toBe(
+    expect((await cellsB.nth(6).textContent())?.trim()).toBe(
       timeCell("12:00"),
     );
-    expect((await cellsB.nth(9).textContent())?.trim()).toBe("");
-    expect((await cellsB.nth(10).textContent())?.trim()).toBe("");
 
     await expect.poll(() => printCalls(page), { timeout: 10_000 }).toBe(1);
     expect(errors).toEqual([]);

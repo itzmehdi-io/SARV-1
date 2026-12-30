@@ -57,7 +57,7 @@ test.describe("smoke", () => {
     await expect(back).toContainText("بازگشت به صفحه اصلی");
   });
 
-  test("404 page glitch animation starts immediately on load", async ({
+  test("404 page shows a large static status number without animation", async ({
     page,
   }) => {
     const errors = watchPageErrors(page);
@@ -67,62 +67,45 @@ test.describe("smoke", () => {
       page.getByRole("heading", { name: "صفحه پیدا نشد" }),
     ).toBeVisible();
     const result = await page.evaluate(() => {
-      const layers = Array.from(
-        document.querySelectorAll<HTMLElement>("[data-anim^='glitch']"),
+      const status = Array.from(document.querySelectorAll("p")).find(
+        (element) => element.textContent?.trim() === "۴۰۴",
       );
-      const anims = layers.map((element) => {
-        const style = getComputedStyle(element);
-        return {
-          name: style.animationName,
-          delay: style.animationDelay,
-          state: style.animationPlayState,
-        };
-      });
-      const firstFrames = document
+      const glitchLayers = document.querySelectorAll(
+        "[data-anim^='glitch']",
+      ).length;
+      const runningGlitch = document
         .getAnimations()
-        .map((animation) => {
+        .filter((animation) => {
           const name =
             (animation as CSSAnimation).animationName ??
             (animation as unknown as { animationName?: string }).animationName;
-          if (!name?.startsWith("glitch")) return null;
-          const frames =
-            (animation.effect?.getKeyframes?.() ?? []) as Array<
-              Record<string, unknown>
-            >;
-          return { name, firstClip: String(frames[0]?.clipPath ?? "") };
-        })
-        .filter((item): item is { name: string; firstClip: string } =>
-          Boolean(item),
-        );
-      return { anims, firstFrames };
+          return Boolean(name?.startsWith("glitch"));
+        }).length;
+      return {
+        fontSize: status
+          ? Number.parseFloat(getComputedStyle(status).fontSize)
+          : 0,
+        glitchLayers,
+        runningGlitch,
+      };
     });
-    expect(result.anims.map((item) => item.name)).toEqual([
-      "glitch-a",
-      "glitch-b",
-    ]);
-    for (const anim of result.anims) {
-      expect(anim.delay).toBe("0s");
-      expect(anim.state).toBe("running");
-    }
-    expect(result.firstFrames).toHaveLength(2);
-    for (const frame of result.firstFrames) {
-      expect(frame.firstClip).not.toContain("100%");
-    }
+    expect(result.fontSize).toBeGreaterThanOrEqual(60);
+    expect(result.glitchLayers).toBe(0);
+    expect(result.runningGlitch).toBe(0);
+    await expect(page.locator("main")).not.toContainText("خطا");
     expect(
       errors.filter((text) => !/Failed to load resource.*404/.test(text)),
     ).toEqual([]);
   });
 
-  test("thrown 404 errors use the same animated 404 page", async ({ page }) => {
+  test("thrown 404 errors use the same static 404 page", async ({ page }) => {
     const response = await page.goto("/pass/this-token-does-not-exist");
     expect(response?.status()).toBe(404);
     await expect(
       page.getByRole("heading", { name: "صفحه پیدا نشد" }),
     ).toBeVisible();
-    const animation = await page
-      .locator("[data-anim='glitch-a']")
-      .evaluate((element) => getComputedStyle(element).animationName);
-    expect(animation).toBe("glitch-a");
+    await expect(page.locator("[data-anim^='glitch']")).toHaveCount(0);
+    await expect(page.locator("main")).not.toContainText("خطا");
   });
 
   test("root document has a single meta description", async ({ page }) => {

@@ -218,8 +218,18 @@ test("expired membership shows the expired locked dashboard with a blurred shell
   expect(backdropStyle.pointerEvents).toBe("none");
   expect(backdropStyle.inert).toBe(true);
 
+  // The renewal page repeats the expired-panel copy above the form.
+  await page.goto("/me/membership");
+  await expect(
+    page
+      .locator('[role="status"]')
+      .filter({ hasText: "پس از تایید، پنل شما مجدداً فعال می‌شود." })
+      .first(),
+  ).toBeVisible();
+
   // Locked members keep support and password change reachable; the rest of
   // the panel stays locked.
+  await page.goto("/me");
   await expect(
     page.getByRole("link", { name: "تیکت پشتیبانی" }).first(),
   ).toBeVisible();
