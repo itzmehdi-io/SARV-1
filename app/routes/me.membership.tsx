@@ -29,7 +29,12 @@ import { getStudentNotifications } from "~/.server/services/notifications";
 import { clientIp } from "~/.server/session";
 import { consumeRateLimit } from "~/.server/realtime/rate-limit";
 import { registrationRequestSchema } from "~/shared/schemas";
-import { isSheba, toAsciiDigits, toPersianDigits } from "~/shared/persian";
+import {
+  isCardNumber,
+  isSheba,
+  toAsciiDigits,
+  toPersianDigits,
+} from "~/shared/persian";
 import { todayLocalDate, formatJalali } from "~/shared/date";
 import {
   membershipEndDateText,
@@ -110,7 +115,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     today,
     timezone: settings.timezone,
     disabledHalls: settings.disabledSeatHalls,
-    paymentCardNumber: /^\d{16}$/.test(settings.paymentCardNumber)
+    paymentCardNumber: isCardNumber(settings.paymentCardNumber)
       ? settings.paymentCardNumber
       : "",
     paymentCardHolder: settings.paymentCardHolder,
