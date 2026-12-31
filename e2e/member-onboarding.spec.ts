@@ -188,6 +188,15 @@ test("expired membership shows the expired locked dashboard with a blurred shell
       name: "اعتبار عضویت شما به پایان رسیده است",
     }),
   ).toBeVisible();
+  // The header notification inbox carries the expiration notice even though
+  // the rest of the panel is locked.
+  await page.getByRole("button", { name: "اعلان‌ها" }).click();
+  const inbox = page.getByRole("dialog", { name: "صندوق اعلان" });
+  await expect(inbox).toBeVisible();
+  await expect(inbox).toContainText("اعتبار عضویت شما به پایان رسیده است");
+  await expect(inbox).toContainText("تمدید عضویت");
+  await page.keyboard.press("Escape");
+  await expect(inbox).toBeHidden();
   await expect(
     page.getByRole("heading", { name: "عضویت شما هنوز تایید نشده است" }),
   ).toHaveCount(0);
