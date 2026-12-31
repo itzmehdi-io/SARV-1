@@ -111,18 +111,26 @@ function NavList({
               className={cn(
                 "group flex cursor-not-allowed select-none items-center rounded-lg font-medium text-navy-100/45",
                 compact
-                  ? "min-h-11 gap-2 px-2.5 py-1.5 text-[1em]"
+                  ? "min-h-[3em] gap-[0.65em] px-[0.75em] py-[0.4em] text-[1em]"
                   : "h-11 gap-2.5 px-3 text-[0.8125rem]",
               )}
             >
               <Icon
                 name={item.icon}
-                className="h-[1.125rem] w-[1.125rem] shrink-0 text-navy-100/40"
+                className={cn(
+                  "shrink-0 text-navy-100/40",
+                  compact
+                    ? "h-[1.15em] w-[1.15em]"
+                    : "h-[1.125rem] w-[1.125rem]",
+                )}
               />
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
               <Icon
                 name="lock"
-                className="h-[1.125rem] w-[1.125rem] shrink-0 text-navy-100/45"
+                className={cn(
+                  "shrink-0 text-navy-100/45",
+                  compact ? "h-[0.95em] w-[0.95em]" : "h-4 w-4",
+                )}
               />
             </span>
           ) : (
@@ -136,7 +144,7 @@ function NavList({
                 cn(
                   "group flex items-center rounded-lg transition-colors lg:h-10",
                   compact
-                    ? "min-h-11 gap-2 px-2.5 py-1.5 text-[1em]"
+                    ? "min-h-[3em] gap-[0.65em] px-[0.75em] py-[0.4em] text-[1em]"
                     : "h-11 gap-2.5 px-3 text-[0.8125rem]",
                   isActive
                     ? "sarv-nav-active font-bold"
@@ -149,7 +157,10 @@ function NavList({
                   <Icon
                     name={item.icon}
                     className={cn(
-                      "h-[1.125rem] w-[1.125rem] shrink-0",
+                      "shrink-0",
+                      compact
+                        ? "h-[1.15em] w-[1.15em]"
+                        : "h-[1.125rem] w-[1.125rem]",
                       isActive
                         ? "sarv-nav-icon"
                         : "text-navy-100/70 group-hover:text-white",
@@ -263,14 +274,14 @@ function DrawerNav({
           aria-label="منوی اصلی"
           tabIndex={-1}
           onKeyDown={trapFocus}
-          className="drawer-in fixed inset-y-0 start-0 z-modal flex w-[min(17rem,80vw)] flex-col overflow-hidden bg-navy pt-[env(safe-area-inset-top)] text-white shadow-modal outline-none"
+          className="drawer-in fixed inset-y-0 start-0 z-modal flex w-[min(15rem,64vw)] flex-col overflow-hidden bg-navy pt-[env(safe-area-inset-top)] text-white shadow-modal outline-none"
         >
           {/* Faded star lattice along the bottom half of the menu. */}
           <div
             aria-hidden="true"
             className="sarv-stars-fade pointer-events-none absolute inset-x-0 bottom-0 h-1/2"
           />
-          <div className="relative z-10 flex h-[clamp(3rem,11vw,3.5rem)] items-center justify-between gap-2 border-b border-white/10 px-[clamp(0.55rem,2.6vw,0.875rem)]">
+          <div className="relative z-10 flex h-[clamp(3.25rem,13vw,3.75rem)] items-center justify-between gap-2 border-b border-white/10 px-[clamp(0.55rem,2.6vw,0.875rem)]">
             <Link
               to="/"
               onClick={onClose}
@@ -294,7 +305,7 @@ function DrawerNav({
           <nav
             aria-label="منوی اصلی"
             className={cn(
-              "relative z-10 mt-2 flex-1 overflow-y-auto px-[clamp(0.5rem,2.6vw,0.75rem)] text-[0.9375rem]",
+              "relative z-10 mt-3 flex-1 overflow-y-auto px-[clamp(0.5rem,2.6vw,0.75rem)] text-[clamp(0.8125rem,3.6vw,0.9375rem)]",
               onSearch
                 ? "pb-3"
                 : "pb-[max(0.75rem,env(safe-area-inset-bottom))]",
