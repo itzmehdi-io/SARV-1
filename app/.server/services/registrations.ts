@@ -917,16 +917,6 @@ export async function updateStudentMembership(
   if (membership.end < today) {
     return { ok: false, error: "تاریخ پایان عضویت نمی‌تواند در گذشته باشد." };
   }
-  // Extending is unrestricted; shortening would silently revoke paid days, so
-  // an admin must wait or use the request flow's same rule. (Kept in sync
-  // with approveRegistrationRequest.)
-  if (student.membershipEnd && membership.end < student.membershipEnd) {
-    return {
-      ok: false,
-      error:
-        "تاریخ پایان جدید از اعتبار فعلی عضو کوتاه‌تر است و عضویت او را کم می‌کند. تاریخ دیرتری انتخاب کنید.",
-    };
-  }
   const cardToken = student.cardToken ?? generateCardToken();
   const now = new Date().toISOString();
   await env.DB.prepare(
