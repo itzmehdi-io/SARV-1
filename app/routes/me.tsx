@@ -30,9 +30,15 @@ export async function loader({ request }: Route.LoaderArgs) {
     surface: "member",
     studentId: user.studentId,
   });
-  const membershipActive =
-    membershipState(user.membershipStart, user.membershipEnd, date).state ===
-    "active";
+  const membership = membershipState(
+    user.membershipStart,
+    user.membershipEnd,
+    date,
+  );
+  const membershipActive = membership.state === "active";
+  // Expired members still receive the expiration notice in the header even
+  // though the rest of the panel stays locked.
+  const showNotifications = membershipActive || membership.state === "expired";
   const { pathname } = new URL(request.url);
   // Unapproved members get the panel shell and a locked dashboard/membership
   // screen; individual section loaders enforce their own active-membership
@@ -40,12 +46,14 @@ export async function loader({ request }: Route.LoaderArgs) {
   const attendanceCount = membershipActive
     ? await countStudentAttendance(user.studentId)
     : 0;
-  const [waitingTickets, notifications] = membershipActive
-    ? await Promise.all([
-        countWaitingTicketsForStudent(user.studentId),
-        getStudentNotifications(user.studentId),
-      ])
-    : [0, []];
+  const [waitingTickets, notifications] = await Promise.all([
+    membershipActive
+      ? countWaitingTicketsForStudent(user.studentId)
+      : Promise.resolve(0),
+    showNotifications
+      ? getStudentNotifications(user.studentId)
+      : Promise.resolve([]),
+  ]);
   // The guide's real-card preview only renders on the dashboard/card pages,
   // so the card token and national ID are only sent there — not in every
   // panel page's loader payload, and never minted from the layout loader.
