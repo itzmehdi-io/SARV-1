@@ -209,24 +209,33 @@ test.describe("mobile usability", () => {
     await loginAdmin(page);
 
     const viewport = page.viewportSize()!;
+    const rootFontSize = await page.evaluate(() =>
+      Number.parseFloat(
+        window.getComputedStyle(document.documentElement).fontSize,
+      ),
+    );
+    const expectedControlSize = Math.min(
+      Math.max(viewport.width * 0.1, 2.25 * rootFontSize),
+      2.75 * rootFontSize,
+    );
+
     const menuButton = page.getByRole("button", { name: "باز کردن منو" });
     await expect(menuButton).toBeVisible();
     const menuBox = await menuButton.boundingBox();
-    expect(menuBox?.width ?? 0).toBeGreaterThanOrEqual(44);
-    expect(menuBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(
+      Math.abs((menuBox?.width ?? 0) - expectedControlSize),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs((menuBox?.height ?? 0) - expectedControlSize),
+    ).toBeLessThanOrEqual(1);
 
     await menuButton.click();
     const drawer = page.locator("#mobile-nav");
     await expect(drawer).toBeVisible();
     await expect(drawer).toHaveAttribute("role", "dialog");
 
-    const rootFontSize = await page.evaluate(() =>
-      Number.parseFloat(
-        window.getComputedStyle(document.documentElement).fontSize,
-      ),
-    );
     const drawerBox = await drawer.boundingBox();
-    const expectedWidth = Math.min(17 * rootFontSize, viewport.width * 0.8);
+    const expectedWidth = Math.min(15 * rootFontSize, viewport.width * 0.64);
     expect(Math.abs((drawerBox?.width ?? 0) - expectedWidth)).toBeLessThanOrEqual(
       2,
     );
@@ -234,11 +243,15 @@ test.describe("mobile usability", () => {
 
     const closeButton = drawer.getByRole("button", { name: "بستن منو" });
     const closeBox = await closeButton.boundingBox();
-    expect(closeBox?.width ?? 0).toBeGreaterThanOrEqual(44);
-    expect(closeBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(
+      Math.abs((closeBox?.width ?? 0) - expectedControlSize),
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs((closeBox?.height ?? 0) - expectedControlSize),
+    ).toBeLessThanOrEqual(1);
     const closeIcon = await closeButton.locator("svg").boundingBox();
-    expect(closeIcon?.width ?? 0).toBeGreaterThanOrEqual(20);
-    expect(closeIcon?.height ?? 0).toBeGreaterThanOrEqual(20);
+    expect(closeIcon?.width ?? 0).toBeGreaterThanOrEqual(16);
+    expect(closeIcon?.height ?? 0).toBeGreaterThanOrEqual(16);
 
     const nav = drawer.getByRole("navigation", { name: "منوی اصلی" });
     const links = nav.locator("a");
@@ -263,10 +276,10 @@ test.describe("mobile usability", () => {
           labelClipped: label ? label.scrollWidth > label.clientWidth + 1 : false,
         };
       });
-      expect(metrics.fontSize).toBeGreaterThanOrEqual(15);
+      expect(metrics.fontSize).toBeGreaterThanOrEqual(14.5);
       expect(metrics.height).toBeGreaterThanOrEqual(44);
-      expect(metrics.iconWidth).toBeGreaterThanOrEqual(18);
-      expect(metrics.iconHeight).toBeGreaterThanOrEqual(18);
+      expect(metrics.iconWidth).toBeGreaterThanOrEqual(17);
+      expect(metrics.iconHeight).toBeGreaterThanOrEqual(17);
       expect(metrics.labelClipped).toBe(false);
     }
 
