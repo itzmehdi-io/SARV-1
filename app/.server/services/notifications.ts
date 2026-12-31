@@ -1,7 +1,13 @@
 import { env } from "~/.server/env";
+import {
+  addDaysToDateString,
+  inclusiveDays,
+  todayLocalDate,
+} from "~/shared/date";
 import { toPersianDigits } from "~/shared/persian";
 import type { AppNotification, SupportTicketMessage } from "~/shared/types";
 import { listActiveMessages } from "./messages";
+import { getSettings } from "./settings";
 import { listTicketsForAdmin, listTicketsForStudent } from "./support-tickets";
 
 function messagePreview(message: SupportTicketMessage): string {
@@ -11,11 +17,48 @@ function messagePreview(message: SupportTicketMessage): string {
 const sortRecent = (items: AppNotification[]) =>
   items.sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 100);
 
+/**
+ * Membership reminders: three days before and one day before the membership
+ * ends, plus a notice once it has expired. Each stage gets a stable id tied to
+ * the end date, so a later reminder or a renewal is treated as a new event.
+ */
+function membershipNotifications(
+  end: string | null,
+  today: string,
+): AppNotification[] {
+  if (!end) return [];
+  if (today > end) {
+    return [
+      {
+        id: `membership:expired:${end}`,
+        title: "اعتبار عضویت شما به پایان رسیده است",
+        description:
+          "مدت اعتبار عضویت شما تمام شده است. هر چه زودتر برای تمدید عضویت اقدام کنید.",
+        date: `${addDaysToDateString(end, 1)}T00:00:00.000Z`,
+        href: "/me/membership",
+        icon: "warning",
+      },
+    ];
+  }
+  const daysUntilEnd = inclusiveDays(today, end) - 1;
+  if (daysUntilEnd !== 3 && daysUntilEnd !== 1) return [];
+  return [
+    {
+      id: `membership:expiring:${end}:${daysUntilEnd}`,
+      title: "اعتبار عضویت شما در حال تمام شدن است",
+      description: `فقط ${toPersianDigits(daysUntilEnd)} روز تا پایان اعتبار عضویت شما باقی مانده است. هر چه زودتر عضویت خود را تمدید کنید.`,
+      date: `${addDaysToDateString(end, -daysUntilEnd)}T00:00:00.000Z`,
+      href: "/me/membership",
+      icon: "warning",
+    },
+  ];
+}
+
 /** Notifications shown in the member header: announcements, ticket replies and membership decisions. */
 export async function getStudentNotifications(
   studentId: string,
 ): Promise<AppNotification[]> {
-  const [messages, tickets, request] = await Promise.all([
+  const [messages, tickets, request, membership, settings] = await Promise.all([
     listActiveMessages({ surface: "member", studentId }),
     // Unread-reply tickets only: an old unread reply must not be pushed out
     // of the notification window by newer tickets the member already read.
@@ -26,9 +69,20 @@ export async function getStudentNotifications(
     )
       .bind(studentId)
       .first<{ status: string; updated_at: string; created_at: string }>(),
+    env.DB.prepare(
+      `SELECT membership_end FROM students WHERE id = ?`,
+    )
+      .bind(studentId)
+      .first<{ membership_end: string | null }>(),
+    getSettings(),
   ]);
 
-  const items: AppNotification[] = [];
+  const items: AppNotification[] = [
+    ...membershipNotifications(
+      membership?.membership_end ?? null,
+      todayLocalDate(settings.timezone),
+    ),
+  ];
 
   for (const message of messages) {
     const title =
