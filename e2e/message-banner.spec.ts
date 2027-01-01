@@ -14,9 +14,9 @@ test("dismissing an announcement is ephemeral across reloads and user sessions",
   const row = page.locator("li").filter({ hasText: body });
   await expect(row).toBeVisible();
 
-  // View the announcement from a public page in the same browser storage.
+  // View the announcement from the public home page in the same browser storage.
   await page.context().clearCookies();
-  await page.goto("/login");
+  await page.goto("/");
   const banner = page
     .getByRole("region", { name: "اعلان" })
     .filter({ hasText: body });
